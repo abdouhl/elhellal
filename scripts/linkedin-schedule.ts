@@ -428,7 +428,9 @@ function browserSnippet(batch: string, items: typeof queue): string {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
-    el.dispatchEvent(new Event("blur", { bubbles: true }));
+    // LinkedIn's Ember date/time pickers only commit the typed value on focusout (blur doesn't bubble).
+    el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    el.dispatchEvent(new FocusEvent("blur"));
     el.blur();
   }
   const composer = () => $('[role="dialog"] .ql-editor')?.closest('[role="dialog"]');
@@ -464,7 +466,10 @@ function browserSnippet(batch: string, items: typeof queue): string {
     await sleep(400);
     setInput($("#share-post__scheduled-time"), time12);
     await sleep(600);
-    (await waitFor(() => byText('[role="dialog"] button', "Next"), "Next")).click();
+    // The dialog header ("Tue, Dec 1, 9:00 AM …") must show the slot before we go on.
+    const slotLabel = when.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) + ", " + time12;
+    await waitFor(() => date.closest('[role="dialog"]').innerText.replace(/[\\s\\u00a0\\u202f]+/g, " ").includes(slotLabel), "date/time to register (" + slotLabel + ")", 5000);
+    (await waitFor(() => { const b = byText('[role="dialog"] button', "Next"); return b && !b.disabled && b; }, "Next")).click();
 
     // Never click unless LinkedIn shows "Posting <day> at <time>" for this exact slot — otherwise it would post right now.
     const dayLabel = when.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -474,8 +479,21 @@ function browserSnippet(batch: string, items: typeof queue): string {
       throw new Error("schedule banner says '" + (text.match(/Posting [^\\n]*?(AM|PM)/) || [text.slice(0, 80)])[0] + "', expected " + dayLabel + " at " + time12);
     }
     const btn = await waitFor(() => { const b = byText('[role="dialog"] button', "Schedule"); return b && !b.disabled && b; }, "Schedule button", 30000);
+    item.clicked = true; // from here on LinkedIn has the post — never retry it (that would duplicate it)
     btn.click();
-    await waitFor(() => !composer(), "composer to close", 30000);
+    await waitFor(() => !composer(), "composer to close", 60000);
+  }
+
+  // Close a half-filled composer (and its "Discard?" prompt) so the next attempt starts clean.
+  async function resetComposer() {
+    for (let i = 0; i < 3; i++) {
+      const x = $('[role="dialog"] button[aria-label="Dismiss"]');
+      if (x) x.click();
+      await sleep(800);
+      const discard = byText("button", "Discard");
+      if (discard) { discard.click(); await sleep(800); }
+      if (!$('[role="dialog"]')) return;
+    }
   }
 
   console.log("%celhellal → LinkedIn: " + QUEUE.length + " posts (" + done.size + " already done)", "font-weight:bold");
@@ -485,16 +503,31 @@ function browserSnippet(batch: string, items: typeof queue): string {
     if (new Date(item.at + ":00").getTime() < Date.now() + 5 * 60000) {
       console.warn("skip (time already passed)", item.at); skipped++; continue;
     }
-    try {
-      await schedule(item);
-      done.add(item.id);
-      localStorage.setItem(KEY, JSON.stringify([...done]));
-      ok++;
-      console.log("✓ " + item.at.replace("T", " ") + " (" + done.size + "/" + QUEUE.length + ")");
-    } catch (e) {
-      console.error("✗ " + item.at + " — " + e.message + ". Stopping; fix and paste the snippet again to resume.");
-      return;
+    let attempt = 0;
+    for (;;) {
+      try {
+        await schedule(item);
+        break;
+      } catch (e) {
+        if (item.clicked) {
+          // Schedule was clicked, LinkedIn was just slow — count it, don't schedule it twice.
+          console.warn("  " + item.at + ": " + e.message + " after clicking Schedule — counting it as scheduled (check 'View all scheduled posts')");
+          await resetComposer();
+          break;
+        }
+        await resetComposer();
+        if (++attempt >= 3) {
+          console.error("✗ " + item.at + " — " + e.message + ". Stopping after 3 tries; paste the snippet again to resume.");
+          return;
+        }
+        console.warn("  " + item.at + ": " + e.message + " — retrying (" + attempt + "/2)");
+        await sleep(5000);
+      }
     }
+    done.add(item.id);
+    localStorage.setItem(KEY, JSON.stringify([...done]));
+    ok++;
+    console.log("✓ " + item.at.replace("T", " ") + " (" + done.size + "/" + QUEUE.length + ")");
     await sleep(3000 + Math.random() * 3000);
   }
   console.log("%cdone — " + ok + " scheduled, " + skipped + " skipped. See 'View all scheduled posts' in the Schedule dialog.", "font-weight:bold;color:#0a66c2");
