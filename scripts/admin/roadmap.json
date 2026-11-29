@@ -1,0 +1,178 @@
+{
+  "vision": "The home of Arabic long-form writing: writers publish, grow an audience and get paid (local payments); readers get a feed built for them. Moat = writers + their subscribers + the money between them.",
+  "stages": [
+    {
+      "id": "focus",
+      "title": "Focus: what to stop",
+      "window": "Now",
+      "goal": "One core loop done extremely well",
+      "items": [
+        {
+          "id": "freeze-sites",
+          "title": "Freeze sibling sites (quotes, books, biographies, quiz) to automated upkeep only",
+          "status": "todo"
+        },
+        {
+          "id": "shrink-personas",
+          "title": "Shrink AI personas to a few, clearly labeled — real writers are the pitch",
+          "status": "todo"
+        },
+        {
+          "id": "social-roi",
+          "title": "Keep social schedulers only if they measurably bring returning readers",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "audience",
+      "title": "Stage 1: Aggregator → audience",
+      "window": "0–6 months",
+      "goal": "Readers come back every week. North-star metric: weekly returning readers",
+      "items": [
+        {
+          "id": "returning-analytics",
+          "title": "Analytics for weekly returning readers (baseline)",
+          "status": "todo"
+        },
+        {
+          "id": "accounts",
+          "title": "Real accounts: follows, saves, streaks and reading history synced to D1 (not just localStorage)",
+          "status": "todo"
+        },
+        {
+          "id": "email-digest",
+          "title": "Weekly personalized email digest from followed writers",
+          "status": "todo"
+        },
+        {
+          "id": "milestone-100k",
+          "title": "Milestone: 100k monthly active readers",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "writers",
+      "title": "Stage 2: Become valuable to writers",
+      "window": "3–9 months",
+      "goal": "elhellal is the #1 source of readers for Arabic Substacks",
+      "items": [
+        {
+          "id": "claim-pages",
+          "title": "Claimable writer pages: verify Substack ownership, dashboard of readers elhellal sent",
+          "status": "todo"
+        },
+        {
+          "id": "email-active-writers",
+          "title": "Email the ~741 active writers their referral numbers",
+          "status": "todo"
+        },
+        {
+          "id": "talk-50",
+          "title": "Talk to the 50 best active writers: what would make them publish on elhellal?",
+          "status": "todo"
+        },
+        {
+          "id": "recommendations",
+          "title": "Writer-to-writer recommendations + shareable \"elhellal pick\" badge",
+          "status": "todo"
+        },
+        {
+          "id": "company",
+          "title": "Register the company; apply to accelerators (Flat6Labs, 500 Global MENA, Hub71)",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "publishing",
+      "title": "Stage 3: Native publishing",
+      "window": "6–18 months",
+      "goal": "Writers publish on elhellal first",
+      "items": [
+        {
+          "id": "native-publish",
+          "title": "Writers publish directly, with newsletter delivery to their subscribers (grow /write into this)",
+          "status": "todo"
+        },
+        {
+          "id": "substack-import",
+          "title": "One-click import from Substack (posts + subscriber list)",
+          "status": "todo"
+        },
+        {
+          "id": "arabic-editor",
+          "title": "Arabic-first editor: RTL, Arabic typography",
+          "status": "todo"
+        },
+        {
+          "id": "audio",
+          "title": "Audio narration of every post (Arabic TTS)",
+          "status": "todo"
+        },
+        {
+          "id": "milestone-100-writers",
+          "title": "Milestone: 100 writers publishing natively",
+          "status": "todo"
+        },
+        {
+          "id": "milestone-1m",
+          "title": "Milestone: 1M monthly active readers",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "money",
+      "title": "Stage 4: Money",
+      "window": "12–30 months",
+      "goal": "Writers earn on elhellal; platform takes 10%",
+      "items": [
+        {
+          "id": "local-payments",
+          "title": "Paid subscriptions with local payments (cards, wallets, regional processors: KSA, Egypt, UAE, Maghreb)",
+          "status": "todo"
+        },
+        {
+          "id": "first-paid",
+          "title": "Milestone: first paid subscription",
+          "status": "todo"
+        },
+        {
+          "id": "bundle",
+          "title": "elhellal+ reader bundle: one subscription, many writers",
+          "status": "todo"
+        },
+        {
+          "id": "milestone-1m-gmv",
+          "title": "Milestone: $1M/yr writer subscription volume, 1,000 native writers",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "expand",
+      "title": "Stage 5: Expand",
+      "window": "Year 2+",
+      "goal": "The platform for Arabic ideas, in every format",
+      "items": [
+        {
+          "id": "formats",
+          "title": "Podcasts, courses, books",
+          "status": "todo"
+        },
+        {
+          "id": "fold-sites",
+          "title": "Fold books / biographies / quotes / quiz back in as verticals of the one platform",
+          "status": "todo"
+        },
+        {
+          "id": "milestone-10m",
+          "title": "Milestone: 10M monthly readers, 20,000 writers, $10M/yr volume",
+          "status": "todo"
+        }
+      ]
+    }
+  ]
+}

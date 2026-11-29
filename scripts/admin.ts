@@ -842,7 +842,7 @@ function discoverState(params: URLSearchParams) {
 // git summary of the changes, a commit (data paths, or everything) and git push.
 
 /** What the admin and the importers change. Commits only ever include these. */
-const DATA_PATHS = ['src/content/community', 'src/content/house', 'src/content/omar', 'src/content/layla', 'src/content/youssef', 'src/content/yacine', 'public/thumbs', 'src/data/catalog', 'src/data/moderation', 'src/data/author-names.json', 'src/data/external-blogs.ts', 'public/llms.txt'];
+const DATA_PATHS = ['src/content/community', 'src/content/house', 'src/content/omar', 'src/content/layla', 'src/content/youssef', 'src/content/yacine', 'public/thumbs', 'src/data/catalog', 'src/data/moderation', 'src/data/author-names.json', 'src/data/external-blogs.ts', 'public/llms.txt', 'scripts/admin/roadmap.json'];
 const BUN = process.execPath;
 const PUBLISH_STEPS: Record<string, { cmd: string[]; display: string }> = {
     check: { cmd: [BUN, 'run', 'check-data'], display: 'bun run check-data' },
@@ -4071,7 +4071,43 @@ async function approveDraft(body: Body) {
     return { ok: true, slug, thumb: thumb || null, file: path.relative(ROOT, out), url: `https://elhellal.com/articles/${encodeURIComponent(slug)}/` };
 }
 
+// ─── Roadmap: the platform plan as a to-do list (scripts/admin/roadmap.json, committed) ───
+const ROADMAP_JSON = path.join(ROOT, 'scripts/admin/roadmap.json');
+const ROADMAP_STATUSES = ['todo', 'doing', 'done', 'dropped'];
+type RoadmapItem = { id: string; title: string; detail?: string; status: string; done_at?: string };
+type Roadmap = { vision: string; stages: { id: string; title: string; window: string; goal: string; items: RoadmapItem[] }[] };
+
+const readRoadmap = () => readJson<Roadmap>(ROADMAP_JSON);
+
+/** Adds, edits or removes one roadmap item: { stage, id?, title?, detail?, status?, remove? }. */
+function saveRoadmapItem(body: Body) {
+    const data = structuredClone(readRoadmap());
+    const stage = data.stages.find((s) => s.id === body.stage);
+    if (!stage) throw new HttpError(404, `stage ${String(body.stage)} not found`);
+    const id = typeof body.id === 'string' ? body.id : '';
+    const i = stage.items.findIndex((x) => x.id === id);
+    if (body.remove) {
+        if (i < 0) throw new HttpError(404, `item ${id} not found`);
+        stage.items.splice(i, 1);
+    } else {
+        const item: RoadmapItem = i >= 0 ? stage.items[i]! : { id: `item-${Date.now().toString(36)}`, title: '', status: 'todo' };
+        if (typeof body.title === 'string') item.title = body.title.trim();
+        if (typeof body.detail === 'string') { if (body.detail.trim()) item.detail = body.detail.trim(); else delete item.detail; }
+        if (typeof body.status === 'string') {
+            if (!ROADMAP_STATUSES.includes(body.status)) throw new HttpError(400, `bad status ${body.status}`);
+            if (body.status === 'done' && item.status !== 'done') item.done_at = new Date().toISOString().slice(0, 10);
+            if (body.status !== 'done') delete item.done_at;
+            item.status = body.status;
+        }
+        if (!item.title) throw new HttpError(400, 'title is required');
+        if (i < 0) stage.items.push(item);
+    }
+    writeJson(ROADMAP_JSON, data);
+    return data;
+}
+
 const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
+    '/api/roadmap/item': saveRoadmapItem,
     '/api/personas/save': savePersona,
     '/api/personas/remove': removePersona,
     '/api/personas/caps': saveCaps,
@@ -4151,6 +4187,7 @@ const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
 
 const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown>> = {
     '/api/stats': stats,
+    '/api/roadmap': readRoadmap,
     '/api/articles': listArticles,
     '/api/authors': listAuthors,
     '/api/review': listReview,

@@ -83,6 +83,13 @@
   td.num, th.num { text-align: end; font-variant-numeric: tabular-nums; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
   .card + .card { margin-top: 12px; }
+  .progress { height: 6px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; margin: 8px 0; }
+  .progress > span { display: block; height: 100%; background: var(--ok); }
+  .rm-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); }
+  .rm-item .body { flex: 1; min-width: 0; }
+  .rm-item.done .title, .rm-item.dropped .title { text-decoration: line-through; color: var(--muted); }
+  .rm-item select { padding: 3px 6px; font-size: 12px; }
+  .rm-item .title { cursor: text; }
   .card .toolbar:last-child { margin-bottom: 0; }
   .card h3 { margin: 0 0 4px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
   .card h3 .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
@@ -167,6 +174,9 @@ async function refreshStats() {
 
 // Sidebar: tabs grouped by what you do with them.
 const TABS = [
+  ['Plan', [
+    ['roadmap', '◎', 'Roadmap', 'The plan to make elhellal the home of Arabic long-form writing — stage by stage. Saved to scripts/admin/roadmap.json (commit it with Publish).'],
+  ]],
   ['Catalog', [
     ['articles', '▤', 'Articles', 'Search, edit, move or remove articles in the catalog.'],
     ['authors', '◉', 'Authors', 'Every author by article count — view their articles or remove & block them.'],
@@ -238,11 +248,81 @@ function render() {
   document.getElementById('pagetitle').textContent = info.label;
   document.getElementById('pagedesc').textContent = info.desc;
   document.title = `${info.label} · elhellal admin`;
-  ({ articles: renderArticles, authors: renderAuthors, review: renderReview, blocked: renderBlocked, pins: renderPins, import: renderImport, health: renderHealth, publish: renderPublish, social: renderSocial, stats: renderStats, sites: renderSites, leads: renderLeads, push: renderPush, submissions: renderSubmissions, personas: renderPersonas })[state.tab]();
+  ({ articles: renderArticles, authors: renderAuthors, review: renderReview, blocked: renderBlocked, pins: renderPins, import: renderImport, health: renderHealth, publish: renderPublish, social: renderSocial, stats: renderStats, sites: renderSites, leads: renderLeads, push: renderPush, submissions: renderSubmissions, personas: renderPersonas, roadmap: renderRoadmap })[state.tab]();
 }
 const view = () => document.getElementById('view');
 /** Fills the page for `tab` — unless the user has switched tabs while it was loading. */
 function paint(tab, ...children) { if (state.tab === tab) view().replaceChildren(...children); }
+
+// ─── Roadmap ───
+const roadmap = { hideDone: false, editing: null };
+const RM_STATUS = { todo: '○ To do', doing: '◐ Doing', done: '● Done', dropped: '⊘ Dropped' };
+
+async function saveRoadmap(body, ok) {
+  try { await api('/api/roadmap/item', body); if (ok) toast(ok); roadmap.editing = null; render(); }
+  catch (e) { toast(e.message, true); }
+}
+
+function rmProgress(items) {
+  const live = items.filter((x) => x.status !== 'dropped');
+  const done = live.filter((x) => x.status === 'done').length;
+  return { done, total: live.length, pct: live.length ? Math.round(done / live.length * 100) : 0 };
+}
+
+async function renderRoadmap() {
+  const data = await api('/api/roadmap');
+  const all = rmProgress(data.stages.flatMap((s) => s.items));
+  const doing = data.stages.flatMap((s) => s.items.filter((x) => x.status === 'doing').map((x) => ({ ...x, stage: s.title })));
+  paint('roadmap',
+    h('div', { class: 'card' },
+      h('h3', {}, 'Vision'),
+      h('p', { style: 'margin:0' }, data.vision),
+      h('div', { class: 'progress' }, h('span', { style: `width:${all.pct}%` })),
+      h('div', { class: 'meta' }, `${all.done} / ${all.total} done (${all.pct}%)`, doing.length ? `${doing.length} in progress` : null),
+      h('div', { class: 'toolbar', style: 'margin-top:8px' },
+        h('label', {}, h('input', { type: 'checkbox', checked: roadmap.hideDone, onchange: (e) => { roadmap.hideDone = e.target.checked; render(); } }), ' Hide done & dropped')),
+    ),
+    ...(doing.length ? [h('div', { class: 'card' }, h('h3', {}, 'Now doing'),
+      doing.map((x) => h('div', { class: 'meta' }, h('span', { class: 'pill' }, x.stage), x.title)))] : []),
+    ...data.stages.map((s, n) => stageCard(s, n)),
+  );
+}
+
+function stageCard(s, n) {
+  const p = rmProgress(s.items);
+  const items = roadmap.hideDone ? s.items.filter((x) => x.status === 'todo' || x.status === 'doing') : s.items;
+  const add = h('input', { placeholder: 'Add a task…', style: 'flex:1', onkeydown: (e) => { if (e.key === 'Enter' && e.target.value.trim()) saveRoadmap({ stage: s.id, title: e.target.value }, 'Added'); } });
+  return h('div', { class: 'card' },
+    h('h3', {}, h('span', { class: 'n' }, n), s.title, h('span', { class: 'pill' }, s.window), h('span', { class: 'meta', style: 'margin:0 0 0 auto' }, `${p.done}/${p.total}`)),
+    h('div', { class: 'meta' }, s.goal),
+    h('div', { class: 'progress' }, h('span', { style: `width:${p.pct}%` })),
+    items.map((x) => rmItem(s, x)),
+    h('div', { class: 'toolbar', style: 'margin-top:8px' }, add, h('button', { class: 'btn', onclick: () => add.value.trim() && saveRoadmap({ stage: s.id, title: add.value }, 'Added') }, 'Add')),
+  );
+}
+
+function rmItem(s, x) {
+  const key = `${s.id}/${x.id}`;
+  if (roadmap.editing === key) {
+    const title = h('input', { value: x.title, dir: 'auto', style: 'width:100%' });
+    const detail = h('textarea', { rows: 2, dir: 'auto', placeholder: 'Notes', style: 'width:100%;margin-top:6px' }, x.detail || '');
+    return h('div', { class: 'rm-item' }, h('div', { class: 'body' }, title, detail,
+      h('div', { class: 'toolbar', style: 'margin-top:6px' },
+        h('button', { class: 'btn primary', onclick: () => saveRoadmap({ stage: s.id, id: x.id, title: title.value, detail: detail.value }, 'Saved') }, 'Save'),
+        h('button', { class: 'btn', onclick: () => { roadmap.editing = null; render(); } }, 'Cancel'),
+        h('button', { class: 'btn danger', onclick: () => confirm(`Delete "${x.title}"?`) && saveRoadmap({ stage: s.id, id: x.id, remove: true }, 'Deleted') }, 'Delete'))));
+  }
+  return h('div', { class: `rm-item ${x.status}` },
+    h('input', { type: 'checkbox', checked: x.status === 'done', title: 'Mark done',
+      onchange: (e) => saveRoadmap({ stage: s.id, id: x.id, status: e.target.checked ? 'done' : 'todo' }) }),
+    h('div', { class: 'body' },
+      h('div', { class: 'title', dir: 'auto', title: 'Click to edit', onclick: () => { roadmap.editing = key; render(); } }, x.title),
+      x.detail ? h('div', { class: 'preview', dir: 'auto' }, x.detail) : null,
+      x.done_at ? h('div', { class: 'meta' }, `done ${x.done_at}`) : null),
+    h('select', { onchange: (e) => saveRoadmap({ stage: s.id, id: x.id, status: e.target.value }) },
+      Object.entries(RM_STATUS).map(([v, label]) => h('option', { value: v, selected: v === x.status }, label))),
+  );
+}
 
 // ─── Articles ───
 function categoryOptions(selected, withAll) {
