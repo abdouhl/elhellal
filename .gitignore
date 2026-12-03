@@ -75,3 +75,6 @@ src/data/articles.json
 
 # AI persona drafts (admin Personas tab), reviewed before they reach src/content/
 .drafts/
+
+# Daily trending keywords (admin Trending tab, bun run trends)
+.trends/

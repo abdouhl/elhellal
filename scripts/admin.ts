@@ -42,12 +42,15 @@ import {
     saveBlocklist,
     saveOverrides,
 } from './lib/moderation.ts';
+import { loadAuthorNames } from './lib/author-names.ts';
+import { loadCandidates, loadDaily, loadTrendingLog, mergeDiscovery, saveCandidates, stillPending, substackUsername } from './lib/substack-candidates.ts';
 import * as Tumblr from './lib/tumblr.ts';
 import { frontmatter, readNativePosts, type NativePost } from '../src/lib/native-posts.ts';
 import type { PersonalBlogPerson } from '../src/data/personal-blogs.ts';
 import { slugifyTag } from '../src/utils/tag-slug.ts';
 import { catalogTrends, googleTrends, matchPersona, type CatalogTrend, type GoogleTrend } from './lib/trends.ts';
 import { archivePages } from './lib/substack-archive.ts';
+import { annotatedDay, categorize, isStale, listDays, readDay, setCategory, snapshot, today as trendToday, uncategorized } from './lib/trend-history.ts';
 import { renderHeaders, type HeaderInput } from './lib/article-header.ts';
 
 const portArg = process.argv.indexOf('--port');
@@ -563,17 +566,6 @@ function otherImports(): string[] {
         .filter((line) => line.trim() && Number(line.split(' ')[0]) !== importSlot.proc?.pid);
 }
 
-/** "foo", "@foo", "foo.substack.com", "https://foo.substack.com/p/x", "substack.com/@foo" → "foo". */
-function substackUsername(raw: string): string | null {
-    const s = raw.trim().replace(/^\[[^\]]*\]\(([^)]+)\)$/, '$1');
-    const m =
-        s.match(/^@?([a-z0-9_-]+)$/i) ??
-        s.match(/^(?:https?:\/\/)?(?:www\.)?([a-z0-9_-]+)\.substack\.com\b/i) ??
-        s.match(/^(?:https?:\/\/)?(?:www\.)?substack\.com\/@([a-z0-9_-]+)/i);
-    const name = m?.[1]?.toLowerCase();
-    return name && name !== 'www' ? name : null;
-}
-
 const splitList = (v: unknown) => str(v).split(/[\s,]+/).filter(Boolean);
 
 function runImport(body: Body) {
@@ -620,44 +612,24 @@ function importState(params: URLSearchParams) {
 }
 
 // ─── Substack candidates ──────────────────────────────────────────────────────
-// Authors queued for import: added by hand or by a scripts/discover-substack.ts
-// run (merged in from .substack-discovery/latest.json when the run ends). The
-// Import tab picks from this list.
+// Authors queued for import (scripts/lib/substack-candidates.ts): added by hand or by a
+// discovery run. "Run discovery" (and the daily run) is scripts/discover-daily.ts: it
+// discovers authors, lists them, and imports just their trending posts (Ollama summaries);
+// their whole archive is imported from this list.
 
-const DISCOVER_SCRIPT = fileURLToPath(new URL('discover-substack.ts', import.meta.url));
-const DISCOVERY_DIR = path.join(ROOT, '.substack-discovery');
-const CANDIDATES_PATH = path.join(DISCOVERY_DIR, 'candidates.json');
+const DISCOVER_SCRIPT = fileURLToPath(new URL('discover-daily.ts', import.meta.url));
 
-interface Candidate {
-    username: string;
-    source: 'manual' | 'discover';
-    added_at: string;
-    name?: string | undefined;
-    score?: number | undefined;
-    matches?: number | undefined;
-    reactions?: number | undefined;
-    keywords?: string[] | undefined;
-    latest_post?: string | undefined;
-    sample?: { title: string; url: string } | undefined;
-    /** Posts on their Substack, and the day that was counted (see countPosts). */
-    posts?: number | undefined;
-    posts_at?: string | undefined;
-}
+const discoverSlot: Slot = {
+    job: null,
+    proc: null,
+    onExit: () => {
+        reload(); // the trending posts went into the catalog
+        const d = loadDaily();
+        discoverSlot.job?.lines.push('', `Daily state: ${d.discovered ?? 0} new author(s), ${d.imported ?? 0} trending post(s) imported, ${d.pending ?? 0} pending${d.note ? ` — ${d.note}` : ''}`);
+    },
+};
 
-function loadCandidates(): Candidate[] {
-    try {
-        return JSON.parse(fs.readFileSync(CANDIDATES_PATH, 'utf-8')) as Candidate[];
-    } catch {
-        return [];
-    }
-}
-
-function saveCandidates(list: Candidate[]) {
-    fs.mkdirSync(DISCOVERY_DIR, { recursive: true });
-    fs.writeFileSync(CANDIDATES_PATH, JSON.stringify(list, null, 2) + '\n');
-}
-
-/** Articles on the site per author (lowercased screen_name). */
+/** Articles on the site per author (lowercased screen_name), from the cached catalog. */
 function articleCountsByAuthor() {
     const counts = new Map<string, number>();
     for (const r of rows()) {
@@ -667,76 +639,16 @@ function articleCountsByAuthor() {
     return counts;
 }
 
-interface DiscoveredPublication {
-    subdomain: string;
-    name?: string;
-    score?: number;
-    matches?: number;
-    total_reactions?: number;
-    keywords?: string[];
-    latest_post?: string;
-    posts?: { title: string; url: string }[];
-}
-
-/** Adds latest.json's publications to the candidates (refreshing stats of ones already listed). */
-function mergeDiscovery(): number {
-    let pubs: DiscoveredPublication[];
-    try {
-        pubs = (JSON.parse(fs.readFileSync(path.join(DISCOVERY_DIR, 'latest.json'), 'utf-8')) as { publications?: DiscoveredPublication[] }).publications ?? [];
-    } catch {
-        return 0;
-    }
-    const list = loadCandidates();
-    const byName = new Map(list.map((c) => [c.username, c]));
-    const blocked = new Set(loadBlocklist().authors);
-    const onSite = articleCountsByAuthor();
-    let added = 0;
-    for (const p of pubs) {
-        const username = substackUsername(p.subdomain);
-        // Authors with articles on the site already are imported: not candidates any more.
-        if (!username || blocked.has(username) || onSite.has(username)) continue;
-        const sample = p.posts?.[0];
-        const stats = {
-            name: p.name || undefined,
-            score: p.score,
-            matches: p.matches,
-            reactions: p.total_reactions,
-            keywords: p.keywords?.slice(0, 5),
-            latest_post: p.latest_post?.slice(0, 10),
-            sample: sample ? { title: sample.title, url: sample.url } : undefined,
-        };
-        const existing = byName.get(username);
-        if (existing) Object.assign(existing, stats);
-        else {
-            const c: Candidate = { username, source: 'discover', added_at: today(), ...stats };
-            list.push(c);
-            byName.set(username, c);
-            added++;
-        }
-    }
-    saveCandidates(list);
-    return added;
-}
-
-const discoverSlot: Slot = {
-    job: null,
-    proc: null,
-    onExit: () => {
-        if (discoverSlot.job?.exitCode !== 0) return;
-        const added = mergeDiscovery();
-        discoverSlot.job.lines.push('', `➕ ${added} new author(s) added to the import list`);
-    },
-};
-
 function listCandidates() {
     const blocked = new Set(loadBlocklist().authors);
     const counts = articleCountsByAuthor();
     // Drop candidates who have articles on the site now (imported since they were listed).
+    // (Authors with only their trending posts imported stay until their archive is.)
     const all = loadCandidates();
-    const pending = all.filter((c) => !counts.has(c.username));
+    const pending = all.filter((c) => stillPending(c, counts.get(c.username) ?? 0));
     if (pending.length !== all.length) saveCandidates(pending);
     const items = pending
-        .map((c) => ({ ...c, articles: 0, blocked: blocked.has(c.username) }))
+        .map((c) => ({ ...c, articles: counts.get(c.username) ?? 0, blocked: blocked.has(c.username) }))
         .sort((a, b) => b.added_at.localeCompare(a.added_at) || (b.score ?? 0) - (a.score ?? 0));
     return { items };
 }
@@ -819,6 +731,7 @@ async function countCandidatePosts(body: Body) {
 
 function runDiscover(body: Body) {
     if (discoverSlot.proc) throw new HttpError(409, 'Discovery is already running');
+    if (importSlot.proc) throw new HttpError(409, 'An import is running — discover when it has finished');
     const args: string[] = [];
     const geo = splitList(body.geo).map((g) => g.toUpperCase());
     if (geo.some((g) => !/^[A-Z]{2}$/.test(g))) throw new HttpError(400, 'Countries must be 2-letter codes, e.g. SA EG MA');
@@ -834,8 +747,52 @@ function runDiscover(body: Body) {
 }
 
 function discoverState(params: URLSearchParams) {
-    return { job: discoverSlot.job ? publicJob(discoverSlot.job, Number(params.get('from')) || 0) : null };
+    const daily = loadDaily();
+    const next = daily.last_run ? new Date(Date.parse(daily.last_run) + DAILY_MS).toISOString() : null;
+    return { job: discoverSlot.job ? publicJob(discoverSlot.job, Number(params.get('from')) || 0) : null, daily: { ...daily, next } };
 }
+
+/** For the Trending tab: is daily discovery working, and the articles it added (newest first, with their catalog entry). */
+function discoverTrending() {
+    const daily = loadDaily();
+    const byUrl = new Map(rows().map((r) => [r.article.url ?? '', r]));
+    const names = loadAuthorNames();
+    const added = loadTrendingLog().reverse().slice(0, 300).map((x) => {
+        const r = byUrl.get(x.url);
+        return {
+            ...x,
+            name: names[x.author] ?? '',
+            inCatalog: !!r,
+            category: r?.category ?? '',
+            slug: r?.article.slug ?? '',
+            tldr: r?.article.tldr ?? '',
+            image: r?.article.original_img_url ?? '',
+        };
+    });
+    return {
+        running: !!discoverSlot.proc,
+        runningSince: discoverSlot.proc ? discoverSlot.job?.startedAt : null,
+        last_run: daily.last_run ?? null,
+        next: daily.last_run ? new Date(Date.parse(daily.last_run) + DAILY_MS).toISOString() : null,
+        note: daily.note ?? '',
+        pending: daily.pending ?? 0,
+        runs: daily.runs ?? [],
+        added,
+    };
+}
+
+// Daily: while the admin runs, discovery (+ trending posts import) starts once every 24 hours,
+// unless something that writes the catalog is busy (then it waits for the next check).
+const DAILY_MS = 24 * 3600_000;
+function dailyDiscover() {
+    const last = Date.parse(loadDaily().last_run ?? '') || 0;
+    if (Date.now() - last < DAILY_MS || discoverSlot.proc || importSlot.proc || otherImports().length) return;
+    if (publishSlot.proc && WRITES_CATALOG.has(publishSlot.job?.mode ?? '')) return;
+    console.log('🔎 Daily discovery: new Substack authors + their trending posts');
+    startJob(discoverSlot, DISCOVER_SCRIPT, [], { mode: 'discover (daily)', scopes: [] });
+}
+setTimeout(dailyDiscover, 2 * 60_000);
+setInterval(dailyDiscover, 15 * 60_000);
 
 // ─── Publish ──────────────────────────────────────────────────────────────────
 // check-data → build → wrangler deploy, one step at a time in one slot, plus a
@@ -2748,7 +2705,7 @@ async function addQuizGate(body: Body) {
 // A task runs one headlessly as a site job (scripts/lib/claude-run.ts: file edits accepted, no
 // commit/push/deploy, live log in the page), or opens it interactively in Terminal.
 
-interface AiInput { count: number; target: string; cat: string; topic: string; lang: string; name: string }
+interface AiInput { count: number; target: string; cat: string; topic: string; lang: string; name: string; names: string[] }
 interface AiTask { label: string; prompt: (x: AiInput) => string }
 
 /** Quotes authors with no biography yet, most quoted first. */
@@ -2793,8 +2750,28 @@ function famousBooks() {
     });
 }
 
+/** "<first> — then …, one at a time, for each of: a, b" for a skill that takes one item per run. */
+function oneByOne(skill: string, items: string[], noun: string, tail = '') {
+    const [first, ...rest] = items;
+    return `/${skill} ${first}${tail}` + (rest.length ? ` — then do the same, one ${noun} at a time (each its own full run of the skill), for each of: ${rest.map((x) => `«${x}»`).join('، ')}.` : '');
+}
+
+/** Bulk runs from the Trending tab: keywords people are searching for in Arab countries today. */
+const TRENDING_NOTE = 'These come from today\'s trending searches in Arab countries (the admin\'s Trending tab), so a keyword may be misspelled, be a nickname, or not be what it seems. Skip any that doesn\'t fit (say why in one line) and carry on with the rest; one failure must not stop the batch. Finish with a short report: done, skipped (and why).';
+
 const AI_TASKS: Record<string, Record<string, AiTask>> = {
     books: {
+        trending: {
+            label: 'Add trending books',
+            prompt: (x) => {
+                if (!x.names.length) throw new HttpError(400, 'Pick at least one book');
+                return [
+                    oneByOne('famous-book', x.names, 'book', ` ${x.count}`),
+                    TRENDING_NOTE,
+                    'Skip a keyword that is not a book (a person, a film or series that isn\'t based on a book, a news event), or whose book you cannot find on Goodreads. When it names an author rather than a book, use that author\'s best-known book. Skip books already on books.elhellal.com.',
+                ].join(' ');
+            },
+        },
         summaries: { label: 'Write book summaries', prompt: (x) => `/long-form-summary ${x.target || x.count}` },
         famous: {
             label: 'Add a famous book',
@@ -2805,6 +2782,17 @@ const AI_TASKS: Record<string, Record<string, AiTask>> = {
         },
     },
     biographies: {
+        trending: {
+            label: 'Write trending biographies',
+            prompt: (x) => {
+                if (!x.names.length) throw new HttpError(400, 'Pick at least one name');
+                return [
+                    oneByOne('write-biography', x.names, 'person'),
+                    TRENDING_NOTE,
+                    'Follow the skill\'s section on people who aren\'t quotes authors. Skip anyone who already has a biography in src/data/authors.json.',
+                ].join(' ');
+            },
+        },
         biography: {
             label: 'Write biographies',
             prompt: (x) => {
@@ -2865,6 +2853,7 @@ function runAi(body: Body) {
         topic: text(i.topic),
         lang: text(i.lang, 2).toLowerCase(),
         name: text(i.name, 40),
+        names: [...new Set((Array.isArray(i.names) ? i.names : []).map((n) => text(n, 120)).filter(Boolean))].slice(0, 30),
     };
     const prompt = task.prompt(input);
     const model = str(body.model);
@@ -4106,6 +4095,66 @@ function saveRoadmapItem(body: Body) {
     return data;
 }
 
+// ─── Trending tab: a daily log of trending keywords (scripts/lib/trend-history.ts) ───
+// Snapshotted on start and every 3 hours while the admin runs; each run merges into the day's file.
+
+let trendRun: Promise<unknown> | null = null;
+function snapshotTrends() {
+    trendRun ??= snapshot(data.articles)
+        .then((d) => console.log(`📈 Trends ${d.date}: ${d.google.length} Google, ${d.catalog.length} catalog`))
+        .catch((e) => console.warn('📈 Trends snapshot failed:', e?.message ?? e))
+        .then(() => categorizeTrends())
+        .finally(() => (trendRun = null));
+    return trendRun;
+}
+let categorizeError = '';
+/** Files new keywords under a category (headless Claude); errors are shown in the tab. */
+async function categorizeTrends() {
+    try {
+        const n = await categorize();
+        categorizeError = '';
+        if (n) console.log(`🏷️  Categorized ${n} trending keyword(s)`);
+    } catch (e: any) {
+        categorizeError = String(e?.message ?? e);
+        console.warn('🏷️  Categorize failed:', categorizeError);
+    }
+}
+
+if (isStale(3)) snapshotTrends();
+else if (uncategorized().length) trendRun ??= categorizeTrends().finally(() => (trendRun = null));
+setInterval(() => isStale(3) && snapshotTrends(), 15 * 60000);
+
+function trendingDay(params: URLSearchParams) {
+    const days = listDays();
+    const date = params.get('date') || days[0] || trendToday();
+    return {
+        today: trendToday(),
+        running: !!trendRun,
+        uncategorized: uncategorized().length,
+        categorizeError,
+        dates: days.map((d) => {
+            const x = readDay(d);
+            return { date: d, google: x?.google.length ?? 0, catalog: x?.catalog.length ?? 0 };
+        }),
+        day: annotatedDay(date),
+    };
+}
+
+async function categorizeTrending() {
+    await (trendRun ??= categorizeTrends().finally(() => (trendRun = null)));
+    return { ok: true };
+}
+
+function setTrendCategory(body: Body) {
+    setCategory(String(body.term ?? ''), String(body.category ?? ''));
+    return { ok: true };
+}
+
+async function refreshTrending() {
+    await (trendRun ?? snapshotTrends());
+    return trendingDay(new URLSearchParams());
+}
+
 const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/roadmap/item': saveRoadmapItem,
     '/api/personas/save': savePersona,
@@ -4119,6 +4168,9 @@ const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/personas/draft/header': redrawDraftHeader,
     '/api/personas/suggest': suggestPersonas,
     '/api/personas/suggestions/remove': removeSuggestion,
+    '/api/trending/refresh': refreshTrending,
+    '/api/trending/categorize': categorizeTrending,
+    '/api/trending/category': setTrendCategory,
     '/api/remove': removeAction,
     '/api/authors/block': blockAuthor,
     '/api/authors/unblock': unblockAuthor,
@@ -4197,6 +4249,7 @@ const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown
     '/api/import/job': importState,
     '/api/candidates': listCandidates,
     '/api/discover/job': discoverState,
+    '/api/discover/trending': discoverTrending,
     '/api/publish/job': publishState,
     '/api/publish/git': gitState,
     '/api/health': listHealth,
@@ -4238,6 +4291,7 @@ const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown
     '/api/personas/job': (params) => ({ job: personaSlot.job ? publicJob(personaSlot.job, Number(params.get('from')) || 0) : null }),
     '/api/personas/draft': readDraft,
     '/api/personas/trends': trendsOverview,
+    '/api/trending': trendingDay,
 };
 
 Bun.serve({

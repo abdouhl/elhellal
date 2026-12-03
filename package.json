@@ -39,6 +39,8 @@
     "check-data": "bun run scripts/check-data.ts",
     "moderate": "bun run scripts/moderate-articles.ts",
     "admin": "bun run scripts/admin.ts",
+    "trends": "bun run scripts/trends.ts",
+    "discover-daily": "bun run scripts/discover-daily.ts",
     "indexnow": "bun run scripts/indexnow.ts",
     "x-schedule": "bun run scripts/x-schedule.ts",
     "x-stats": "bun run scripts/x-stats.ts",

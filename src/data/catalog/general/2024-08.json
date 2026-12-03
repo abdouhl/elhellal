@@ -28,5 +28,48 @@
     "url": "https://maryamalsheikh.substack.com/p/7-b2b",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/66ed92e0-a678-4e40-8fb4-bffb1d7f6ae2_1024x1024.jpeg",
     "minutes": 5
+  },
+  {
+    "id_str": "1380740501350642751",
+    "title": "كلمة ترحيب Welcome Bienvenue",
+    "preview_text": "ترحيب وتقديم يشرفني أن أرحب بالزوار الكرام لهذه المدونة الشخصية المتواضعة والتي أردتها أن تكون فضاء لنشر بعض الأفكار والآراء، حول أي قضية، في مجالات مختلفة تهمني أو قد تمثل اهتمامًا أو إفادة للقارئ، وإطلاع الزوار على بعض الصور والفيديوهات من الأرشيف الخاص، والتي تم تجميعها على مدى سنوات عديدة من حياتي المهنية كدبلوماسي أو من الحياة اليومية مع العائلة والأصدقاء Welcome I am happy to welcome the hon",
+    "screen_name": "bahbouhi",
+    "created_at": "2024-08-15",
+    "url": "https://bahbouhi.substack.com/p/welcome-i-am-happy-to-welcome-honorable",
+    "original_img_url": "https://substackcdn.com/image/fetch/$s_!ophm!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fdbab8914-c91c-4ca7-9efd-be8a4df17ff3_3024x4032.heic",
+    "tldr": "ترحيب بالزوار في مدونة شخصية متواضعة. هي مساحة لنشر الأفكار والآراء حول قضايا مختلفة من مجالات متنوعة, بالإضافة إلى عرض مقتطفات من حياة الكاتب المهنية والشخصية.",
+    "whyThisMatters": "يتيح هذا المحتوى للقارئ فرصة اكتشاف وجهات نظر فريدة ومتنوعة في شتى المجالات. إنه ليس مجرد ترفيه, بل هو تبادل فكري يثري القارئ بأفكار مستوحاة من الخبرات الدولية والحياة اليومية.",
+    "whoShouldRead": "الأشخاص الباحثون عن محتوى متنوع ومختلف, والمتابعون للشخصيات المهتمة بالثقافة, أو المهتمون بالاستكشاف المعرفي والأفكار الجديدة.",
+    "metaDescription": "ترحيب خاص! انضم إلى رحلة فكرية في مدونة تجمع الأفكار, والآراء المتنوعة, ومقتطفات من الحياة المهنية. اكتشف عالم من المعرفة.",
+    "keywords": [
+      "مدونة شخصية",
+      "أفكار متنوعة",
+      "آراء",
+      "حياة يومية",
+      "خبرات دبلوماسية",
+      "ثقافة المعرفة",
+      "تطوير الذات"
+    ],
+    "minutes": 2
+  },
+  {
+    "id_str": "4545830744462936216",
+    "title": "ما أحلى أيام الصيف بكوبنهاجن / Wonderful summer days in Copenhagen 2024, Denmark / Belles journées d'été 2024 à Copenhague, Danemark",
+    "preview_text": "Thanks for reading Mahfoud Bahbouhi Mémoires & Journal ! This post is public so feel free to share it. Partager Thanks for reading Mahfoud Bahbouhi Mémoires & Journal ! Subscribe for free to receive new posts and support my work.",
+    "screen_name": "bahbouhi",
+    "created_at": "2024-08-15",
+    "url": "https://bahbouhi.substack.com/p/belles-journees-dete-2024-copenhague",
+    "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/ba4517c6-911e-49d4-b8d6-74bf60b331a0_240x320.webp",
+    "minutes": 1
+  },
+  {
+    "id_str": "8194375960872632538",
+    "title": "ما هي تقنية توافر البيانات Data Availability وأهمية مشاريعها؟",
+    "preview_text": "مشكلة توسع البلوكتشين في مقال سابق على المدوّنة تحدثنا عن المعضلة الثلاثية للبلوكتشين، وهي عدم إمكانية تحقيق التوسع، اللا مركزية والأمان لشبكات البلوكتشين معًا، وتعتمد أغلب المشاريع على التضحية بأحد هذه الأركان الثلاثة. مثلًا مشروع Ethereum قام بالتضحية بالتوسع لصالح اللا مركزية والأمان، ومشروع Solana قام بالتضحية باللا مركزية لصالح التوسع والأمان.. وهكذا. ركن القابلية للتوسع “Scalability“ تحديدًا",
+    "screen_name": "egyhash",
+    "created_at": "2024-08-18",
+    "url": "https://www.egyhash.com/p/blockchain-data-availability",
+    "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/218d4e9c-17c3-49e3-bae7-d6aa9d650428_1800x1075.jpeg",
+    "minutes": 13
   }
 ]

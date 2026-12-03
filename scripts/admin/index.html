@@ -176,6 +176,7 @@ async function refreshStats() {
 const TABS = [
   ['Plan', [
     ['roadmap', '◎', 'Roadmap', 'The plan to make elhellal the home of Arabic long-form writing — stage by stage. Saved to scripts/admin/roadmap.json (commit it with Publish).'],
+    ['trending', '📈', 'Trending', 'Trending keywords, saved every day: Google searches in Arab countries and keywords rising on Arabic Substack. Fetched when the admin starts and every 3 hours while it runs (or `bun run trends` from cron); kept in .trends/. Each keyword is categorized by Claude (Haiku) — change any with its dropdown.'],
   ]],
   ['Catalog', [
     ['articles', '▤', 'Articles', 'Search, edit, move or remove articles in the catalog.'],
@@ -248,11 +249,196 @@ function render() {
   document.getElementById('pagetitle').textContent = info.label;
   document.getElementById('pagedesc').textContent = info.desc;
   document.title = `${info.label} · elhellal admin`;
-  ({ articles: renderArticles, authors: renderAuthors, review: renderReview, blocked: renderBlocked, pins: renderPins, import: renderImport, health: renderHealth, publish: renderPublish, social: renderSocial, stats: renderStats, sites: renderSites, leads: renderLeads, push: renderPush, submissions: renderSubmissions, personas: renderPersonas, roadmap: renderRoadmap })[state.tab]();
+  ({ articles: renderArticles, authors: renderAuthors, review: renderReview, blocked: renderBlocked, pins: renderPins, import: renderImport, health: renderHealth, publish: renderPublish, social: renderSocial, stats: renderStats, sites: renderSites, leads: renderLeads, push: renderPush, submissions: renderSubmissions, personas: renderPersonas, roadmap: renderRoadmap, trending: renderTrending })[state.tab]();
 }
 const view = () => document.getElementById('view');
 /** Fills the page for `tab` — unless the user has switched tabs while it was loading. */
 function paint(tab, ...children) { if (state.tab === tab) view().replaceChildren(...children); }
+
+// ─── Trending (daily log of trending keywords) ───
+const trending = { data: null, date: '', q: '', geo: '', cat: '', newOnly: false, loading: false, pick: { books: new Set(), biographies: new Set() }, model: '', quotes: 50 };
+const TREND_CAT_LABELS = { books: '▣ Books', biographies: '◐ Biographies', quotes: '❝ Quotes', quiz: '? Quiz', articles: '▤ Articles', medicine: '✚ Medicine', sports: '⚽ Sports', news: '📰 News', entertainment: '🎬 Entertainment', other: '· Other' };
+
+async function loadTrending(date) {
+  trending.loading = true;
+  try {
+    const [d, disc] = await Promise.all([api('/api/trending' + (date ? '?date=' + date : '')), api('/api/discover/trending').catch(() => null)]);
+    trending.data = d; trending.disc = disc; trending.date = d.day?.date ?? '';
+  }
+  catch (e) { toast(e.message, true); }
+  trending.loading = false;
+}
+
+/** Daily discovery: is it working (status, runs, live log) and the articles it added, by day. */
+function dailyDiscoveryCard() {
+  const d = trending.disc;
+  if (!d) return null;
+  const when = (iso) => iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'never';
+  const running = d.running || !!disc.job?.running;
+  const late = d.last_run && Date.now() - Date.parse(d.last_run) > 26 * 3600e3;
+  const status = running ? h('span', { class: 'pill' }, '⏳ running now')
+    : !d.last_run ? h('span', { class: 'pill' }, 'not run yet')
+    : d.note ? h('span', { class: 'pill bad', title: d.note }, '⚠ last run had a problem')
+    : late ? h('span', { class: 'pill bad' }, '⚠ overdue') : h('span', { class: 'pill ok' }, '✓ working');
+  const runNow = () => act(async () => { await api('/api/discover/run', {}); disc.lines = []; disc.next = 0; disc.job = null; await pollDiscover(); await loadTrending(trending.date); }, 'Discovery started');
+  const byDay = new Map();
+  for (const a of d.added) (byDay.get(a.date) ?? byDay.set(a.date, []).get(a.date)).push(a);
+  const article = (a) => h('div', { class: 'row' },
+    a.image ? h('img', { src: a.image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', style: 'width:72px;height:48px;object-fit:cover;border-radius:6px;flex:none' }) : null,
+    h('div', { class: 'body' },
+      h('div', { class: 'title', dir: 'auto' }, h('a', { href: a.slug ? `https://elhellal.com/articles/${encodeURIComponent(a.slug)}/` : a.url, target: '_blank', rel: 'noopener', style: 'color:inherit;text-decoration:none' }, a.title)),
+      h('div', { class: 'meta', dir: 'auto' },
+        h('a', { href: `https://${a.author}.substack.com`, target: '_blank', rel: 'noopener' }, a.name || '@' + a.author),
+        a.keyword ? h('span', {}, `📈 ${a.keyword}`) : null,
+        a.inCatalog ? h('span', {}, a.category) : h('span', { class: 'bad' }, 'no longer in the catalog'),
+        a.inCatalog && !a.slug ? h('span', { title: 'Gets its slug and page with the next Publish (prepare-data)' }, 'live after next Publish') : null,
+        h('a', { href: a.url, target: '_blank', rel: 'noopener' }, 'original')),
+      a.tldr ? h('div', { class: 'meta', dir: 'auto' }, a.tldr) : null));
+  const showLog = running || (disc.job && Date.now() - (disc.job.endedAt ?? Date.now()) < 10 * 60e3);
+  return h('details', { class: 'card', style: 'margin:12px 0', open: trending.discOpen ?? true, ontoggle: (e) => { trending.discOpen = e.target.open; } },
+    h('summary', { style: 'cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
+      h('strong', {}, `🔁 Daily discovery — new Substack authors from these trends (${d.added.length} article${d.added.length === 1 ? '' : 's'} added)`), status),
+    h('div', { class: 'toolbar', style: 'margin-top:8px' },
+      h('span', { class: 'meta' }, `Last run ${when(d.last_run)} · next ${d.next ? when(d.next) : 'about 2 minutes after the admin starts'}${d.pending ? ` · ${d.pending} post(s) waiting` : ''}`),
+      h('button', { class: 'btn', disabled: running, onclick: runNow }, running ? 'Running…' : 'Run now'),
+      h('button', { class: 'btn', onclick: () => go('import') }, 'Import list →')),
+    d.note ? h('div', { class: 'banner' }, d.note) : null,
+    d.runs.length ? h('div', { class: 'meta', style: 'flex-wrap:wrap' }, 'Recent runs:', d.runs.slice(0, 7).map((r) =>
+      h('span', { class: 'pill' + (r.note ? ' bad' : ''), title: r.note || '' }, `${new Date(r.at).toLocaleDateString([], { month: 'short', day: 'numeric' })} · +${r.discovered} authors · +${r.imported} articles`))) : null,
+    showLog ? h('div', {}, h('div', { class: 'meta', id: 'discjobtitle', style: 'margin:8px 0 4px' }), h('pre', { class: 'log', id: 'disclog', style: 'height:180px' })) : null,
+    d.added.length ? [...byDay].map(([day, list]) => h('div', {},
+      h('h3', { style: 'margin:14px 0 6px' }, `${day === new Date().toLocaleDateString('en-CA') ? 'Today · ' : ''}${day} — ${list.length} article${list.length === 1 ? '' : 's'}`),
+      h('div', { class: 'list' }, list.map(article))))
+      : h('div', { class: 'empty' }, running ? 'Running — added articles show up here when it finishes.' : 'No articles added by daily discovery yet.'));
+}
+
+/** Trending keywords filed under books / biographies that have no page on that site yet (for the selected day). */
+function trendingMissing(site) {
+  const day = trending.data?.day;
+  if (!day) return [];
+  const seen = new Set();
+  return [...day.google.map((x) => ({ term: x.term, x, weight: x.traffic })), ...day.catalog.map((x) => ({ term: x.keyword, x, weight: x.recent }))]
+    .filter(({ term, x }) => x.category === site && !x.sister && !seen.has(term.toLowerCase()) && seen.add(term.toLowerCase()));
+}
+
+/** Pick trending names/books and run the site's skill on all of them: one headless Claude job, live log. */
+function trendingBulk(site) {
+  const items = trendingMissing(site);
+  if (!items.length) return null;
+  const pick = trending.pick[site];
+  for (const t of [...pick]) if (!items.some((i) => i.term === t)) pick.delete(t);
+  const running = !!siteJob.job?.running;
+  const mine = siteJob.job?.mode === `${site}:ai-trending`;
+  const noun = site === 'books' ? 'book' : 'biography';
+  const go = (where) => {
+    const names = [...pick];
+    if (!names.length) return toast('Pick at least one', true);
+    const body = { site, task: 'trending', where, model: trending.model, input: { names, count: trending.quotes } };
+    if (where === 'terminal') return act(() => api('/api/sites/ai', body), 'Opened Claude Code in Terminal');
+    if (!confirm(`Run Claude on ${names.length} trending ${names.length > 1 ? (site === 'books' ? 'books' : 'biographies') : noun}? It edits the ${site} site's data (no commit, no deploy).`)) return;
+    siteJob.start('/api/sites/ai', body, 'Claude is working — follow the log below');
+  };
+  const rerender = () => (state.tab === 'sites' ? renderSites() : renderTrending());
+  return h('div', { class: 'card', style: 'margin:12px 0' },
+    h('div', { class: 'toolbar', style: 'margin:0' },
+      h('h3', { style: 'margin:0' }, site === 'books' ? `▣ Trending books with no page (${items.length})` : `◐ Trending people with no biography (${items.length})`),
+      h('button', { class: 'btn', disabled: running, onclick: () => { items.forEach((i) => pick.add(i.term)); rerender(); } }, 'Select all'),
+      pick.size ? h('button', { class: 'btn', disabled: running, onclick: () => { pick.clear(); rerender(); } }, 'Clear') : null),
+    h('div', { class: 'toolbar' }, items.map(({ term, x }) => h('label', { class: 'pill', dir: 'auto', title: x.note || '', style: 'display:inline-flex;gap:4px;align-items:center;font-size:13px;padding:3px 10px;cursor:pointer' },
+      h('input', { type: 'checkbox', checked: pick.has(term), disabled: running, onchange: (e) => { e.target.checked ? pick.add(term) : pick.delete(term); rerender(); } }), term))),
+    h('div', { class: 'toolbar' },
+      site === 'books' ? h('label', { class: 'meta', style: 'align-items:center' }, 'quotes per book ', h('input', { type: 'number', min: 1, max: 200, value: trending.quotes, style: 'width:70px', disabled: running, oninput: (e) => { trending.quotes = Number(e.target.value) || 50; } })) : null,
+      h('select', { disabled: running, title: 'Claude model', onchange: (e) => { trending.model = e.target.value; } },
+        ['', 'opus', 'sonnet', 'haiku'].map((m) => h('option', { value: m, selected: m === trending.model }, m || 'default model'))),
+      h('button', { class: 'btn primary', disabled: running || !pick.size, onclick: () => go('run') }, mine && running ? 'Running…' : `${site === 'books' ? 'Add' : 'Write'} ${pick.size || ''} ${pick.size === 1 ? noun : site === 'books' ? 'books' : 'biographies'} here`),
+      h('button', { class: 'btn', disabled: !pick.size, title: 'Interactive session: you approve tools and can steer it', onclick: () => go('terminal') }, 'Open in Terminal')),
+    h('div', { class: 'meta' }, site === 'books'
+      ? 'Runs /famous-book on each, one after another: Goodreads quotes into the quotes site, a long-form summary + catalog entry here, and the author’s biography. Keywords that aren’t books are skipped.'
+      : 'Runs /write-biography on each, one after another. People who aren’t quote authors get a page with "quotes": false (Wikimedia portrait, Latin slug). Teams, events, private people and anyone without good sources are skipped.'),
+    running && !mine ? h('div', { class: 'meta' }, `Waiting: ${siteJob.job.mode} is running on the sites.`) : null);
+}
+
+async function renderTrending() {
+  if (!siteJob.loaded) await siteJob.poll();
+  if (!disc.loaded) await pollDiscover();
+  if (!trending.data) { paint('trending', h('div', { class: 'empty' }, 'Reading saved trends…')); await loadTrending(); if (state.tab !== 'trending') return; }
+  const { dates, day, today, running } = trending.data;
+  const q = trending.q.trim().toLowerCase();
+  const keep = (text, x) => (!q || text.toLowerCase().includes(q)) && (!trending.newOnly || x.isNew) && (!trending.cat || (x.category ?? 'none') === trending.cat);
+  const allItems = [...(day?.google ?? []), ...(day?.catalog ?? [])];
+  const catCount = (c) => allItems.filter((x) => (x.category ?? 'none') === c).length;
+  const setCat = (term, category) => act(async () => { await api('/api/trending/category', { term, category }); await loadTrending(trending.date); }, `Filed under ${TREND_CAT_LABELS[category]}`);
+  const catControl = (term, x) => [
+    h('select', { title: x.note || 'Category', style: 'padding:4px 6px;font-size:12px', onchange: (e) => setCat(term, e.target.value) },
+      x.category ? null : h('option', { value: '', selected: true }, 'Uncategorized'),
+      Object.keys(day.categories).map((c) => h('option', { value: c, selected: c === x.category }, TREND_CAT_LABELS[c] ?? c))),
+  ];
+  const sisterLink = (x) => x.sister ? h('a', { href: x.sister.url, target: '_blank', rel: 'noopener', title: 'Already on the ' + x.sister.site + ' site' }, `✓ on ${x.sister.site}: ${x.sister.title}`) : null;
+  const google = (day?.google ?? []).filter((x) => keep(x.term + ' ' + x.news.map((n) => n.title).join(' '), x) && (!trending.geo || x.geos.includes(trending.geo)));
+  const catalog = (day?.catalog ?? []).filter((x) => keep(x.keyword + ' ' + x.titles.join(' '), x));
+  const geos = [...new Set((day?.google ?? []).flatMap((x) => x.geos))].sort();
+  const categorizeNow = () => act(async () => { trending.loading = true; render(); try { await api('/api/trending/categorize', {}); await loadTrending(trending.date); } finally { trending.loading = false; } }, 'Categorized');
+  const refresh = () => act(async () => { trending.loading = true; render(); try { trending.data = await api('/api/trending/refresh', {}); trending.date = trending.data.day?.date ?? ''; } finally { trending.loading = false; } }, 'Trends updated');
+  const copy = (text, what) => navigator.clipboard.writeText(text).then(() => toast(`Copied ${what}`));
+  const badges = (x) => [
+    x.isNew ? h('span', { class: 'pill ok' }, 'new') : null,
+    x.days > 1 ? h('span', { class: 'pill', title: 'Days it appeared in the last 30 saved days' }, `${x.days} days`) : null,
+  ];
+  const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  paint('trending',
+    h('div', { class: 'toolbar' },
+      h('select', { onchange: async (e) => { await loadTrending(e.target.value); renderTrending(); } },
+        (dates.length ? dates : [{ date: today, google: 0, catalog: 0 }]).map((d) => h('option', { value: d.date, selected: d.date === trending.date }, `${d.date === today ? 'Today · ' : ''}${d.date} (${d.google} + ${d.catalog})`))),
+      h('input', { type: 'search', placeholder: 'Filter keywords…', value: trending.q, oninput: (e) => { trending.q = e.target.value; renderTrending(); document.querySelector('#view input[type=search]')?.focus(); } }),
+      h('select', { onchange: (e) => { trending.geo = e.target.value; renderTrending(); } },
+        h('option', { value: '' }, 'All countries'), geos.map((g) => h('option', { value: g, selected: g === trending.geo }, g))),
+      h('label', { class: 'meta', style: 'align-items:center' }, h('input', { type: 'checkbox', checked: trending.newOnly, onchange: (e) => { trending.newOnly = e.target.checked; renderTrending(); } }), ' new only'),
+      trending.data.uncategorized ? h('button', { class: 'btn', disabled: trending.loading || running, onclick: categorizeNow, title: 'Ask Claude (Haiku) to categorize keywords that have no category yet' }, `Categorize ${trending.data.uncategorized}`) : null,
+      h('button', { class: 'btn primary', disabled: trending.loading || running, onclick: refresh }, trending.loading || running ? 'Working…' : 'Fetch now')),
+    day ? h('div', { class: 'toolbar' },
+      [['', `All (${allItems.length})`], ...Object.keys(day.categories).map((c) => [c, `${TREND_CAT_LABELS[c] ?? c} (${catCount(c)})`]), ['none', `Uncategorized (${catCount('none')})`]]
+        .filter(([c]) => !c || catCount(c) || trending.cat === c)
+        .map(([c, label]) => h('button', { class: 'btn' + (trending.cat === c ? ' primary' : ''), onclick: () => { trending.cat = c; renderTrending(); } }, label))) : '',
+    trending.data.categorizeError ? h('div', { class: 'banner' }, 'Categorize failed: ' + trending.data.categorizeError) : '',
+    dailyDiscoveryCard(),
+    ...['biographies', 'books'].filter((c) => !trending.cat || trending.cat === c).map(trendingBulk),
+    siteJob.job?.mode?.endsWith(':ai-trending') ? h('div', {}, ...siteJob.view()) : '',
+    day ? h('p', { class: 'meta' }, `Updated ${new Date(day.updatedAt).toLocaleString()} · ${day.runs} fetch${day.runs > 1 ? 'es' : ''} merged · ${dates.length} day${dates.length === 1 ? '' : 's'} saved`) : h('div', { class: 'empty' }, 'Nothing saved yet — click Fetch now.'),
+    day?.errors?.length ? h('div', { class: 'banner' }, day.errors.join(' · ')) : '',
+    ...(day ? [
+      h('div', { class: 'toolbar', style: 'margin:18px 0 8px' },
+        h('h2', { style: 'margin:0' }, `Google searches (${google.length})`),
+        google.length ? h('button', { class: 'btn', onclick: () => copy(google.map((x) => x.term).join('\n'), `${google.length} keywords`) }, 'Copy list') : null),
+      h('p', { class: 'meta' }, `Daily search trends in ${geos.join(', ') || 'Arab countries'} — every term seen that day, by traffic.`),
+      h('div', { class: 'list' }, google.length ? google.map((x) => h('div', { class: 'row' },
+        h('div', { class: 'body' },
+          h('div', { class: 'title', dir: 'auto' }, x.term, ' ', ...badges(x)),
+          h('div', { class: 'meta', dir: 'auto' }, h('span', {}, `${x.traffic.toLocaleString()}+ searches`), h('span', {}, x.geos.join(', ')), h('span', {}, `first seen ${time(x.firstSeen)}`), x.note ? h('span', {}, x.note) : null, sisterLink(x)),
+          x.news.length ? h('div', { class: 'meta', dir: 'auto' }, x.news.map((n) => h('a', { href: n.url, target: '_blank', rel: 'noopener noreferrer' }, `${n.title}${n.source ? ' — ' + n.source : ''}`))) : null),
+        h('div', { class: 'actions' },
+          ...catControl(x.term, x),
+          h('button', { class: 'btn', onclick: () => copy(x.term, `“${x.term}”`) }, 'Copy'),
+          h('button', { class: 'btn', onclick: () => open('https://www.google.com/search?q=' + encodeURIComponent(x.term), '_blank', 'noopener') }, 'Google'),
+          h('button', { class: 'btn', onclick: () => open('https://substack.com/search/' + encodeURIComponent(x.term), '_blank', 'noopener') }, 'Substack'))))
+        : h('div', { class: 'empty' }, 'No matching Google trends.')),
+      h('div', { class: 'toolbar', style: 'margin:22px 0 8px' },
+        h('h2', { style: 'margin:0' }, `Rising on Arabic Substack (${catalog.length})`),
+        catalog.length ? h('button', { class: 'btn', onclick: () => copy(catalog.map((x) => x.keyword).join('\n'), `${catalog.length} keywords`) }, 'Copy list') : null),
+      h('p', { class: 'meta' }, 'Catalog keywords used by more writers in the last 14 days than in the 90 before.'),
+      h('div', { class: 'list' }, catalog.length ? catalog.map((x) => h('div', { class: 'row' },
+        h('div', { class: 'body' },
+          h('div', { class: 'title', dir: 'auto' }, x.keyword, ' ', ...badges(x)),
+          h('div', { class: 'meta', dir: 'auto' }, h('span', {}, `${x.recent} writers now · ${x.before} before · ${x.articles} articles`), h('span', {}, x.categories.map((c) => c.category).join('، ')), x.note ? h('span', {}, x.note) : null, sisterLink(x)),
+          x.titles[0] ? h('div', { class: 'meta', dir: 'auto' }, x.titles.slice(0, 2).map((t) => '«' + t + '»').join(' · ')) : null),
+        h('div', { class: 'actions' },
+          ...catControl(x.keyword, x),
+          h('button', { class: 'btn', onclick: () => copy(x.keyword, `“${x.keyword}”`) }, 'Copy'))))
+        : h('div', { class: 'empty' }, 'No matching catalog keywords.')),
+    ] : []));
+  siteJob.update(true);
+  updateDiscoverJob(true);
+}
 
 // ─── Roadmap ───
 const roadmap = { hideDone: false, editing: null };
@@ -625,7 +811,8 @@ function startPinJob() {
 const imp = { source: 'substack', only: true, save: true, text: { substack: '', blogs: '' }, job: null, next: 0, lines: [], others: [], blogs: [], timer: null, loaded: false };
 // Substack authors to pick from (filled by hand or by discovery runs), and the discovery job.
 const cands = { items: [], sel: new Set(), add: '', loaded: false };
-const disc = { geo: '', pages: '', days: '', all: false, open: false, job: null, next: 0, lines: [], timer: null, loaded: false };
+const disc = { geo: '', pages: '', days: '', all: false, open: false, job: null, next: 0, lines: [], timer: null, loaded: false, daily: null };
+const trendingDone = (c) => (c.trending ?? []).filter((p) => p.status === 'added' || p.status === 'exists').length;
 
 async function loadCandidates() {
   cands.items = (await api('/api/candidates')).items; cands.loaded = true;
@@ -637,16 +824,18 @@ async function pollDiscover() {
   clearTimeout(disc.timer);
   const r = await api('/api/discover/job?from=' + disc.next).catch(() => null);
   if (!r) return;
-  disc.loaded = true;
+  disc.loaded = true; disc.daily = r.daily ?? null;
   if (r.job && disc.job && r.job.id !== disc.job.id) disc.lines = [];
   const wasRunning = disc.job?.running;
   disc.job = r.job;
   if (r.job) { disc.lines.push(...r.job.lines); disc.next = r.job.next; if (disc.lines.length > 5000) disc.lines.splice(0, disc.lines.length - 5000); }
-  if (state.tab === 'import') updateDiscoverJob();
+  if (state.tab === 'import' || state.tab === 'trending') updateDiscoverJob();
   if (r.job?.running) disc.timer = setTimeout(pollDiscover, 1000);
   else if (wasRunning) {
-    toast(r.job.exitCode === 0 ? 'Discovery finished — new authors added to the list' : `Discovery exited with code ${r.job.exitCode}`, r.job.exitCode !== 0);
-    await loadCandidates(); if (state.tab === 'import') renderImport();
+    toast(r.job.exitCode === 0 ? `Discovery finished — ${disc.daily?.discovered ?? 0} new author(s), ${disc.daily?.imported ?? 0} trending post(s) imported` : `Discovery exited with code ${r.job.exitCode}`, r.job.exitCode !== 0);
+    await refreshStats(); await loadCandidates(); if (state.tab === 'import') renderImport();
+    if (trending.data) await loadTrending(trending.date);
+    if (state.tab === 'trending') renderTrending();
   }
 }
 
@@ -688,6 +877,26 @@ function removeCandidates() {
   act(async () => { const r = await api('/api/candidates/remove', { usernames }); cands.sel.clear(); await loadCandidates(); return r; }, (r) => `Removed ${r.removed}`);
 }
 
+/** When discovery last ran / runs next, and what it did. */
+function dailyLine() {
+  const d = disc.daily ?? {};
+  const when = (iso) => iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'never';
+  return h('div', { class: 'meta', style: 'margin-bottom:6px' },
+    h('span', {}, '🔁 Runs once a day while the admin is open (or ', h('code', {}, 'bun run discover-daily'), ' from cron). Each run adds new authors to the list and imports only their posts that matched a trending keyword (summarized by Ollama, straight into the catalog); import an author’s whole archive from the list.'),
+    h('span', {}, `Last run ${when(d.last_run)}${d.last_run ? ` · ${d.discovered ?? 0} new author(s) · ${d.imported ?? 0} trending post(s) imported` : ''}${d.pending ? ` · ${d.pending} pending` : ''} · next ${d.next ? when(d.next) : 'within 2 minutes'}`),
+    d.note ? h('span', { class: 'bad' }, d.note) : null);
+}
+
+/** An author's trending posts and whether they're in the catalog. */
+function trendingPosts(c) {
+  if (!c.trending?.length) return null;
+  const icon = { added: '✅', exists: '✅', skipped: '⏭', failed: '❌' };
+  return h('div', { class: 'meta', style: 'flex-direction:column;align-items:flex-start;gap:2px' },
+    c.trending.map((p) => h('span', { dir: 'auto' }, `${icon[p.status] ?? '⏳'} `,
+      h('a', { href: p.url, target: '_blank', rel: 'noreferrer', onclick: (e) => e.stopPropagation() }, p.title),
+      p.keyword ? ` · 📈 ${p.keyword}` : '', p.status ? '' : ' (pending)')));
+}
+
 /** The Substack source's body: discovery controls + the pickable author list. */
 function substackPanel(running) {
   const discRunning = !!disc.job?.running;
@@ -703,11 +912,12 @@ function substackPanel(running) {
       h('input', { type: 'number', min: 0, placeholder: 'Max age days', value: disc.days, disabled: discRunning, style: 'width:130px', oninput: (e) => { disc.days = e.target.value; } }),
       h('label', { title: 'Include authors already in the catalog or reported by earlier runs' },
         h('input', { type: 'checkbox', checked: disc.all, disabled: discRunning, onchange: (e) => { disc.all = e.target.checked; } }), ' --all'),
-      h('button', { class: 'btn primary', disabled: discRunning, onclick: startDiscover }, discRunning ? 'Discovering…' : 'Run discovery'),
+      h('button', { class: 'btn primary', disabled: discRunning || running, onclick: startDiscover }, discRunning ? 'Discovering…' : 'Run discovery now'),
       h('button', { class: 'btn danger', disabled: !discRunning, onclick: () => act(() => api('/api/discover/stop', {}), 'Stopping…') }, 'Stop'),
       h('button', { class: 'btn', disabled: discRunning, title: 'Add the results of the last run (e.g. one started in a terminal) from .substack-discovery/latest.json',
         onclick: () => act(async () => { const r = await api('/api/candidates/merge', {}); await loadCandidates(); return r; }, (r) => `Added ${r.added} author(s) from the last run`) }, 'Load last run'),
     ),
+    dailyLine(),
     h('div', { class: 'meta', id: 'discjobtitle', style: 'margin-bottom:4px' }),
     h('pre', { class: 'log', id: 'disclog', style: 'height:200px' }),
   );
@@ -719,7 +929,7 @@ function substackPanel(running) {
   const tools = h('div', { class: 'toolbar' },
     h('strong', {}, `Import list (${cands.items.length})`),
     h('button', { class: 'btn', disabled: running, onclick: () => setSel(pickable.map((c) => c.username)) }, 'All'),
-    h('button', { class: 'btn', disabled: running, onclick: () => setSel(pickable.filter((c) => !c.articles).map((c) => c.username)) }, 'Not imported yet'),
+    h('button', { class: 'btn', disabled: running, title: 'Authors with nothing in the catalog, or only their trending posts', onclick: () => setSel(pickable.filter((c) => (c.articles ?? 0) <= trendingDone(c)).map((c) => c.username)) }, 'Not imported yet'),
     h('button', { class: 'btn', disabled: running, onclick: () => setSel([]) }, 'None'),
     h('button', { class: 'btn', disabled: running, onclick: countPosts,
       title: 'Count how many posts each author has on Substack — the selected ones, or every author not counted yet' }, 'Count posts'),
@@ -733,7 +943,7 @@ function substackPanel(running) {
       h('div', { class: 'title' }, '@' + c.username, ' ', c.name ? h('span', { class: 'meta', style: 'display:inline' }, c.name) : null, ' ',
         h('span', { class: 'pill' }, c.source), ' ',
         c.posts != null ? h('span', { class: 'pill', title: `Posts on Substack (counted ${c.posts_at})` }, `${c.posts.toLocaleString()} on Substack`) : null, ' ',
-        c.blocked ? h('span', { class: 'pill bad' }, 'blocked') : c.articles ? h('span', { class: 'pill ok' }, `${c.articles} in catalog`) : null),
+        c.blocked ? h('span', { class: 'pill bad' }, 'blocked') : c.articles ? h('span', { class: 'pill ok', title: 'Imported ahead of the archive' }, `📌 ${c.articles} trending in catalog`) : null),
       h('div', { class: 'meta' },
         h('a', { href: `https://${c.username}.substack.com`, target: '_blank', rel: 'noreferrer', onclick: (e) => e.stopPropagation() }, `${c.username}.substack.com`),
         `added ${c.added_at}`,
@@ -742,7 +952,7 @@ function substackPanel(running) {
         c.reactions ? `${c.reactions} likes` : null,
         c.latest_post ? `latest ${c.latest_post}` : null,
         c.keywords?.length ? h('span', { dir: 'rtl' }, c.keywords.join('، ')) : null),
-      c.sample ? h('div', { class: 'meta' }, h('a', { href: c.sample.url, target: '_blank', rel: 'noreferrer', dir: 'auto', onclick: (e) => e.stopPropagation() }, c.sample.title)) : null,
+      c.trending?.length ? trendingPosts(c) : c.sample ? h('div', { class: 'meta' }, h('a', { href: c.sample.url, target: '_blank', rel: 'noreferrer', dir: 'auto', onclick: (e) => e.stopPropagation() }, c.sample.title)) : null,
     ),
   )) : h('div', { class: 'empty' }, 'No authors yet — add usernames above or run discovery.'));
   return [discover, add, tools, list];
@@ -1887,7 +2097,12 @@ async function renderPersonas() {
 
 // ─── Sites (quotes / books / biographies / quiz) ───
 const sites = { site: 'quotes', ai: null, aiIn: {}, aiModel: '', overview: null, message: {}, args: '', q: '', author: '', book: '', sort: 'likes', cat: '', untranslated: false, editing: null, markdown: null, reports: null, reportsLoading: false, stats: null, statsLoading: false, statsView: 'hardest', gateDate: '' };
-const siteJob = jobPoller('site', '/api/sites/job', 'sites', async () => { sites.ai = null; await loadSites(); if (state.tab === 'sites') renderSites(); });
+const siteJob = jobPoller('site', '/api/sites/job', 'sites', async () => {
+  sites.ai = null; await loadSites();
+  if (trending.data) await loadTrending(trending.date); // pages just written show as ✓ on the site
+  if (state.tab === 'sites') renderSites();
+  if (state.tab === 'trending') renderTrending();
+});
 
 async function loadSites() {
   try { sites.overview = await api('/api/sites'); renderNav(); } catch (e) { toast(e.message, true); }
@@ -2251,6 +2466,11 @@ async function aiCard(s, running) {
     rows.push(row('Biographies', `Long-form (1800–2800 words), every date sourced. ${sites.ai.bioMissing} quotes authors have no biography; empty = the most quoted of them.`,
       num(v, 10), h('span', { class: 'meta' }, 'authors, or'), field(v, 'target', { placeholder: 'author slug or name', list: 'bio-candidates', style: 'min-width:240px' }), list,
       buttons('biography', v, `Write ${v.target ? `the biography of ${v.target}` : `${v.count} biograph${v.count == 1 ? 'y' : 'ies'}`} with Claude? It edits authors.json.`)));
+  }
+  if (s.name === 'books' || s.name === 'biographies') {
+    if (!trending.data) await loadTrending();
+    const bulk = trendingBulk(s.name);
+    if (bulk) rows.push(h('div', { style: 'margin-top:12px' }, h('h3', {}, 'From Trending (today)'), bulk));
   }
   if (s.name === 'quiz') {
     const q = inputs('questions', { count: 20, cat: '', topic: '' });

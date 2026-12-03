@@ -35,7 +35,13 @@
  * back in on future imports.
  *
  * --only: fetches just the usernames passed on the CLI — no re-check of known
- * authors and no local-blog pass (the admin panel's Import tab uses this).
+ * authors and no local-blog pass (the admin panel's Import tab uses this). The
+ * whole archive is scanned (posts already in the catalog are skipped, not a stop
+ * signal), so an author whose trending posts came in first still gets the rest.
+ *
+ * --posts <sub/slug> ...: imports just these posts (e.g. the ones that matched a
+ * trending keyword — scripts/discover-daily.ts), not the authors' archives.
+ * --report <file> writes { "<sub/slug>": "added" | "exists" | "skipped" | "failed" }.
  *
  * Requires Ollama running locally with gemma4:e4b pulled (not required for --fix).
  */
@@ -145,7 +151,13 @@ function getExistingSubstackAuthors(): string[] {
 
 const FIX_MODE = process.argv.includes('--fix');
 const ONLY_MODE = process.argv.includes('--only');
-const cliUsers = process.argv.slice(2).filter(arg => arg !== '--fix' && arg !== '--only');
+const POSTS_MODE = process.argv.includes('--posts');
+const reportAt = process.argv.indexOf('--report');
+const REPORT_PATH = reportAt >= 0 ? process.argv[reportAt + 1] : undefined;
+const positional = process.argv.slice(2).filter((arg, i, all) => !arg.startsWith('--') && all[i - 1] !== '--report');
+/** --posts mode: "subdomain/slug" refs. */
+const postRefs = POSTS_MODE ? positional.filter(a => /^[a-z0-9_-]+\/[^/\s]+$/i.test(a)) : [];
+const cliUsers = POSTS_MODE ? [] : positional;
 
 // ─── Arabic title validation (shared by --fix and the normal add path) ───────
 
@@ -192,13 +204,13 @@ if (FIX_MODE) {
     process.exit(0);
 }
 
-const existingAuthors = ONLY_MODE ? [] : getExistingSubstackAuthors();
+const existingAuthors = ONLY_MODE || POSTS_MODE ? [] : getExistingSubstackAuthors();
 // Authors blocklisted by scripts/moderate-articles.ts are never fetched.
 const moderationBlockedAuthors = blockedAuthors();
 const substackUsers: string[] = [...new Set([...cliUsers, ...existingAuthors])]
     .filter(u => !moderationBlockedAuthors.has(u));
 
-if (substackUsers.length === 0) {
+if (substackUsers.length === 0 && !POSTS_MODE) {
     console.error('Usage: bun run scripts/import-substack.ts [username] [username2] ...');
     console.error('Example: bun run scripts/import-substack.ts 99iov sabahlal');
     console.error('(with no args, re-checks every author already in the catalog)');
@@ -317,6 +329,9 @@ async function fetchArchive(substackUser: string, allExistingIds: Set<string>): 
 
         for (const e of newEntries) {
             if (allExistingIds.has(urlToId(e.canonical_url))) {
+                // --only: an author's first full import may follow single trending
+                // posts imported earlier, so a known post is skipped, not the end.
+                if (ONLY_MODE) continue;
                 hitKnownArticle = true;
                 break;
             }
@@ -608,7 +623,61 @@ function saveData(data: ArticlesConfig) {
     writeArticles(data);
 }
 
+/** Fetches one post by subdomain + slug (same fields as an archive entry, plus the body). */
+async function fetchPost(sub: string, slug: string): Promise<ImportItem> {
+    const res = await fetch(`https://${sub}.substack.com/api/v1/posts/${encodeURIComponent(slug)}`, { headers: FETCH_HEADERS, signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(`post ${res.status} ${res.statusText}`);
+    const post = await res.json() as ArchiveEntry & { body_html?: string };
+    if (post.type && post.type !== 'newsletter') throw new Error(`not a newsletter post (${post.type})`);
+    const fullContent = stripHtml(post.body_html || post.description || '');
+    return {
+        id: urlToId(post.canonical_url),
+        title: stripHtml(post.title || ''),
+        previewText: fullContent.slice(0, 400),
+        fullContent,
+        link: post.canonical_url,
+        date: (post.post_date || '').split('T')[0] || new Date().toISOString().split('T')[0]!,
+        image: post.cover_image || '',
+        ...(post.wordcount ? { words: post.wordcount } : {}),
+    };
+}
+
+/** --posts: import single posts (no archives), each summarized like any other. */
+async function importPosts() {
+    const data: ArticlesConfig = readArticles();
+    const allExistingIds = new Set([...data.articles.flatMap(c => c.content.map(a => a.id_str)), ...blockedIds()]);
+    const authorNames = loadAuthorNames();
+    const report: Record<string, string> = {};
+    let added = 0;
+    console.log(`📌 Importing ${postRefs.length} trending post(s)\n`);
+    for (const [i, ref] of postRefs.entries()) {
+        const [sub, slug] = ref.split('/') as [string, string];
+        const label = `[${sub} ${i + 1}/${postRefs.length}]`;
+        if (moderationBlockedAuthors.has(sub)) { report[ref] = 'skipped'; console.log(`⏭  ${label} Skip (blocked author)`); continue; }
+        let item: ImportItem;
+        try {
+            item = await fetchPost(sub, slug);
+        } catch (e: any) {
+            report[ref] = 'failed';
+            console.log(`❌ ${label} ${slug}: ${e.message}`);
+            continue;
+        }
+        if (allExistingIds.has(item.id)) { report[ref] = 'exists'; console.log(`⏭  ${label} Skip (exists): ${item.title.slice(0, 55)}`); continue; }
+        if (!(sub in authorNames)) {
+            const name = await fetchAuthorName(sub);
+            if (name) { authorNames[sub] = name; saveAuthorNames(authorNames); console.log(`   🏷️  [${sub}] Author name: ${name}`); }
+        }
+        const ok = await processItem(item, label, sub, '', data, allExistingIds);
+        report[ref] = ok ? 'added' : 'skipped';
+        if (ok) { added++; saveData(data); }
+        if (i < postRefs.length - 1) await sleep(API_DELAY_MS);
+    }
+    if (REPORT_PATH) fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2));
+    console.log(`\n✅ Added ${added} of ${postRefs.length} trending post(s)`);
+}
+
 async function main() {
+    if (POSTS_MODE) return importPosts();
     const data: ArticlesConfig = readArticles();
 
     // Duplicate check across ALL categories
