@@ -98,6 +98,55 @@
   .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
   .log { background: #111; color: #ddd; font: 12px/1.5 ui-monospace, Menlo, monospace; padding: 10px 12px; border-radius: var(--radius); height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 0; }
   .ok { color: var(--ok); } .bad { color: var(--danger); }
+  /* Quiz section */
+  .subtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; }
+  .subtabs button { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; color: var(--muted); cursor: pointer; white-space: nowrap; display: flex; gap: 6px; align-items: center; margin-bottom: -1px; }
+  .subtabs button:hover { color: var(--text); }
+  .subtabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .subtabs .badge { font-size: 11px; min-width: 18px; padding: 0 6px; border-radius: 99px; background: var(--warn-bg); color: var(--warn); font-weight: 600; text-align: center; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .kpi { text-align: start; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+  button.kpi { cursor: pointer; } button.kpi:hover { border-color: var(--accent); }
+  .kpi-label { font-size: 12px; color: var(--muted); }
+  .kpi-value { font-size: 22px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .kpi.warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); } .kpi.warn .kpi-value { color: var(--warn); }
+  .kpi.good .kpi-value { color: var(--ok); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  .grid2 > .card + .card { margin-top: 0; }
+  .hbar { display: grid; grid-template-columns: 120px 1fr auto; gap: 10px; align-items: center; padding: 4px 0; font-size: 13px; }
+  .hbar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbar-track { height: 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+  .hbar-fill { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .hbar-fill.good { background: var(--ok); } .hbar-fill.warn { background: #d8a21b; }
+  .hbar-value { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.langs td { vertical-align: middle; }
+  table.langs tr.open td { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+  table.langs .c, table.langs th.c { text-align: center; }
+  .meta-cell { color: var(--muted); width: 2em; }
+  .lang-name { display: flex; gap: 8px; align-items: center; } .lang-name .flag { font-size: 18px; }
+  .status { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-weight: 700; font-size: 13px; }
+  .status.on { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .status.off { background: var(--bg); color: var(--muted); border: 1px dashed var(--line); }
+  .link-btn { border: 0; cursor: pointer; font: inherit; } .link-btn:hover { outline: 2px solid var(--ok); }
+  .add-panel { padding: 6px 2px; }
+  .targets { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+  .target { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+  .target.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .target.done { cursor: default; opacity: .75; } .target.dim { opacity: .55; cursor: not-allowed; }
+  .target input { margin-top: 3px; }
+  .chip { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; background: var(--panel); font-size: 13px; cursor: pointer; }
+  .store-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-top: 10px; }
+  .store-field { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--bg); min-width: 0; }
+  .store-field + .store-field { margin-top: 0; }
+  .card > .store-field { margin-top: 10px; }
+  .store-head { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; } .store-head .btn { margin-inline-start: auto; padding: 3px 10px; font-size: 12px; }
+  .store-text { font-size: 13px; overflow-wrap: anywhere; }
+  .store-text.long { white-space: pre-wrap; font: 13px/1.5 inherit; font-family: inherit; max-height: 220px; overflow: auto; margin: 0; }
+  .count { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; } .count.bad { color: var(--danger); font-weight: 600; }
+  .captions { margin: 0; padding-inline-start: 20px; font-size: 13px; }
+  .meta-card ol.meta-list { margin: 4px 0 0; padding-inline-start: 20px; color: var(--muted); font-size: 13px; display: grid; gap: 4px; }
+  .meta-card { margin-top: 12px; }
   @media (max-width: 860px) {
     .app { grid-template-columns: 1fr; }
     aside { position: sticky; z-index: 10; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 8px 10px; border-inline-end: 0; border-bottom: 1px solid var(--line); }
@@ -2098,7 +2147,7 @@ async function renderPersonas() {
 // ─── Sites (quotes / books / biographies / quiz) ───
 const sites = { site: 'quotes', ai: null, aiIn: {}, aiModel: '', overview: null, message: {}, args: '', q: '', author: '', book: '', sort: 'likes', cat: '', untranslated: false, editing: null, markdown: null, reports: null, reportsLoading: false, stats: null, statsLoading: false, statsView: 'hardest', gateDate: '' };
 const siteJob = jobPoller('site', '/api/sites/job', 'sites', async () => {
-  sites.ai = null; await loadSites();
+  sites.ai = null; quizUi.langs = null; await loadSites();
   if (trending.data) await loadTrending(trending.date); // pages just written show as ✓ on the site
   if (state.tab === 'sites') renderSites();
   if (state.tab === 'trending') renderTrending();
@@ -2122,7 +2171,7 @@ async function renderSites() {
   try { content = await ({ quotes: quotesSection, books: () => entriesSection('books'), biographies: () => entriesSection('biographies'), quiz: quizSection, abderahmane: blogSection })[s.name](running); }
   catch (e) { content = h('div', { class: 'card bad' }, e.message); }
 
-  const ai = await aiCard(s, running).catch((e) => h('div', { class: 'card bad' }, e.message));
+  const ai = s.name === 'quiz' && quizUi.tab !== 'ai' ? null : await aiCard(s, running).catch((e) => h('div', { class: 'card bad' }, e.message));
 
   if (state.tab !== 'sites' || sites.site !== s.name) return;
   // An AI job's log sits right under the AI card; other jobs' logs stay below the site's data.
@@ -2149,7 +2198,7 @@ function siteCard(s, running) {
         siteJob.start('/api/sites/run', { site: s.name, step: st.key, args });
       } }, isRunning(st.key) ? st.label + '…' : st.label)];
     if (st.key === 'd1-migrate') return step(st.key, st.label, '', 'Apply pending migrations to the live quiz D1 database?');
-    if (st.key === 'youtube-batch' || st.key === 'check-daily') return null; // their own cards in quizSection
+    if (['youtube-batch', 'check-daily', 'ios-sync', 'ios-strings'].includes(st.key)) return null; // their own cards in quizSection
     return step(st.key, st.label);
   });
 
@@ -2482,10 +2531,8 @@ async function aiCard(s, running) {
     rows.push(row('Translate questions', 'Fills bank rows that have no translation yet; Arabic-only rows (grammar, wordplay) are marked skipped.',
       select(t, 'lang', quiz.langs.map((l) => [l, l])), num(t, 200), h('span', { class: 'meta' }, 'rows'),
       buttons('translate', t, `Translate ${t.count} rows into ${t.lang} with Claude?`)));
-    const l = inputs('language', { lang: '', name: '' });
-    rows.push(row('Add a language', `Now: ${quiz.allLangs.join(', ')}. Adds UI strings, /<code>/ pages, manifest, service worker and the full translated question set, following the Spanish commit; then runs the build. Long — restart the admin afterwards to see it here.`,
-      field(l, 'lang', { placeholder: 'code, e.g. fr', maxlength: 2, style: 'width:110px' }), field(l, 'name', { placeholder: 'name, e.g. Français', style: 'width:160px' }),
-      buttons('language', l, `Add “${l.lang}” to the quiz with Claude? It edits code and data across the repo (no commit or deploy).`)));
+    rows.push(row('Add a language', `Now: ${quiz.allLangs.join(', ')}. Website, iOS app and App Store text in one run, from the Languages tab.`,
+      h('button', { class: 'btn', onclick: () => quizTab('languages') }, 'Open Languages →')));
   }
 
   return h('div', { class: 'card' },
@@ -2591,25 +2638,268 @@ function markdownEditor(coll, slug) {
     h('button', { class: 'btn primary', onclick: () => siteAct(async () => { const r = await api('/api/entries/markdown', { coll, slug, text: area.value }); sites.markdown = null; return r; }, (r) => r.deleted ? 'Long summary deleted' : 'Saved') }, 'Save summary')));
 }
 
-// Quiz
+// Quiz: sub-tabs (overview, languages, questions, players, daily sets, YouTube, AI)
 const QUIZ_CATS = { geo: 'Geography', sci: 'Science', hist: 'History', gen: 'General', lit: 'Literature', lang: 'Language' };
+const QUIZ_TABS = [['overview', 'Overview'], ['languages', 'Languages'], ['questions', 'Questions'], ['players', 'Players'], ['daily', 'Daily sets'], ['videos', 'YouTube'], ['ai', 'AI']];
+const STORE_FIELDS = [['name', 'Name', 'name'], ['subtitle', 'Subtitle', 'subtitle'], ['keywords', 'Keywords', 'keywords'], ['promo', 'Promotional text', 'promo'], ['description', 'Description', 'description'], ['whatsNew', 'What’s new', 'whatsNew']];
+const quizUi = {
+  tab: (() => { try { return localStorage.getItem('admin.quizTab') || 'overview'; } catch { return 'overview'; } })(),
+  langs: null, missing: '', dup: false, sort: '', reported: false, adding: false, store: null, addOpen: null, add: {}, custom: { lang: '', name: '' }, storeNotes: '',
+};
+const quizTab = (k) => { quizUi.tab = k; try { localStorage.setItem('admin.quizTab', k); } catch {} state.page = 1; render(); };
+const copyText = (text, what = 'Copied') => act(() => navigator.clipboard.writeText(text), what);
+const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
-async function quizSection() {
-  const data = await api('/api/quiz/bank?' + new URLSearchParams({ q: sites.q, cat: sites.cat, untranslated: sites.untranslated ? '1' : '', page: state.page }));
+async function loadQuizLangs(force) {
+  if (!quizUi.langs || force) quizUi.langs = await api('/api/quiz/languages');
+  return quizUi.langs;
+}
+async function loadQuizStats(fresh) {
+  sites.statsLoading = true; render();
+  try { sites.stats = await api('/api/quiz/stats' + (fresh ? '?fresh=1' : '')); } catch (e) { sites.stats = { error: e.message }; }
+  sites.statsLoading = false; if (state.tab === 'sites') render();
+}
+async function loadQuizReports(fresh) {
+  sites.reportsLoading = true; render();
+  try { sites.reports = await api('/api/quiz/reports' + (fresh ? '?fresh=1' : '')); } catch (e) { sites.reports = { error: e.message }; }
+  sites.reportsLoading = false; if (state.tab === 'sites') render();
+}
+const reportCount = () => sites.reports?.reports?.reduce((n, x) => n + Number(x.n), 0) ?? null;
+
+async function quizSection(running) {
+  const langs = await loadQuizLangs().catch(() => null);
+  const missingLangs = langs ? langs.languages.filter((l) => l.rank && l.rank <= 8 && !(l.web && l.ios && l.store)).length : 0;
+  const badges = { players: reportCount() || null, languages: missingLangs || null };
+  const tabs = h('div', { class: 'subtabs' }, QUIZ_TABS.map(([k, label]) => h('button', { class: quizUi.tab === k ? 'active' : '', onclick: () => quizTab(k) },
+    label, badges[k] ? h('span', { class: 'badge' }, badges[k]) : null)));
+  const view = { overview: quizOverview, languages: quizLanguagesTab, questions: quizQuestions, players: quizPlayers, daily: dailySection, videos: youtubeSection, ai: async () => h('div', { class: 'meta' }, 'Generate and translate questions with the AI card above. New languages are in the Languages tab.') }[quizUi.tab] ?? quizOverview;
+  return h('div', { style: 'margin-top:18px' }, tabs, await view(running));
+}
+
+// ── Overview
+function kpi(label, value, sub, onclick, tone = '') {
+  return h(onclick ? 'button' : 'div', { class: `kpi ${tone}`, onclick }, h('div', { class: 'kpi-label' }, label), h('div', { class: 'kpi-value' }, value), sub ? h('div', { class: 'kpi-sub' }, sub) : null);
+}
+function hbar(label, value, max, extra, tone = '') {
+  return h('div', { class: 'hbar' }, h('span', { class: 'hbar-label', dir: 'auto' }, label),
+    h('span', { class: 'hbar-track' }, h('span', { class: `hbar-fill ${tone}`, style: `width:${max ? Math.max(1, (value / max) * 100) : 0}%` })),
+    h('span', { class: 'hbar-value' }, extra ?? value.toLocaleString()));
+}
+
+async function quizOverview(running) {
+  const L = await loadQuizLangs();
+  let d = null;
+  try { d = await api('/api/quiz/daily'); } catch {}
+  const web = L.languages.filter((l) => l.web), ios = L.languages.filter((l) => l.ios), store = L.languages.filter((l) => l.store);
+  const maxCat = Math.max(...Object.values(L.cats));
+  const reports = reportCount();
+  const st = sites.stats && !sites.stats.error ? sites.stats : null;
+  const pending = d ? d.local - d.live.bank : null;
+  const gateTone = !d ? '' : d.pending === 0 || d.covered ? 'good' : 'warn';
+  const bundledBehind = ios.filter((l) => !l.bundled || l.bundled.bank < L.size);
+
   return h('div', {},
-    await dailySection(),
-    reportsSection(),
-    statsSection(),
-    await youtubeSection(),
-    h('h2', {}, 'Question bank'),
-    h('div', { class: 'toolbar' }, siteSearch('Search questions, answers, or an id like b12…'),
-      h('select', { onchange: (e) => { sites.cat = e.target.value; state.page = 1; render(); } },
-        h('option', { value: '' }, 'All categories'), data.cats.map((c) => h('option', { value: c, selected: c === sites.cat }, `${QUIZ_CATS[c] ?? c} · ${data.counts[c] ?? 0}`))),
-      h('label', {}, h('input', { type: 'checkbox', checked: sites.untranslated, onchange: (e) => { sites.untranslated = e.target.checked; state.page = 1; render(); } }), ` Missing a translation (${data.langs.join(', ')})`),
-      h('span', { class: 'meta' }, `${data.total.toLocaleString()} questions`)),
-    data.items.length ? h('div', { class: 'list' }, data.items.map((x) => bankRow(x, data.langs))) : h('div', { class: 'list' }, h('div', { class: 'empty' }, 'No questions')),
+    h('div', { class: 'kpis' },
+      kpi('Questions', L.rows.toLocaleString(), `${Object.keys(L.cats).length} categories`, () => quizTab('questions')),
+      kpi('Live on the site', d ? d.live.bank.toLocaleString() : '—', d ? (pending > 0 ? `${pending} new, not deployed` : 'up to date') : 'live site unreachable', () => quizTab('daily'), pending > 0 ? 'warn' : ''),
+      kpi('Daily sets', !d ? '—' : d.pending === 0 || d.covered ? 'Safe' : 'Gate needed', d ? `gate from ${d.gate.daily.v}` : '', () => quizTab('daily'), gateTone),
+      kpi('Languages', `${web.length} web · ${ios.length} iOS`, `${store.length} with App Store text`, () => quizTab('languages')),
+      kpi('Player reports', reports == null ? 'Load' : reports.toLocaleString(), reports == null ? 'from D1' : `${sites.reports.reports.length} questions`, () => { quizTab('players'); }, reports ? 'warn' : ''),
+      kpi('Answers', st ? (st.totals.answers ?? 0).toLocaleString() : 'Load', st ? `${pctOf(st.totals.correct, st.totals.answers)}% correct` : 'from D1', () => quizTab('players'))),
+
+    h('div', { class: 'grid2' },
+      h('div', { class: 'card' }, h('h3', {}, 'Questions per category'),
+        Object.entries(L.cats).sort((a, b) => b[1] - a[1]).map(([c, n]) => hbar(QUIZ_CATS[c] ?? c, n, maxCat)),
+        h('div', { class: 'toolbar', style: 'margin-top:10px' },
+          h('button', { class: 'btn', onclick: () => { quizUi.adding = true; quizTab('questions'); } }, '+ New question'),
+          h('button', { class: 'btn', onclick: () => quizTab('ai') }, 'Generate with AI'))),
+      h('div', { class: 'card' }, h('h3', {}, 'Translations'),
+        web.filter((l) => l.code !== 'ar').map((l) => hbar(`${l.flag} ${l.code}`, l.translated?.done ?? 0, L.rows - (l.translated?.skipped ?? 0),
+          `${pctOf(l.translated?.done ?? 0, L.rows - (l.translated?.skipped ?? 0))}%${l.translated?.todo ? ` · ${l.translated.todo} left` : ''}`, l.translated?.todo ? 'warn' : 'good')),
+        h('div', { class: 'meta', style: 'margin-top:8px' }, 'Arabic rows that are too tied to the language (grammar, wordplay) are skipped and don’t count.'),
+        web.some((l) => l.translated?.todo) ? h('div', { class: 'toolbar', style: 'margin-top:10px' },
+          web.filter((l) => l.translated?.todo).map((l) => h('button', { class: 'btn', disabled: running, onclick: () => runQuizAi('translate', { lang: l.code, count: 200 }, `Translate the next 200 rows into ${l.code} with Claude?`) }, `Translate 200 → ${l.code}`))) : null)),
+
+    iosCard(L, running, bundledBehind));
+}
+
+function iosCard(L, running, behind = []) {
+  const io = L.ios;
+  if (!io.exists) return h('div', { class: 'card bad', style: 'margin-top:12px' }, `iOS repo not found at ${io.dir}`);
+  const step = (key, label, confirmText) => h('button', { class: 'btn', disabled: running, onclick: () => { if (!confirmText || confirm(confirmText)) siteJob.start('/api/sites/run', { site: 'quiz', step: key }); } },
+    running && siteJob.job?.mode === `quiz:${key}` ? label + '…' : label);
+  return h('div', { class: 'card', style: 'margin-top:12px' },
+    h('div', { class: 'toolbar' }, h('h3', { style: 'margin:0' }, ' iOS app'),
+      h('span', { class: 'pill' }, `v${io.version} (${io.build})`),
+      io.changes ? h('span', { class: 'pill bad', title: 'Uncommitted files in the iOS repo' }, `${io.changes} uncommitted`) : h('span', { class: 'pill ok' }, 'committed'),
+      h('span', { class: 'meta', style: 'margin:0' }, io.last)),
+    h('table', {}, h('tr', {}, h('th', {}, 'Language'), h('th', {}, 'In the app'), h('th', { class: 'num' }, 'Bundled bank'), h('th', {}, 'Bundle')),
+      L.languages.filter((l) => l.web || l.ios).map((l) => h('tr', {},
+        h('td', {}, `${l.flag} ${l.name} `, h('span', { class: 'meta', style: 'display:inline' }, l.code)),
+        h('td', {}, l.ios ? h('span', { class: 'ok' }, '✓') : h('span', { class: 'bad' }, 'not yet')),
+        h('td', { class: 'num' }, l.bundled ? l.bundled.bank.toLocaleString() : '—'),
+        h('td', {}, !l.bundled ? h('span', { class: 'meta', style: 'display:inline' }, 'none') : l.bundled.bank < L.size
+          ? h('span', { class: 'bad' }, `${(L.size - l.bundled.bank).toLocaleString()} rows behind`) : h('span', { class: 'ok' }, 'up to date'))))),
+    h('div', { class: 'toolbar', style: 'margin-top:10px' },
+      step('ios-sync', 'Sync app content', 'Write every language’s data and the pictures into the iOS app bundle (Hellal/Resources)?'),
+      step('ios-strings', 'Regenerate kind strings'),
+      h('button', { class: 'btn', onclick: () => act(() => api('/api/quiz/ios/open', {}), 'Opening Xcode') }, 'Open in Xcode'),
+      h('button', { class: 'btn', onclick: () => act(() => api('/api/quiz/ios/open', { what: 'finder' }), 'Opened in Finder') }, 'Open folder')),
+    h('div', { class: 'meta' }, behind.length
+      ? `The app downloads new questions by itself, but sync before every App Store build so a fresh install starts with them.`
+      : 'The app’s bundled data matches the bank.'));
+}
+
+// ── Languages
+function runQuizAi(task, input, confirmText, where = 'run') {
+  if (where === 'run' && confirmText && !confirm(confirmText)) return;
+  const body = { site: 'quiz', task, input, where, model: sites.aiModel };
+  if (where === 'terminal') return act(() => api('/api/sites/ai', body), 'Opened Claude Code in Terminal');
+  siteJob.start('/api/sites/ai', body, 'Claude is working — follow the log above');
+}
+
+async function quizLanguagesTab(running) {
+  const L = await loadQuizLangs();
+  const mark = (ok, title) => h('span', { class: `status ${ok ? 'on' : 'off'}`, title }, ok ? '✓' : '—');
+  const rows = L.languages.map((l) => {
+    const done = l.web && l.ios && l.store;
+    const open = quizUi.addOpen === l.code;
+    const tr = l.translated;
+    const translatable = tr ? L.rows - tr.skipped : 0;
+    const row = h('tr', { class: open ? 'open' : '' },
+      h('td', { class: 'num meta-cell' }, l.rank ?? ''),
+      h('td', {}, h('div', { class: 'lang-name' }, h('span', { class: 'flag' }, l.flag), h('b', { dir: 'auto' }, l.name), h('span', { class: 'pill' }, l.code)),
+        l.markets ? h('div', { class: 'meta' }, l.markets) : null),
+      h('td', { class: 'c' }, mark(l.web, 'quiz.elhellal.com')),
+      h('td', { class: 'c' }, mark(l.ios, 'iOS app (Lang enum)')),
+      h('td', { class: 'c' }, l.store ? h('button', { class: 'status on link-btn', title: 'Show the App Store text', onclick: () => { quizUi.store = quizUi.store === l.code ? null : l.code; render(); } }, '✓') : mark(false, 'AppStore/locales')),
+      h('td', { style: 'min-width:150px' }, tr ? [
+        h('div', { class: 'progress', style: 'margin:2px 0' }, h('span', { style: `width:${pctOf(tr.done, translatable)}%` })),
+        h('div', { class: 'meta', style: 'margin:0' }, `${pctOf(tr.done, translatable)}% · ${tr.todo ? `${tr.todo.toLocaleString()} left` : 'complete'}`)] : h('span', { class: 'meta' }, '—')),
+      h('td', { style: 'text-align:end;white-space:nowrap' },
+        tr?.todo && l.web ? h('button', { class: 'btn', disabled: running, title: 'Translate the next 200 rows', onclick: () => runQuizAi('translate', { lang: l.code, count: 200 }, `Translate the next 200 rows into ${l.code} with Claude?`) }, 'Translate 200') : null, ' ',
+        done ? null : h('button', { class: `btn ${open ? '' : 'primary'}`, disabled: running && !open, onclick: () => { quizUi.addOpen = open ? null : l.code; quizUi.add = { web: !l.web, ios: !l.ios, store: !l.store, name: l.rank ? l.name : '' }; render(); } },
+          open ? 'Cancel' : l.web || l.ios || l.store ? 'Complete' : 'Add')));
+    return open ? [row, h('tr', { class: 'open' }, h('td', { colspan: 7 }, addLangPanel(l, running)))] : row;
+  });
+
+  return h('div', {},
+    h('div', { class: 'card' },
+      h('div', { class: 'toolbar' }, h('h3', { style: 'margin:0' }, 'Languages'),
+        h('span', { class: 'meta', style: 'margin:0' }, 'Ordered by an estimate of iPhone owners who speak each one (iPhone share × population; Apple publishes no official numbers).'),
+        h('button', { class: 'btn', style: 'margin-inline-start:auto', onclick: () => act(async () => { await loadQuizLangs(true); render(); }, 'Re-read both repos') }, 'Refresh')),
+      h('div', { class: 'list', style: 'overflow:auto' }, h('table', { class: 'langs' },
+        h('tr', {}, h('th', {}, '#'), h('th', {}, 'Language'), h('th', { class: 'c' }, 'Website'), h('th', { class: 'c' }, 'iOS app'), h('th', { class: 'c' }, 'App Store'), h('th', {}, 'Questions translated'), h('th', {})),
+        rows.flat())),
+      h('div', { class: 'toolbar', style: 'margin-top:12px' },
+        h('span', { class: 'meta', style: 'margin:0' }, 'Another language:'),
+        h('input', { placeholder: 'code, e.g. id', maxlength: 2, value: quizUi.custom.lang, style: 'width:110px', oninput: (e) => { quizUi.custom.lang = e.target.value.toLowerCase(); } }),
+        h('input', { placeholder: 'name, e.g. Bahasa Indonesia', value: quizUi.custom.name, style: 'width:200px', oninput: (e) => { quizUi.custom.name = e.target.value; } }),
+        h('button', { class: 'btn', disabled: running, onclick: () => {
+          const c = quizUi.custom.lang.trim();
+          if (!/^[a-z]{2}$/.test(c)) return toast('Two lowercase letters (ISO 639-1), e.g. id', true);
+          runQuizAi('language', { lang: c, name: quizUi.custom.name, targets: ['web', 'ios', 'store'] }, `Add “${c}” to the website, the iOS app and the App Store text with Claude? Long: it translates the whole bank.`);
+        } }, 'Add everywhere'))),
+    quizUi.store ? storeCard(L, quizUi.store, running) : null,
+    h('div', { class: 'card meta-card' },
+      h('h3', {}, 'After adding a language'),
+      h('ol', { class: 'meta-list' },
+        h('li', {}, 'Restart the admin (it reads the quiz languages from src/i18n.ts at start), then check the new /<code>/ pages with Build.'),
+        h('li', {}, 'Website: Commit data changes doesn’t cover code. Use the Publish tab’s commit-everything, then Build & deploy.'),
+        h('li', {}, 'iOS: Sync app content, bump the version in project.yml, archive in Xcode.'),
+        h('li', {}, 'App Store Connect: add each locale listed under the language’s App Store text, then paste every field with the copy buttons. In-app purchase and Game Center names are localized on their own pages.'))));
+}
+
+function addLangPanel(l, running) {
+  const a = quizUi.add;
+  const check = (key, label, hint, disabled) => h('label', { class: `target ${a[key] ? 'on' : ''} ${disabled ? 'dim' : ''}`, title: hint },
+    h('input', { type: 'checkbox', checked: !!a[key], disabled, onchange: (e) => { a[key] = e.target.checked; if (key === 'web' && !a.web && !l.web) a.ios = false; render(); } }),
+    h('div', {}, h('b', {}, label), h('div', { class: 'meta', style: 'margin:0' }, hint)));
+  const targets = ['web', 'ios', 'store'].filter((k) => a[k]);
+  const iosBlocked = !l.web && !a.web;
+  const what = targets.map((t) => ({ web: 'the website', ios: 'the iOS app', store: 'the App Store text' })[t]).join(', ');
+  return h('div', { class: 'add-panel' },
+    h('div', { class: 'targets' },
+      l.web ? h('div', { class: 'target done' }, h('span', { class: 'ok' }, '✓'), h('div', {}, h('b', {}, 'Website'), h('div', { class: 'meta', style: 'margin:0' }, 'already live'))) :
+        check('web', 'Website', 'UI strings, /' + l.code + '/ pages, manifest, the whole bank translated'),
+      l.ios ? h('div', { class: 'target done' }, h('span', { class: 'ok' }, '✓'), h('div', {}, h('b', {}, 'iOS app'), h('div', { class: 'meta', style: 'margin:0' }, 'already in the app'))) :
+        check('ios', 'iOS app', iosBlocked ? 'needs the website language first' : 'Lang case, every Strings table, widget, Info.plist, bundled data; builds it', iosBlocked),
+      l.store ? h('div', { class: 'target done' }, h('span', { class: 'ok' }, '✓'), h('div', {}, h('b', {}, 'App Store text'), h('div', { class: 'meta', style: 'margin:0' }, 'already written'))) :
+        check('store', 'App Store text', `name, subtitle, keywords, description, captions, IAP & Game Center names (${l.ascLocales.join(', ') || 'locales'})`)),
+    h('div', { class: 'toolbar', style: 'margin-top:10px' },
+      h('input', { placeholder: 'language name', value: a.name ?? '', dir: 'auto', style: 'width:180px', oninput: (e) => { a.name = e.target.value; } }),
+      h('button', { class: 'btn primary', disabled: running || !targets.length, onclick: () => runQuizAi('language', { lang: l.code, name: a.name, targets },
+        `Add ${l.name} (${l.code}) to ${what} with Claude?${targets.includes('web') ? '\n\nLong: it translates the whole question bank.' : ''}\nIt edits both repos and never commits or deploys.`) },
+        running && siteJob.job?.mode === 'quiz:ai-language' ? 'Running…' : `Add to ${targets.length} target${targets.length === 1 ? '' : 's'}`),
+      h('button', { class: 'btn', disabled: !targets.length, title: 'Interactive session: you approve tools and can steer it', onclick: () => runQuizAi('language', { lang: l.code, name: a.name, targets }, null, 'terminal') }, 'Open in Terminal'),
+      h('span', { class: 'meta', style: 'margin:0' }, 'Runs the add-language skill with the iOS repo attached; the model picker is in the AI tab.')));
+}
+
+function storeCard(L, code, running) {
+  const l = L.languages.find((x) => x.code === code);
+  const j = l?.store;
+  if (!j) return null;
+  if (j.error) return h('div', { class: 'card bad' }, `AppStore/locales/${code}.json: ${j.error}`);
+  const lim = L.limits;
+  const count = (text, max) => h('span', { class: `count ${text.length > max ? 'bad' : ''}` }, `${text.length}/${max}`);
+  const field = (key, label, limKey) => {
+    const text = String(j[key] ?? '');
+    const long = key === 'description' || key === 'whatsNew';
+    return h('div', { class: 'store-field' },
+      h('div', { class: 'store-head' }, h('b', {}, label), count(text, lim[limKey]),
+        h('button', { class: 'btn', disabled: !text, onclick: () => copyText(text, `${label} copied`) }, 'Copy')),
+      text ? h(long ? 'pre' : 'div', { class: `store-text ${long ? 'long' : ''}`, dir: 'auto' }, text) : h('div', { class: 'meta' }, 'empty'));
+  };
+  const iap = Object.entries(j.iap ?? {}), gc = Object.entries(j.gameCenter ?? {});
+  return h('div', { class: 'card' },
+    h('div', { class: 'toolbar' }, h('h3', { style: 'margin:0' }, `${l.flag} App Store text · ${l.name}`),
+      ...(j.ascLocales ?? []).map((x) => h('span', { class: 'pill', title: 'App Store Connect locale to add' }, x)),
+      h('button', { class: 'btn', style: 'margin-inline-start:auto', onclick: () => act(() => api('/api/quiz/ios/open', { what: 'locales' }), 'Opened in Finder') }, 'Open folder'),
+      h('button', { class: 'btn', onclick: () => { quizUi.store = null; render(); } }, 'Close')),
+    h('div', { class: 'store-grid' }, STORE_FIELDS.map(([k, label, limKey]) => field(k, label, limKey))),
+    j.captions?.length ? h('div', { class: 'store-field' }, h('div', { class: 'store-head' }, h('b', {}, 'Screenshot captions'),
+      h('button', { class: 'btn', onclick: () => copyText(j.captions.join('\n'), 'Captions copied') }, 'Copy all')),
+      h('ol', { class: 'captions', dir: 'auto' }, j.captions.map((c) => h('li', {}, c)))) : null,
+    iap.length || gc.length ? h('details', { style: 'margin-top:10px' }, h('summary', {}, h('b', {}, 'In-app purchases & Game Center'), h('span', { class: 'meta', style: 'display:inline' }, ` · ${iap.length} products, ${gc.length} leaderboards/achievements`)),
+      h('table', {},
+        iap.map(([id, v]) => h('tr', {}, h('td', { class: 'mono' }, id),
+          h('td', { dir: 'auto' }, v.name, ' ', count(v.name, lim.iapName), h('div', { class: 'meta', dir: 'auto' }, v.description, ' ', count(v.description, lim.iapDescription))),
+          h('td', { style: 'white-space:nowrap' }, h('button', { class: 'btn', onclick: () => copyText(v.name) }, 'Name'), ' ', h('button', { class: 'btn', onclick: () => copyText(v.description) }, 'Desc')))),
+        gc.map(([id, v]) => h('tr', {}, h('td', { class: 'mono' }, id), h('td', { dir: 'auto' }, v, ' ', count(v, lim.gameCenter)),
+          h('td', {}, h('button', { class: 'btn', onclick: () => copyText(v) }, 'Copy')))))) : null,
+    h('div', { class: 'toolbar', style: 'margin-top:12px' },
+      h('input', { placeholder: 'notes for Claude (optional), e.g. stress the daily challenge', value: quizUi.storeNotes, dir: 'auto', style: 'flex:1;min-width:260px', oninput: (e) => { quizUi.storeNotes = e.target.value; } }),
+      h('button', { class: 'btn', disabled: running, onclick: () => runQuizAi('storetext', { lang: code, name: l.name, topic: quizUi.storeNotes }, `Improve the ${l.name} App Store text with Claude? It only edits AppStore/locales/${code}.json.`) },
+        running && siteJob.job?.mode === 'quiz:ai-storetext' ? 'Rewriting…' : 'Improve with Claude')));
+}
+
+// ── Questions
+async function quizQuestions(running) {
+  if (quizUi.reported && !sites.reports) {
+    if (!sites.reportsLoading) { sites.reportsLoading = true; setTimeout(() => loadQuizReports()); }
+    return h('div', { class: 'empty' }, 'Loading player reports from D1… ', h('button', { class: 'btn', onclick: () => { quizUi.reported = false; render(); } }, 'Show all questions'));
+  }
+  const reportedIds = quizUi.reported ? (sites.reports?.reports ?? []).filter((x) => x.i != null).map((x) => x.i) : null;
+  const params = { q: sites.q, cat: sites.cat, missing: quizUi.missing, dup: quizUi.dup ? '1' : '', sort: quizUi.sort, page: state.page };
+  if (reportedIds) params.ids = reportedIds.join(',') || '-1';
+  const data = await api('/api/quiz/bank?' + new URLSearchParams(params));
+  const reportsById = new Map((sites.reports?.reports ?? []).filter((x) => x.i != null).map((x) => [x.i, (x.n ?? 0)]));
+  const sel = (value, options, onchange) => h('select', { onchange: (e) => { onchange(e.target.value); state.page = 1; render(); } },
+    options.map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
+  return h('div', {},
+    h('div', { class: 'toolbar' },
+      siteSearch('Search questions, answers, or an id like b12…'),
+      sel(sites.cat, [['', 'All categories'], ...data.cats.map((c) => [c, `${QUIZ_CATS[c] ?? c} · ${data.counts[c] ?? 0}`])], (v) => { sites.cat = v; }),
+      sel(quizUi.missing, [['', 'Any translation state'], ['any', 'Missing a translation'], ...data.langs.map((l) => [l, `Missing ${l}`])], (v) => { quizUi.missing = v; }),
+      sel(quizUi.sort, [['', 'Oldest first'], ['new', 'Newest first']], (v) => { quizUi.sort = v; }),
+      h('label', { class: 'chip' }, h('input', { type: 'checkbox', checked: quizUi.dup, onchange: (e) => { quizUi.dup = e.target.checked; state.page = 1; render(); } }), ' Possible duplicates'),
+      h('label', { class: 'chip' }, h('input', { type: 'checkbox', checked: quizUi.reported, onchange: (e) => { quizUi.reported = e.target.checked; state.page = 1; render(); } }), ' Reported'),
+      h('span', { class: 'meta', style: 'margin:0' }, `${data.total.toLocaleString()} questions`),
+      h('button', { class: 'btn primary', style: 'margin-inline-start:auto', onclick: () => { quizUi.adding = !quizUi.adding; render(); } }, quizUi.adding ? 'Cancel' : '+ New question')),
+    quizUi.adding ? h('div', { class: 'card', style: 'margin-bottom:12px' }, newQuestionForm(data.langs)) : null,
+    data.items.length ? h('div', { class: 'list' }, data.items.map((x) => bankRow(x, data.langs, reportsById.get(x.i)))) : h('div', { class: 'list' }, h('div', { class: 'empty' }, 'No questions')),
     pager(data),
-    h('p', { class: 'meta' }, 'Questions are identified by their position (b<n>), so they can be fixed here but not deleted. Edits go live on the next build & deploy.'),
+    h('p', { class: 'meta' }, 'Questions are identified by their position (b<n>), so they can be fixed here but not deleted. New questions are appended; gate them in Daily sets before deploying. Edits go live on the next build & deploy.'),
   );
 }
 
@@ -2617,7 +2907,7 @@ function answers(row) {
   return h('div', { class: 'meta' }, h('span', { class: 'ok', dir: 'auto' }, '✓ ' + row[1]), ...row[2].map((w) => h('span', { dir: 'auto' }, '✗ ' + w)));
 }
 
-function bankRow(x, langs) {
+function bankRow(x, langs, reports) {
   const [cat, q, a, w] = x.row;
   const editing = sites.editing === 'b' + x.i;
   return h('div', { class: 'row' },
@@ -2626,29 +2916,66 @@ function bankRow(x, langs) {
       answers([q, a, w]),
       ...langs.map((l) => x.translations[l]
         ? h('div', { class: 'meta' }, h('span', { class: 'pill' }, l), h('span', {}, x.translations[l][0]), h('span', { class: 'ok' }, '✓ ' + x.translations[l][1]))
-        : h('div', { class: 'meta' }, h('span', { class: 'pill' }, l), h('span', {}, 'not translated'))),
-      h('div', { class: 'meta' }, h('span', {}, QUIZ_CATS[cat] ?? cat), h('span', {}, 'b' + x.i)),
+        : h('div', { class: 'meta' }, h('span', { class: 'pill' }, l), h('span', {}, x.skipped?.includes(l) ? 'skipped (Arabic-only)' : 'not translated'))),
+      h('div', { class: 'meta' }, h('span', { class: 'pill' }, QUIZ_CATS[cat] ?? cat), h('span', {}, 'b' + x.i),
+        reports ? h('span', { class: 'pill bad' }, `${reports} report${reports === 1 ? '' : 's'}`) : null,
+        x.dupOf != null ? h('a', { onclick: () => { sites.q = 'b' + x.dupOf; quizUi.dup = false; state.page = 1; render(); } }, `possible duplicate of b${x.dupOf} →`) : null),
       editing ? bankEditor(x, langs) : null),
     h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => { sites.editing = editing ? null : 'b' + x.i; render(); } }, editing ? 'Close' : 'Edit')),
   );
 }
 
+function questionFields(label, row, dir) {
+  const q = h('input', { value: row?.[0] ?? '', placeholder: 'Question', dir, style: 'flex:1;min-width:260px' });
+  const a = h('input', { value: row?.[1] ?? '', placeholder: '✓ Answer', dir });
+  const w = [0, 1, 2].map((k) => h('input', { value: row?.[2]?.[k] ?? '', placeholder: '✗ Wrong ' + (k + 1), dir }));
+  return { el: h('div', { class: 'edit' }, h('div', { class: 'meta' }, label), h('div', { class: 'two' }, q), h('div', { class: 'two' }, a, ...w)), get: () => ({ q: q.value, a: a.value, w: w.map((i) => i.value) }) };
+}
+
 function bankEditor(x, langs) {
-  const fields = (label, row, dir) => {
-    const q = h('input', { value: row?.[0] ?? '', placeholder: 'Question', dir, style: 'flex:1;min-width:260px' });
-    const a = h('input', { value: row?.[1] ?? '', placeholder: '✓ Answer', dir });
-    const w = [0, 1, 2].map((k) => h('input', { value: row?.[2]?.[k] ?? '', placeholder: '✗ Wrong ' + (k + 1), dir }));
-    return { el: h('div', { class: 'edit' }, h('div', { class: 'meta' }, label), h('div', { class: 'two' }, q), h('div', { class: 'two' }, a, ...w)), get: () => ({ q: q.value, a: a.value, w: w.map((i) => i.value) }) };
-  };
   const [cat, q, a, w] = x.row;
   const catSel = h('select', {}, Object.entries(QUIZ_CATS).map(([k, l]) => h('option', { value: k, selected: k === cat }, l)));
-  const ar = fields('Arabic', [q, a, w], 'rtl');
-  const tr = langs.map((l) => [l, fields(`${l} (leave the question and answer empty to remove the translation)`, x.translations[l], 'ltr')]);
+  const ar = questionFields('Arabic', [q, a, w], 'rtl');
+  const tr = langs.map((l) => [l, questionFields(`${l} (leave the question and answer empty to remove the translation)`, x.translations[l], 'ltr')]);
   return h('div', { class: 'edit' }, h('div', { class: 'two' }, catSel), ar.el, ...tr.map(([, f]) => f.el),
     h('div', { class: 'two' }, h('button', { class: 'btn primary', onclick: () => siteAct(async () => {
       await api('/api/quiz/bank/edit', { i: x.i, ar: { cat: catSel.value, ...ar.get() }, translations: Object.fromEntries(tr.map(([l, f]) => [l, f.get()])) });
       sites.editing = null;
     }, 'Saved') }, 'Save')));
+}
+
+function newQuestionForm(langs) {
+  const catSel = h('select', {}, Object.entries(QUIZ_CATS).map(([k, l]) => h('option', { value: k, selected: k === (sites.cat || 'gen') }, l)));
+  const ar = questionFields('Arabic (required)', null, 'rtl');
+  const tr = langs.map((l) => [l, questionFields(`${l} (optional — leave empty and translate later)`, null, 'ltr')]);
+  return h('div', {}, h('h3', {}, 'New question'),
+    h('div', { class: 'edit' }, h('div', { class: 'two' }, catSel), ar.el, ...tr.map(([, f]) => f.el),
+      h('div', { class: 'two' }, h('button', { class: 'btn primary', onclick: () => siteAct(async () => {
+        const r = await api('/api/quiz/bank/add', { ar: { cat: catSel.value, ...ar.get() }, translations: Object.fromEntries(tr.map(([l, f]) => [l, f.get()])) });
+        quizUi.adding = false; quizUi.langs = null; sites.q = 'b' + r.i; state.page = 1;
+        return r;
+      }, (r) => `Added b${r.i} — gate it in Daily sets before deploying`) }, 'Add to the bank'),
+        h('span', { class: 'meta' }, 'Checked like the skills’ rows: 4 distinct answers, no duplicate question.'))));
+}
+
+// ── Players
+async function quizPlayers() {
+  // Load both from D1 on first visit (after this render, so render() isn't re-entered).
+  if (!sites.stats && !sites.statsLoading) { sites.statsLoading = true; setTimeout(() => loadQuizStats()); }
+  if (!sites.reports && !sites.reportsLoading) { sites.reportsLoading = true; setTimeout(() => loadQuizReports()); }
+  const st = sites.stats && !sites.stats.error ? sites.stats : null;
+  const LANG_NAMES = Object.fromEntries((quizUi.langs?.languages ?? []).map((l) => [l.code, `${l.flag} ${l.name}`]));
+  const maxLang = st?.byLang?.length ? Math.max(...st.byLang.map((x) => Number(x.answers))) : 0;
+  const maxKind = st?.byKind?.length ? Math.max(...st.byKind.map((x) => x.answers)) : 0;
+  return h('div', {},
+    st ? h('div', { class: 'grid2' },
+      h('div', { class: 'card' }, h('h3', {}, 'Answers by language'),
+        st.byLang.map((x) => hbar(LANG_NAMES[x.lang] ?? x.lang, Number(x.answers), maxLang, `${Number(x.answers).toLocaleString()} · ${pctOf(x.correct, x.answers)}% ✓`)),
+        h('div', { class: 'meta', style: 'margin-top:8px' }, 'Website and iOS app together: answers don’t record the platform.')),
+      h('div', { class: 'card' }, h('h3', {}, 'Answers by question type'),
+        st.byKind.slice(0, 14).map((x) => hbar(x.kind, x.answers, maxKind, `${x.answers.toLocaleString()} · ${pctOf(x.correct, x.answers)}% ✓`, pctOf(x.correct, x.answers) < 40 ? 'warn' : '')))) : null,
+    reportsSection(),
+    statsSection());
 }
 
 // One long video + one Short per day → one folder + upload-prompt.txt for Claude in Chrome (video/make.ts --youtube).

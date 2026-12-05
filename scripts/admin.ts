@@ -1740,6 +1740,9 @@ const SITES: Record<string, Site> = {
             },
             // Local build vs live site: fails when a daily set on or before today would change.
             'check-daily': { label: 'Check daily sets', cmd: [BUN, 'scripts/check-daily.ts'], display: 'bun scripts/check-daily.ts' },
+            // The iOS app (../elhellal-quiz-ios) bundles the site's data and generates its kind strings from src/i18n.ts.
+            'ios-sync': { label: 'Sync app content', cmd: [BUN, 'scripts/sync-content.ts'], display: 'bun scripts/sync-content.ts (iOS)', cwd: '../elhellal-quiz-ios' },
+            'ios-strings': { label: 'Regenerate app kind strings', cmd: [BUN, 'scripts/gen-kind-strings.ts'], display: 'bun scripts/gen-kind-strings.ts (iOS)', cwd: '../elhellal-quiz-ios' },
             'd1-migrate': {
                 label: 'Apply D1 migrations',
                 cmd: [BUN, 'x', 'wrangler', 'd1', 'migrations', 'apply', 'elhellal-quiz', '--remote'],
@@ -2466,20 +2469,97 @@ function listBank(params: URLSearchParams) {
     const tr = Object.fromEntries(QUIZ_LANG_FILES.map((l) => [l, readJson<{ bank: TRow[] }>(quizFile(l)).bank]));
     const q = (params.get('q') ?? '').trim().toLowerCase();
     const cat = params.get('cat') ?? '';
-    const untranslated = params.get('untranslated') === '1';
+    // "any" (missing in at least one language) or one language code; "1" is the old checkbox.
+    const missing = params.get('missing') || (params.get('untranslated') === '1' ? 'any' : '');
+    const dup = params.get('dup') === '1';
+    const newest = params.get('sort') === 'new';
+    const ids = params.get('ids') ? new Set(params.get('ids')!.split(',').map(Number)) : null;
+    const skip = quizSkipped();
+    const dupKeys = dup ? duplicateKeys(bank) : null;
     const counts: Record<string, number> = {};
     const items = [];
     for (const [i, row] of bank.entries()) {
         if (!row) continue;
         counts[row[0]] = (counts[row[0]] ?? 0) + 1;
         if (cat && row[0] !== cat) continue;
+        if (ids && !ids.has(i)) continue;
         const translations = Object.fromEntries(QUIZ_LANG_FILES.map((l) => [l, tr[l]![i] ?? null]));
-        if (untranslated && QUIZ_LANG_FILES.every((l) => translations[l])) continue;
+        const skipped = QUIZ_LANG_FILES.filter((l) => skip[l]?.has(i));
+        const todo = (l: string) => !translations[l] && !skip[l]?.has(i);
+        if (missing === 'any' && !QUIZ_LANG_FILES.some(todo)) continue;
+        if (missing && missing !== 'any' && !todo(missing)) continue;
+        if (dupKeys && !dupKeys.has(i)) continue;
         if (q && !JSON.stringify([row, translations]).toLowerCase().includes(q) && `b${i}` !== q) continue;
-        items.push({ i, row, translations });
+        items.push({ i, row, translations, skipped, dupOf: dupKeys?.get(i) });
     }
+    if (newest) items.reverse();
     const page = Math.max(1, Number(params.get('page')) || 1);
-    return { total: items.length, page, pages: Math.max(1, Math.ceil(items.length / PAGE_SIZE)), items: items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), counts, cats: QUIZ_CATS, langs: QUIZ_LANG_FILES };
+    return { total: items.length, page, pages: Math.max(1, Math.ceil(items.length / PAGE_SIZE)), items: items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), counts, cats: QUIZ_CATS, langs: QUIZ_LANG_FILES, size: bank.length };
+}
+
+/** Rows the translate-quiz skill marked as untranslatable, per language (.claude/skills/translate-quiz/skipped.json). */
+function quizSkipped(): Record<string, Set<number>> {
+    const f = path.join(SITES.quiz!.dir, '.claude/skills/translate-quiz/skipped.json');
+    if (!fs.existsSync(f)) return {};
+    return Object.fromEntries(Object.entries(readJson<Record<string, number[]>>(f)).map(([l, list]) => [l, new Set(list)]));
+}
+
+/** Like quiz-data.mjs: ignores diacritics, tatweel, punctuation and case. */
+const quizNorm = (s: string) => s.replace(/[ً-ْـ]/g, '').replace(/[؟?!.,«»"]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** Possible duplicates: rows asking the same question, or with the same answer, the same numbers and most question words in common. Row → the other row. */
+function duplicateKeys(bank: (BankRow | null)[]) {
+    const out = new Map<number, number>();
+    const byQ = new Map<string, number>();
+    const byA = new Map<string, number[]>();
+    const words = (s: string) => new Set(quizNorm(s).split(' ').filter((w) => w.length > 2));
+    bank.forEach((r, i) => {
+        if (!r) return;
+        const q = quizNorm(r[1]);
+        const seen = byQ.get(q);
+        if (seen !== undefined) { out.set(i, seen); out.set(seen, i); } else byQ.set(q, i);
+        const a = `${r[0]}|${quizNorm(r[2])}`;
+        byA.set(a, [...(byA.get(a) ?? []), i]);
+    });
+    for (const list of byA.values()) {
+        if (list.length < 2 || list.length > 12) continue; // a very common answer ("Paris") is not a sign by itself
+        for (let x = 0; x < list.length; x++) for (let y = x + 1; y < list.length; y++) {
+            const qa = bank[list[x]!]![1], qb = bank[list[y]!]![1];
+            // So do different numbers (World Cup 2018 vs 1998) or quoted words («ذلك» vs «لكن»).
+            const keys = (q: string) => [...(q.match(/\d+/g) ?? []), ...[...q.matchAll(/«([^»]+)»/g)].map((m) => m[1])].join('|');
+            if (keys(qa) !== keys(qb)) continue;
+            const a = words(qa), b = words(qb);
+            const common = [...a].filter((w) => b.has(w)).length;
+            if (common / Math.max(1, new Set([...a, ...b]).size) >= 0.7) { out.set(list[x]!, list[y]!); out.set(list[y]!, list[x]!); }
+        }
+    }
+    return out;
+}
+
+/** Appends one question (and any translations) through quiz-data.mjs, which validates it and pads every language file. */
+function addBankRow(body: Body) {
+    siteWritable('quiz');
+    const ar = (body.ar ?? {}) as Body;
+    const cat = str(ar.cat);
+    if (!QUIZ_CATS.includes(cat)) throw new HttpError(400, `Unknown category ${cat}`);
+    const [q, a, w] = checkAnswers('ar', ar.q, ar.a, ar.w);
+    const bank = readJson<(BankRow | null)[]>(quizFile('bank'));
+    if (bank.some((r) => r && quizNorm(r[1]) === quizNorm(q))) throw new HttpError(409, 'ar: the bank already asks this question');
+    const tr: Record<string, [string, string, string[]]> = {};
+    for (const l of QUIZ_LANG_FILES) {
+        const t = (body.translations as Body | undefined)?.[l] as Body | undefined;
+        if (t && (str(t.q) || str(t.a))) tr[l] = checkAnswers(l, t.q, t.a, t.w);
+    }
+    const tmp = path.join(os.tmpdir(), `quiz-append-${Date.now()}.json`);
+    fs.writeFileSync(tmp, JSON.stringify([{ cat, q, a, w, tr }]));
+    try {
+        const r = Bun.spawnSync(['node', 'scripts/quiz-data.mjs', 'append', tmp], { cwd: SITES.quiz!.dir, stdout: 'pipe', stderr: 'pipe' });
+        const out = (r.stdout.toString() + r.stderr.toString()).trim();
+        if (r.exitCode !== 0) throw new HttpError(400, out || 'quiz-data.mjs append failed');
+        return { ok: true, i: bank.length, output: out };
+    } finally {
+        fs.rmSync(tmp, { force: true });
+    }
 }
 
 function checkAnswers(where: string, question: unknown, answer: unknown, wrong: unknown): [string, string, string[]] {
@@ -2608,20 +2688,42 @@ async function clearQuizReport(body: Body) {
     return { ok: true };
 }
 
+/** Stat id prefixes (engine.ts SRC_PREFIX / PIC_PREFIX / srcId) → the question type. */
+const QUIZ_KIND_NAMES: Record<string, string> = {
+    b: 'bank', t: 'true/false', q: 'quote', ba: 'book → author', ab: 'author → book', y: 'guess the year', f: 'which came first', m: 'which is more',
+    p: 'picture', bl: 'blurred picture', z: 'zoomed picture', pp: '4 pictures', pt: 'paint the flag', l: 'letter tiles', lp: 'letter tiles (picture)',
+    o: 'put in order', k: 'type the answer', n: 'missing word', d: 'odd one out', h: 'match pairs', r: 'rank', s: 'sort', a: 'tap all', x: 'math', w: 'word search',
+};
+
 // How players do on each question (D1 `answers`): a very low success rate often means a wrong answer key.
 let quizStatsCache: { at: number; value: unknown } | null = null;
 
 async function quizStats(params: URLSearchParams) {
     if (quizStatsCache && Date.now() - quizStatsCache.at < 60_000 && params.get('fresh') !== '1') return quizStatsCache.value;
     const min = Math.max(3, Math.min(500, Number(params.get('min')) || 5));
-    const [totals, hardest, easiest, popular] = await d1Results([
+    // Stat ids are bare for Arabic and `<lang>:<id>` otherwise; the kind is the id's leading letters (b12 → b, flag-3 → flag).
+    const langOf = "CASE WHEN substr(id, 3, 1) = ':' THEN substr(id, 1, 2) ELSE 'ar' END";
+    const [totals, hardest, easiest, popular, byLang, byKind] = await d1Results([
         'SELECT COUNT(*) AS questions, SUM(n) AS answers, SUM(ok) AS correct FROM answers',
         `SELECT id, n, ok FROM answers WHERE n >= ${min} ORDER BY CAST(ok AS REAL) / n ASC, n DESC LIMIT 40`,
         `SELECT id, n, ok FROM answers WHERE n >= ${min} ORDER BY CAST(ok AS REAL) / n DESC, n DESC LIMIT 15`,
         'SELECT id, n, ok FROM answers ORDER BY n DESC LIMIT 15',
+        `SELECT ${langOf} AS lang, COUNT(*) AS questions, SUM(n) AS answers, SUM(ok) AS correct FROM answers GROUP BY lang ORDER BY answers DESC`,
+        "SELECT CASE WHEN substr(id, 3, 1) = ':' THEN substr(id, 4) ELSE id END AS bare, n, ok FROM answers WHERE n > 0",
     ].join('; '));
     const rows = (list: Record<string, any>[] = []) => list.map((r) => ({ ...r, ...describeQuizId(String(r.id)) }));
-    const value = { min, totals: totals?.[0] ?? {}, hardest: rows(hardest), easiest: rows(easiest), popular: rows(popular) };
+    // Group by kind here: SQLite has no regex to cut "flag-12" or "b345" down to the kind.
+    const kinds = new Map<string, { kind: string; questions: number; answers: number; correct: number }>();
+    for (const r of byKind ?? []) {
+        const bare = String(r.bare);
+        const prefix = /^[a-z]+/.exec(bare)?.[0] ?? bare;
+        const kind = QUIZ_KIND_NAMES[prefix] ?? prefix;
+        const k = kinds.get(kind) ?? { kind, questions: 0, answers: 0, correct: 0 };
+        k.questions++; k.answers += Number(r.n); k.correct += Number(r.ok);
+        kinds.set(kind, k);
+    }
+    const value = { min, totals: totals?.[0] ?? {}, hardest: rows(hardest), easiest: rows(easiest), popular: rows(popular),
+        byLang: byLang ?? [], byKind: [...kinds.values()].sort((a, b) => b.answers - a.answers) };
     quizStatsCache = { at: Date.now(), value };
     return value;
 }
@@ -2705,8 +2807,106 @@ async function addQuizGate(body: Body) {
 // A task runs one headlessly as a site job (scripts/lib/claude-run.ts: file edits accepted, no
 // commit/push/deploy, live log in the page), or opens it interactively in Terminal.
 
-interface AiInput { count: number; target: string; cat: string; topic: string; lang: string; name: string; names: string[] }
+interface AiInput { count: number; target: string; cat: string; topic: string; lang: string; name: string; names: string[]; targets: string[] }
 interface AiTask { label: string; prompt: (x: AiInput) => string }
+
+// ─── Quiz languages: the website, the iOS app (../elhellal-quiz-ios) and its App Store text ───
+const QUIZ_IOS = siteDir('elhellal-quiz-ios');
+const IOS_LOCALES = path.join(QUIZ_IOS, 'AppStore/locales');
+
+/**
+ * Languages worth adding, roughly ordered by how many iPhone owners speak them (Apple publishes no
+ * per-language numbers: this is iPhone share per country × population, rounded).
+ */
+const QUIZ_LANG_CANDIDATES = [
+    { code: 'en', name: 'English', flag: '🇺🇸', markets: 'US, UK, Canada, Australia, India', ascLocales: ['en-US', 'en-GB'] },
+    { code: 'zh', name: '中文', flag: '🇨🇳', markets: 'China, Taiwan, Hong Kong (China needs a game license)', ascLocales: ['zh-Hans', 'zh-Hant'] },
+    { code: 'ja', name: '日本語', flag: '🇯🇵', markets: 'Japan (~65% iPhone)', ascLocales: ['ja'] },
+    { code: 'es', name: 'Español', flag: '🇪🇸', markets: 'Spain, Mexico, US, Latin America', ascLocales: ['es-MX', 'es-ES'] },
+    { code: 'de', name: 'Deutsch', flag: '🇩🇪', markets: 'Germany, Austria, Switzerland', ascLocales: ['de-DE'] },
+    { code: 'fr', name: 'Français', flag: '🇫🇷', markets: 'France, Belgium, Canada, Switzerland, Maghreb', ascLocales: ['fr-FR', 'fr-CA'] },
+    { code: 'pt', name: 'Português', flag: '🇧🇷', markets: 'Brazil, Portugal', ascLocales: ['pt-BR', 'pt-PT'] },
+    { code: 'ko', name: '한국어', flag: '🇰🇷', markets: 'South Korea', ascLocales: ['ko'] },
+    { code: 'ar', name: 'العربية', flag: '🇸🇦', markets: 'Gulf (mostly iPhone), Egypt, Maghreb', ascLocales: ['ar-SA'] },
+    { code: 'it', name: 'Italiano', flag: '🇮🇹', markets: 'Italy, Switzerland', ascLocales: ['it'] },
+    { code: 'ru', name: 'Русский', flag: '🇷🇺', markets: 'Russia, CIS', ascLocales: ['ru'] },
+    { code: 'tr', name: 'Türkçe', flag: '🇹🇷', markets: 'Turkey', ascLocales: ['tr'] },
+    { code: 'nl', name: 'Nederlands', flag: '🇳🇱', markets: 'Netherlands, Belgium', ascLocales: ['nl-NL'] },
+    { code: 'pl', name: 'Polski', flag: '🇵🇱', markets: 'Poland', ascLocales: ['pl'] },
+] as const;
+
+/** Read fresh each time: a language added while the admin runs shows up without a restart. */
+function webQuizLangs() {
+    const src = fs.readFileSync(path.join(SITES.quiz!.dir, 'src/i18n.ts'), 'utf-8');
+    const m = /export const LANGS[^=]*=\s*\[([^\]]*)\]/.exec(src);
+    return m ? [...m[1]!.matchAll(/"([a-z]{2})"/g)].map((x) => x[1]!) : QUIZ_LANGS;
+}
+function iosQuizLangs() {
+    const f = path.join(QUIZ_IOS, 'Hellal/Engine/Content.swift');
+    if (!fs.existsSync(f)) return [];
+    const m = /enum Lang\b[^{]*\{\s*case ([a-z, ]+)/.exec(fs.readFileSync(f, 'utf-8'));
+    return m ? m[1]!.split(',').map((x) => x.trim()).filter(Boolean) : [];
+}
+const storeLocale = (lang: string) => path.join(IOS_LOCALES, `${lang}.json`);
+
+function quizLangStatus(lang: string) {
+    return { web: webQuizLangs().includes(lang), ios: iosQuizLangs().includes(lang), store: fs.existsSync(storeLocale(lang)) };
+}
+
+/** Every candidate and current language: where it is, and how much of the bank it translates. */
+function quizLanguages() {
+    const bank = readJson<(BankRow | null)[]>(quizFile('bank'));
+    const rows = bank.filter(Boolean).length;
+    const skip = quizSkipped();
+    const web = webQuizLangs(), ios = iosQuizLangs();
+    const codes = [...new Set([...QUIZ_LANG_CANDIDATES.map((c) => c.code), ...web, ...ios])];
+    const iosBundled = (l: string) => {
+        const f = path.join(QUIZ_IOS, `Hellal/Resources/Content/${l}.json`);
+        if (!fs.existsSync(f)) return null;
+        try { return { bank: readJson<{ bank: unknown[] }>(f).bank.length, at: fs.statSync(f).mtimeMs }; } catch { return null; }
+    };
+    const languages = codes.map((code, rank) => {
+        const c = QUIZ_LANG_CANDIDATES.find((x) => x.code === code);
+        let translated = null;
+        if (code === 'ar') translated = { done: rows, skipped: 0, todo: 0 };
+        else if (fs.existsSync(quizFile(code))) {
+            const t = readJson<{ bank: TRow[] }>(quizFile(code)).bank;
+            const done = t.filter(Boolean).length, skipped = skip[code]?.size ?? 0;
+            translated = { done, skipped, todo: Math.max(0, rows - done - skipped) };
+        }
+        let store = null;
+        if (fs.existsSync(storeLocale(code))) {
+            try { store = readJson<Record<string, unknown>>(storeLocale(code)); } catch (e) { store = { error: (e as Error).message }; }
+        }
+        return {
+            code, rank: c ? rank + 1 : null, name: c?.name ?? code, flag: c?.flag ?? '🏳️', markets: c?.markets ?? '', ascLocales: (store?.ascLocales as string[]) ?? c?.ascLocales ?? [],
+            web: web.includes(code), ios: ios.includes(code), store, translated, bundled: iosBundled(code),
+        };
+    });
+    const ver = fs.existsSync(path.join(QUIZ_IOS, 'project.yml')) ? fs.readFileSync(path.join(QUIZ_IOS, 'project.yml'), 'utf-8') : '';
+    const git = fs.existsSync(QUIZ_IOS) ? gitIn(QUIZ_IOS, 'status', '--porcelain') : null;
+    const cats: Record<string, number> = {};
+    for (const r of bank) if (r) cats[r[0]] = (cats[r[0]] ?? 0) + 1;
+    return {
+        rows, size: bank.length, cats, languages,
+        ios: {
+            dir: QUIZ_IOS, exists: fs.existsSync(QUIZ_IOS),
+            version: /MARKETING_VERSION: "([^"]+)"/.exec(ver)?.[1] ?? null, build: /CURRENT_PROJECT_VERSION: "([^"]+)"/.exec(ver)?.[1] ?? null,
+            changes: git?.ok ? git.out.split('\n').filter(Boolean).length : null,
+            last: fs.existsSync(QUIZ_IOS) ? gitIn(QUIZ_IOS, 'log', '-1', '--format=%h %s (%cr)').out.trim() : '',
+        },
+        limits: { name: 30, subtitle: 30, keywords: 100, promo: 170, description: 4000, whatsNew: 4000, iapName: 35, iapDescription: 55, gameCenter: 64 },
+    };
+}
+
+/** Opens the iOS project in Xcode (or its folder in Finder). */
+function openIos(body: Body) {
+    const what = str(body.what);
+    const target = what === 'finder' ? QUIZ_IOS : what === 'locales' ? IOS_LOCALES : path.join(QUIZ_IOS, 'Hellal.xcodeproj');
+    if (!fs.existsSync(target)) throw new HttpError(404, `${target} not found${what ? '' : ' — run xcodegen generate in the iOS repo'}`);
+    Bun.spawn(['open', target]);
+    return { ok: true };
+}
 
 /** Quotes authors with no biography yet, most quoted first. */
 function bioCandidates() {
@@ -2805,6 +3005,19 @@ const AI_TASKS: Record<string, Record<string, AiTask>> = {
     },
     quiz: {
         questions: { label: 'Generate questions', prompt: (x) => `/add-questions ${x.count} ${x.cat || 'any'}${x.topic ? ` ${x.topic}` : ''}` },
+        storetext: {
+            label: 'Write App Store text',
+            prompt: (x) => {
+                if (!/^[a-z]{2}$/.test(x.lang)) throw new HttpError(400, 'Pick a language');
+                const file = `../elhellal-quiz-ios/AppStore/locales/${x.lang}.json`;
+                return [
+                    `Follow step 3 ("App Store listing") of .claude/skills/add-language/SKILL.md for the language "${x.lang}"${x.name ? ` (${x.name})` : ''}.`,
+                    fs.existsSync(storeLocale(x.lang)) ? `${file} already exists: improve it in place (keep what is good, fix anything over a limit, sharpen the keywords for that market).` : `Write ${file}.`,
+                    x.topic ? `The user's notes: ${x.topic}` : '',
+                    'Only touch that one file; check every character limit with Node before finishing.',
+                ].filter(Boolean).join(' ');
+            },
+        },
         translate: {
             label: 'Translate questions',
             prompt: (x) => {
@@ -2816,8 +3029,12 @@ const AI_TASKS: Record<string, Record<string, AiTask>> = {
             label: 'Add a language',
             prompt: (x) => {
                 if (!/^[a-z]{2}$/.test(x.lang)) throw new HttpError(400, 'Language code must be 2 lowercase letters (ISO 639-1), e.g. fr');
-                if (QUIZ_LANGS.includes(x.lang)) throw new HttpError(409, `${x.lang} is already a quiz language`);
-                return `/add-language ${x.lang}${x.name ? ` ${x.name}` : ''}`;
+                const status = quizLangStatus(x.lang);
+                const targets = (x.targets.length ? x.targets : ['web', 'ios', 'store']).filter((t) => !status[t as keyof typeof status]);
+                if (!targets.length) throw new HttpError(409, `${x.lang} is already done for ${x.targets.length ? x.targets.join(', ') : 'the website, the iOS app and the App Store text'}`);
+                if (targets.includes('ios') && !status.web && !targets.includes('web')) throw new HttpError(400, 'The iOS app needs the website language first');
+                const name = x.name || QUIZ_LANG_CANDIDATES.find((c) => c.code === x.lang)?.name || '';
+                return `/add-language ${x.lang}${name ? ` ${name}` : ''} ${targets.join(',')}`;
             },
         },
     },
@@ -2854,12 +3071,15 @@ function runAi(body: Body) {
         lang: text(i.lang, 2).toLowerCase(),
         name: text(i.name, 40),
         names: [...new Set((Array.isArray(i.names) ? i.names : []).map((n) => text(n, 120)).filter(Boolean))].slice(0, 30),
+        targets: (Array.isArray(i.targets) ? i.targets : []).map(str).filter((t) => ['web', 'ios', 'store'].includes(t)),
     };
     const prompt = task.prompt(input);
     const model = str(body.model);
     if (!AI_MODELS.includes(model)) throw new HttpError(400, `model must be one of ${AI_MODELS.filter(Boolean).join(', ')}`);
-    // The skills read and write each other's data (a famous book touches quotes, books and biographies).
-    const addDirs = [SITES.quotes!.dir, SITES.books!.dir, SITES.biographies!.dir].filter((d) => d !== s.dir).flatMap((d) => ['--add-dir', d]);
+    // The skills read and write each other's data (a famous book touches quotes, books and biographies;
+    // a quiz language also goes into the iOS app).
+    const addDirs = [SITES.quotes!.dir, SITES.books!.dir, SITES.biographies!.dir, ...(s.name === 'quiz' ? [QUIZ_IOS] : [])]
+        .filter((d) => d !== s.dir).flatMap((d) => ['--add-dir', d]);
     if (str(body.where) === 'terminal') return openClaude(prompt, [...addDirs.map(shellQuote), ...(model ? ['--model', model] : [])], s.dir);
     if (sitesSlot.proc) throw new HttpError(409, `${sitesSlot.job?.mode} is already running`);
     const cmd = [BUN, path.join(ROOT, 'scripts/lib/claude-run.ts'), '--cwd', s.dir, ...addDirs, ...(model ? ['--model', model] : []), '--', prompt];
@@ -4218,6 +4438,8 @@ const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/quiz/batch/open': openQuizBatch,
     '/api/quiz/reports/clear': clearQuizReport,
     '/api/quiz/gate': addQuizGate,
+    '/api/quiz/bank/add': addBankRow,
+    '/api/quiz/ios/open': openIos,
     '/api/leads/status': setLeadStatus,
     '/api/leads/add': addLead,
     '/api/leads/remove': removeLeads,
@@ -4276,6 +4498,7 @@ const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown
     '/api/quiz/reports': quizReports,
     '/api/quiz/stats': quizStats,
     '/api/quiz/daily': quizDaily,
+    '/api/quiz/languages': quizLanguages,
     '/api/quiz/batches': quizBatches,
     '/api/quiz/batch/prompt': quizBatchPrompt,
     '/api/leads': listLeads,
