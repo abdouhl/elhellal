@@ -6,7 +6,8 @@
     "screen_name": "seagency",
     "created_at": "2026-10-29",
     "url": "https://seagency.substack.com/p/761",
-    "minutes": 8
+    "minutes": 8,
+    "slug": "شريكك-الإبداعي-للتسويق-الرقمي-وبناء-العلامات-التجارية"
   },
   {
     "id_str": "5021548660351167022",
@@ -15,7 +16,8 @@
     "screen_name": "merie148574",
     "created_at": "2026-10-09",
     "url": "https://merie148574.substack.com/p/dfd",
-    "minutes": 4
+    "minutes": 4,
+    "slug": "أمة-الخير-أمة-الرحمة"
   },
   {
     "id_str": "1930946089756807702",
@@ -305,7 +307,8 @@
     "created_at": "2026-10-25",
     "url": "https://islem702719.substack.com/p/schizophrenia",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!HX_H!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F592aac75-f8a3-4191-9aeb-54b19f996634_1206x725.jpeg",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "schizophrenia-الفصام"
   },
   {
     "id_str": "3857848044323216214",
@@ -314,7 +317,8 @@
     "screen_name": "seagency",
     "created_at": "2026-10-29",
     "url": "https://seagency.substack.com/p/seagency-394",
-    "minutes": 9
+    "minutes": 9,
+    "slug": "seagency-بداية-جديدة-لتطوير-حضور-علامتك-التجارية"
   },
   {
     "id_str": "2797387211443778002",
@@ -323,7 +327,8 @@
     "screen_name": "seagency",
     "created_at": "2026-10-29",
     "url": "https://seagency.substack.com/p/seagency-f33",
-    "minutes": 10
+    "minutes": 10,
+    "slug": "seagency-نحو-رؤية-أكثر-وضوحا-لعلامتك-التجارية"
   },
   {
     "id_str": "2095343004635202427",
@@ -341,7 +346,8 @@
     "screen_name": "drtareqthabet",
     "created_at": "2026-10-03",
     "url": "https://drtareqthabet.substack.com/p/8e8",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "أثيوبيا-تطالب-مصر-بتعويضات"
   },
   {
     "id_str": "4593490697632396254",
@@ -594,13 +600,24 @@
     "slug": "أفضل-محامي-في-الأردن-كيف-تختار-الأنسب-لقضيتك"
   },
   {
+    "id_str": "3923623358428886039",
+    "title": "أُكْتُوبَرُ",
+    "preview_text": "الْخَمِيسُ 15/10/2026 سَيَنْتَهِي أُكْتُوبَرُ وَأَنْتَ مَا زِلْتَ غَائِبًا يَا عَزِيزِي إِلَّا تُرِيدُ تَحْقِيقَ الْأُسْطُورَةِ الَّتِي تَقُولُ إِنَّ الْغَائِبَ الْأَحَبَّ إِلَى قَلْبِكَ سَيَعُودُ بِإِحْدَى اللَّيَالِي أُكْتُوبَرَ، فَأَيْنَ أَنْتَ يَا أَحَبَّهُمْ إِلَى قَلْبِي؟ سَأُسَارِعُ بِالْعَوْدَةِ فَأُكْتُوبَرُ يَمْضِي بِسُرْعَةٍ .",
+    "screen_name": "1234296671",
+    "created_at": "2026-10-15",
+    "url": "https://1234296671.substack.com/p/692",
+    "minutes": 1,
+    "slug": "أكتوبر-2"
+  },
+  {
     "id_str": "9179732464922165238",
     "title": "أكتوبر .",
     "preview_text": "عدنا على رف الزعل والتفاريق وش فايدة أكتوبر وهذا لقاها؟",
     "screen_name": "uuiu8000",
     "created_at": "2026-10-03",
     "url": "https://uuiu8000.substack.com/p/4da",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "أكتوبر-3"
   },
   {
     "id_str": "7757247011019867105",
@@ -986,7 +1003,8 @@
     "created_at": "2026-10-13",
     "url": "https://ba7etharchive.substack.com/p/bf9",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!jD9k!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fa010894b-b96a-4266-9139-dfd7de21253f_736x885.jpeg",
-    "minutes": 7
+    "minutes": 7,
+    "slug": "إعجاز-القرآن-في-استئصال-الأضغان-1"
   },
   {
     "id_str": "4089859793695080096",
@@ -1027,7 +1045,8 @@
     "screen_name": "seagency",
     "created_at": "2026-10-29",
     "url": "https://seagency.substack.com/p/e24",
-    "minutes": 9
+    "minutes": 9,
+    "slug": "إنتاج-فيديو-بالذكاء-الاصطناعي-في-الرياض-لمواكبة-الابتكار"
   },
   {
     "id_str": "7166596720586891109",
@@ -1080,6 +1099,16 @@
     "url": "https://kamaido.substack.com/p/528",
     "minutes": 5,
     "slug": "اقتصاد-العناصر-الرقمية-في-الألعاب-لماذا-يختلف-تقدير-اللاعبين-لقيمة-الحساب-الواحد"
+  },
+  {
+    "id_str": "4620346656988043096",
+    "title": "اكتوبر",
+    "preview_text": "",
+    "screen_name": "1234296671",
+    "created_at": "2026-10-25",
+    "url": "https://1234296671.substack.com/p/f53",
+    "original_img_url": "https://substackcdn.com/image/fetch/$s_!HR6W!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fc92e2773-6988-4008-a3cf-e0197eda0b90_720x712.jpeg",
+    "slug": "اكتوبر"
   },
   {
     "id_str": "8218295994658771824",
@@ -1155,7 +1184,8 @@
     "created_at": "2026-10-10",
     "url": "https://alolmoh.substack.com/p/122",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!pJ-v!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fe12a6919-88d5-40a2-8cf9-cc1f4c436305_1377x897.png",
-    "minutes": 6
+    "minutes": 6,
+    "slug": "الانتخابات-الأمريكية-النصفية-هل-يفقد-الجمهوريون-أغلبيتهم-في-الكونغرس"
   },
   {
     "id_str": "4690915527421695390",
@@ -1175,7 +1205,8 @@
     "created_at": "2026-10-16",
     "url": "https://arabiandays.substack.com/p/6e3",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!NXNL!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F8e63ffec-ae15-416c-912c-9f49bc8d8675_7008x4672.jpeg",
-    "minutes": 9
+    "minutes": 9,
+    "slug": "البرج"
   },
   {
     "id_str": "8732873904885686438",
@@ -1218,7 +1249,8 @@
     "screen_name": "seagency",
     "created_at": "2026-10-28",
     "url": "https://seagency.substack.com/p/10e",
-    "minutes": 4
+    "minutes": 4,
+    "slug": "التسويق-للمطاعم-والكافيهات-في-الرياض-كيف-تملأ-طاولاتك-وتزيد-طلباتك"
   },
   {
     "id_str": "5118519204927245282",
@@ -1241,7 +1273,8 @@
       "عمر مرموش",
       "كرة القدم"
     ],
-    "minutes": 2
+    "minutes": 2,
+    "slug": "التشكيل-المقترح-لتوتنهام-فى-مواجهه-كوفنترى-فى-الاسبوع-7"
   },
   {
     "id_str": "1790786680746768451",
@@ -1250,7 +1283,8 @@
     "screen_name": "ww4w",
     "created_at": "2026-10-13",
     "url": "https://ww4w.substack.com/p/b3b",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "التعلق-7"
   },
   {
     "id_str": "3453681729620250428",
@@ -1269,7 +1303,8 @@
     "screen_name": "uuiu8000",
     "created_at": "2026-10-30",
     "url": "https://uuiu8000.substack.com/p/83d",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "الجاني"
   },
   {
     "id_str": "1556744990409074731",
@@ -1360,7 +1395,8 @@
     "created_at": "2026-10-13",
     "url": "https://snxl.substack.com/p/f48",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!NbSZ!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fbb91fcd5-deb6-4865-928b-5663f0e70ffc_1175x1562.jpeg",
-    "minutes": 6
+    "minutes": 6,
+    "slug": "الحياة-التي-نؤجلها-حتى-نصبح-مستعدين"
   },
   {
     "id_str": "6229480454189231610",
@@ -1455,7 +1491,8 @@
     "created_at": "2026-10-23",
     "url": "https://randab7r.substack.com/p/59c",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!KTQi!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fdfbc9b47-98f2-447c-aa93-3e98b9251a54_1152x2048.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "الذي-لطالما-تمنى-البحر-أعطاه-الله-المحيط"
   },
   {
     "id_str": "9687684662462679313",
@@ -1486,7 +1523,8 @@
     "created_at": "2026-10-02",
     "url": "https://alfatimaai.substack.com/p/455",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!iQlu!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F71fc1aaf-e00e-4307-9f8b-c4a0ce22c104_1640x981.jpeg",
-    "minutes": 8
+    "minutes": 8,
+    "slug": "الرواقية-كيف-يعيش-الإنسان-في-عالم-لا-يستطيع-السيطرة-عليه"
   },
   {
     "id_str": "3551415414506784725",
@@ -1585,7 +1623,8 @@
     "created_at": "2026-10-03",
     "url": "https://alfatimaai.substack.com/p/82c",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!a5OY!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fc426491f-9aef-4bee-8420-cfabb1b7b535_900x1380.jpeg",
-    "minutes": 7
+    "minutes": 7,
+    "slug": "الشكوكية-هل-يستطيع-الإنسان-أن-يعرف-الحقيقة"
   },
   {
     "id_str": "9008701784171691434",
@@ -1759,7 +1798,8 @@
     "created_at": "2026-10-01",
     "url": "https://baraamoathen.substack.com/p/62e",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!Xdjt!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F0477a363-71cd-4d6e-b8b7-02b15f0d25ff_6992x4688.jpeg",
-    "minutes": 3
+    "minutes": 3,
+    "slug": "الفصل-الأول-في-ذكرى-عمر"
   },
   {
     "id_str": "1611785063767442095",
@@ -1923,6 +1963,16 @@
     "slug": "النجم-الزومبي"
   },
   {
+    "id_str": "9627244965258327026",
+    "title": "النجم الزومبي",
+    "preview_text": "السلام عليكم ورحمة رحمة الله تعالي وبركاته بركاته مرحبا بكم في سلسلة محاربة التعفن الدماغي سلسلة الفضاء : موضوعنا اليوم هو : النجوم الزومبي: لما النجم يرجع للحياة بعد موتو تخيّل نجم انتهى عمره، انفجر، ومات… المفروض الحكاية انتهت هنا، صح؟ الغريب إنو في الكون الموضوع ما دايمًا كدا. في نوع من النجوم ممكن نقول عليها \"نجوم زومبي\"؛ لأنها بعد ما تموت، بتمر بمرحلة غريبة جدًا بتخليها ترجع نشطة وتدور بسرعة ",
+    "screen_name": "hda1227",
+    "created_at": "2026-10-04",
+    "url": "https://hda1227.substack.com/p/514",
+    "minutes": 2,
+    "slug": "النجم-الزومبي-1"
+  },
+  {
     "id_str": "3627416704625251324",
     "title": "الهروب من المماطلة بطريقة ذكية وعملية",
     "preview_text": "هل لاحظت يوماً أنك تدخل لتفقد إشعاراً سريعاً على هاتفك، لتجد نفسك بعد ساعتين كاملتين تقلب في فيديوهات عشوائية لشخص يصنع كعكة عملاقة أو يرتجل مقاطع غريبة؟ يا صديقي، لقد وقعت في فخ الـ Infinite Scroll (التمرير اللانهائي). في عالم الألعاب، عندما تبتعد عن جهازك لفترة، تظهر لك رسالة AFK (Away From Keyboard) ، وتعتبر اللعبة أنك غير متواجد. لكن المشكلة الحقيقية اليوم هي أننا أصبحنا AFK في حياتنا الواقعية",
@@ -1941,7 +1991,8 @@
     "created_at": "2026-10-18",
     "url": "https://e5li.substack.com/p/03a",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!J5FX!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fdc116421-d86c-4843-a163-eb4bd0fb039d_1070x1257.jpeg",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "الهواجيس-3"
   },
   {
     "id_str": "9709755177268312843",
@@ -1994,7 +2045,8 @@
     "created_at": "2026-10-02",
     "url": "https://nuzoxk.substack.com/p/ec7",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!cM7t!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fd1781232-7f15-41cd-a796-11495a176037_735x504.jpeg",
-    "minutes": 4
+    "minutes": 4,
+    "slug": "انت-تدعم-النظام-الأبوي-التي-تفترض-انك-تحاربه"
   },
   {
     "id_str": "4716771399175302562",
@@ -2048,7 +2100,8 @@
     "created_at": "2026-10-08",
     "url": "https://liliil.substack.com/p/0fe",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!7C7O!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F25060fc3-43f1-4953-9ca0-c16e09a5f2b9_654x484.png",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "انهيار"
   },
   {
     "id_str": "4711911251973921322",
@@ -2566,7 +2619,8 @@
     "screen_name": "zidananalysis",
     "created_at": "2026-10-03",
     "url": "https://zidananalysis.substack.com/p/0-3",
-    "minutes": 3
+    "minutes": 3,
+    "slug": "تقرير-تحليل-أداء-تكتيكي-أرسنال-برايتون-0-3"
   },
   {
     "id_str": "6570580367555550594",
@@ -2575,7 +2629,8 @@
     "screen_name": "drtareqthabet",
     "created_at": "2026-10-04",
     "url": "https://drtareqthabet.substack.com/p/cb1",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "تكالب-الأزمات-على-مصر-عواصف-إقليمية-على-كافة-الإتجاهات"
   },
   {
     "id_str": "7321582111098719064",
@@ -2597,7 +2652,8 @@
       "مقارنة مكاتب الاستقدام",
       "تكلفة استقدام الخادمات"
     ],
-    "minutes": 4
+    "minutes": 4,
+    "slug": "تكلفة-استقدام-خادمات-بحي-المروج-ما-العوامل-التي-تحدد-السعر"
   },
   {
     "id_str": "9184790196756896025",
@@ -2666,7 +2722,8 @@
     "created_at": "2026-10-18",
     "url": "https://liliil.substack.com/p/7c2",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!NXIs!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fc4c4b091-582b-4921-91fe-0f3afb79caff_736x957.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "تيه-الأوطان"
   },
   {
     "id_str": "7673052133214402039",
@@ -2698,7 +2755,8 @@
     "created_at": "2026-10-18",
     "url": "https://yqoq.substack.com/p/5f9",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!L-ff!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fd6b0f2a6-ed59-4d8f-9880-c7bd583c9377_735x843.jpeg",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "جدو-سيف-والتوبه-والندم"
   },
   {
     "id_str": "7272120099436591561",
@@ -2708,7 +2766,8 @@
     "created_at": "2026-10-17",
     "url": "https://ghaymmeraki.substack.com/p/bcd",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!WDua!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fffcceb0b-f72e-4723-9015-abe275950bb9_4000x3000.jpeg",
-    "minutes": 7
+    "minutes": 7,
+    "slug": "جذور"
   },
   {
     "id_str": "2832616019994454620",
@@ -2783,7 +2842,8 @@
     "screen_name": "uuiu8000",
     "created_at": "2026-10-06",
     "url": "https://uuiu8000.substack.com/p/206",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "حبيتها"
   },
   {
     "id_str": "4874601215771817298",
@@ -2793,7 +2853,8 @@
     "created_at": "2026-10-27",
     "url": "https://emanbattat.substack.com/p/59f",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!8GfZ!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F9f28610a-5de7-4078-9ef0-cdd1965528ab_736x892.jpeg",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "حديث-المساء"
   },
   {
     "id_str": "6533715369919000812",
@@ -2866,7 +2927,8 @@
     "screen_name": "seagency",
     "created_at": "2026-10-29",
     "url": "https://seagency.substack.com/p/a7a",
-    "minutes": 10
+    "minutes": 10,
+    "slug": "حلول-التسويق-والإبداع-التي-تساعد-علامتك-التجارية-على-المنافسة-والنمو"
   },
   {
     "id_str": "9082368353692839115",
@@ -2983,7 +3045,8 @@
     "created_at": "2026-10-08",
     "url": "https://liliil.substack.com/p/1f1",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!pvpI!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fb2dfb583-61ce-4654-add1-b2752d9a786c_654x479.png",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "حين-لا-يكفي-الصبر"
   },
   {
     "id_str": "7178182673727574988",
@@ -3003,7 +3066,8 @@
     "created_at": "2026-10-31",
     "url": "https://dralshohani.substack.com/p/210",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!hjky!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F91756c42-e5dc-4384-a6dd-fbe88c94ec29_1254x1254.png",
-    "minutes": 20
+    "minutes": 20,
+    "slug": "حين-نحزن-على-احتمال-لم-نكن-نريد-تحقيقه"
   },
   {
     "id_str": "6566732791940781081",
@@ -3042,7 +3106,8 @@
     "created_at": "2026-10-16",
     "url": "https://miel08.substack.com/p/d41",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!iHBu!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F5e6fcc65-deb1-4909-99e4-6105c17fa80d_736x913.jpeg",
-    "minutes": 5
+    "minutes": 5,
+    "slug": "حين-يصبح-السؤال-عصيانا"
   },
   {
     "id_str": "7320403468830973403",
@@ -3077,6 +3142,16 @@
       "نهاية حقبة"
     ],
     "slug": "حين-يعتزل-ميسي-دوليا-تنتهي-حقبة"
+  },
+  {
+    "id_str": "8966270707336199603",
+    "title": "حين يموت الكون: هل للوجود نهاية ؟",
+    "preview_text": "لكل حكاية سطر أخير، ولكل نور موعد مع العتمة... لكن ماذا عن الكون الذي احتضن الحكايات كلها؟ من رحم العدم الذي نجهل ما وراءه، إلى ميلاد النجوم واحتضار المجرّات، قطعنا رحلةً عبر أسرار الوجود، حتى وصلنا إلى السؤال الذي ترتجف أمامه مخيّلتنا: ماذا لو لم تكن النهاية موت نجمٍ أو انهيار مجرّة، بل انطفاء الوجود الكوني كما نعرفه؟ اليوم، ما حنفتّش عن بداية الأشياء، بل حنمشي إلى أبعد نقطة يستطيع العلم تخيّلها؛",
+    "screen_name": "hda1227",
+    "created_at": "2026-10-11",
+    "url": "https://hda1227.substack.com/p/e6b",
+    "minutes": 5,
+    "slug": "حين-يموت-الكون-هل-للوجود-نهاية-1"
   },
   {
     "id_str": "9019741173116103980",
@@ -3169,7 +3244,8 @@
     "created_at": "2026-10-29",
     "url": "https://ba7etharchive.substack.com/p/89c",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!eTnT!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F9842d3df-3575-486e-9b70-87b1d5bb97f2_736x414.jpeg",
-    "minutes": 9
+    "minutes": 9,
+    "slug": "دردشة-حول-الشغف"
   },
   {
     "id_str": "5705292855318710861",
@@ -3560,7 +3636,8 @@
     "screen_name": "sheroukmagdy1",
     "created_at": "2026-10-23",
     "url": "https://sheroukmagdy1.substack.com/p/6c3",
-    "minutes": 4
+    "minutes": 4,
+    "slug": "سبيستون-وشباب-المستقبل"
   },
   {
     "id_str": "9417301744282865168",
@@ -3621,7 +3698,8 @@
     "created_at": "2026-10-17",
     "url": "https://nadeenkort.substack.com/p/d83",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!25b-!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F16b57467-5600-4d7c-be30-a5b1b29536ed_3442x3218.jpeg",
-    "minutes": 6
+    "minutes": 6,
+    "slug": "سرطان-الثدي-حكاية-أم-تعلمنا-كيف-نحارب-ونؤمن"
   },
   {
     "id_str": "2884587603420462320",
@@ -4018,7 +4096,8 @@
     "screen_name": "seagency",
     "created_at": "2026-10-29",
     "url": "https://seagency.substack.com/p/038",
-    "minutes": 9
+    "minutes": 9,
+    "slug": "شركة-إعلانات-ممولة-في-الرياض-للوصول-إلى-العملاء-المحتملين"
   },
   {
     "id_str": "7269453888385625098",
@@ -4216,7 +4295,8 @@
     "screen_name": "seagency",
     "created_at": "2026-10-29",
     "url": "https://seagency.substack.com/p/1d2",
-    "minutes": 10
+    "minutes": 10,
+    "slug": "شركة-سيو-في-الرياض-لتعزيز-الظهور-في-نتائج-البحث"
   },
   {
     "id_str": "6007621247737091392",
@@ -4440,7 +4520,8 @@
     "created_at": "2026-10-08",
     "url": "https://ajwad4.substack.com/p/cbc",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!2dfV!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F9e5d4d59-8b22-4124-81e3-dc1d63939cbf_810x1440.jpeg",
-    "minutes": 6
+    "minutes": 6,
+    "slug": "شعرت-بالذنب-لأن-أحدهم-قال-لي-لا-تيأس"
   },
   {
     "id_str": "1088892782661332769",
@@ -4606,7 +4687,8 @@
     "screen_name": "uuiu8000",
     "created_at": "2026-10-02",
     "url": "https://uuiu8000.substack.com/p/23a",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "شك"
   },
   {
     "id_str": "1172050349944441454",
@@ -4627,6 +4709,16 @@
     "url": "https://aya293704.substack.com/p/d9d",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!0-n3!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fea30aac4-d56b-446d-8c53-53bb2d4de12a_736x981.jpeg",
     "slug": "شمس-الحياه"
+  },
+  {
+    "id_str": "8146409665630875457",
+    "title": "شيء واحد لو غيّرته في يومك، بينقلك لمستوى أفضل في الكتابة، ويطوّر مهارة سرد القصص (السوالف).",
+    "preview_text": "في لحظات الفراغ والانتظار، استبدل تصفحك للهاتف بدفتر وقلم، وجرّب التمرين اللي بذكر خطواته في هذا المقال. مو لازم تكون كاتب متمرس، ولا يتطلب منك تكتب بالفصحى. التمرين هذا ينمّي قوة الملاحظة والتركيز، ومع الوقت بيساعدك على تطوير أسلوبك في السرد، وبيخليك متحدث مشوق ما ينملّ من سوالفه. لكن فيه نقطة مهمة: لا تفكر بالنشر، ولا تخلي في بالك إن أحد ممكن يشوف اللي تكتبه. لأنك بمجرد ما تبدأ تفكر: «هل كلامي ح",
+    "screen_name": "mirah12",
+    "created_at": "2026-10-01",
+    "url": "https://mirah12.substack.com/p/0ae",
+    "minutes": 3,
+    "slug": "شيء-واحد-لو-غيرته-في-يومك-بينقلك-لمستوى-أفضل-في-الكتابة-ويطور-مهارة-سرد-القصص-السو"
   },
   {
     "id_str": "1995042565662572365",
@@ -4657,7 +4749,8 @@
     "screen_name": "uuiu8000",
     "created_at": "2026-10-30",
     "url": "https://uuiu8000.substack.com/p/072",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "صـلاة-الـوداع"
   },
   {
     "id_str": "6389641507862925742",
@@ -4801,7 +4894,8 @@
     "created_at": "2026-10-20",
     "url": "https://einsamkeit.substack.com/p/3ac",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!yWos!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F9aaade41-e722-4723-82a2-de69dce7572e_736x414.jpeg",
-    "minutes": 3
+    "minutes": 3,
+    "slug": "طريق-كثرت-خيارته"
   },
   {
     "id_str": "6930570380936904477",
@@ -4811,7 +4905,8 @@
     "created_at": "2026-10-19",
     "url": "https://e5li.substack.com/p/584",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!ETap!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F68dc9d26-784a-4355-bdc3-20e6882c2213_1064x1059.jpeg",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "طز-1"
   },
   {
     "id_str": "5416231348272803787",
@@ -4842,7 +4937,8 @@
     "created_at": "2026-10-22",
     "url": "https://e5li.substack.com/p/8d1",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!Wf6I!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F0e67be43-6692-40b5-bb57-c4d012714997_536x538.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "عبودتشي-1"
   },
   {
     "id_str": "4160468441903413831",
@@ -4852,7 +4948,8 @@
     "created_at": "2026-10-01",
     "url": "https://gv3cv.substack.com/p/7f4",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!NQeM!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F9432a3c7-8581-4313-b5e1-c479ec3a5e7d_736x736.jpeg",
-    "minutes": 15
+    "minutes": 15,
+    "slug": "عتابات-لم-ترسل"
   },
   {
     "id_str": "1519624121713549725",
@@ -4950,7 +5047,8 @@
     "created_at": "2026-10-30",
     "url": "https://emanbattat.substack.com/p/e71",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!Rs3h!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F21517c2f-c611-430e-99ff-e3b80cbacb2b_625x642.jpeg",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "على-عتبة-العشرين"
   },
   {
     "id_str": "4663020410181009706",
@@ -5000,7 +5098,8 @@
     "created_at": "2026-10-26",
     "url": "https://liixl.substack.com/p/4f9",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!fg97!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fff59ec98-629c-44cb-89f8-7f03f0f81d68_564x413.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "عودي"
   },
   {
     "id_str": "8563820013238710639",
@@ -5172,7 +5271,8 @@
     "screen_name": "geda93",
     "created_at": "2026-10-31",
     "url": "https://geda93.substack.com/p/da0",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "قواد-وشيطان"
   },
   {
     "id_str": "1608113316149109048",
@@ -5247,6 +5347,17 @@
     "slug": "كثرة-المساس-تميت-الإحساس-7"
   },
   {
+    "id_str": "3034734200734143769",
+    "title": "كل متبع لهواه متأخر عن مبتغاه",
+    "preview_text": "كثيرا ما يقف الإنسان بين ما يرغب فيه وما يحتاج إليه، بين لذة اللحظة وراحة المستقبل، فيختار ما يميل إليه قلبه دون أن يفكر في عواقب اختياره. وهنا تبدأ المسافة بينه وبين مبتغاه بالاتساع، فليس كل ما نرغب فيه يقودنا إلى ما نطمح إليه، وليس كل ما نشتهيه خيرا لنا. اتباع الهوى قد يمنحنا سعادة مؤقتة، لكنه أحيانا يسلبنا فرصا ثمينة، ويؤخر خطواتنا نحو أحلام طالما سعينا إليها. فقد يترك المرء واجباته من أجل راحت",
+    "screen_name": "lolx129",
+    "created_at": "2026-10-29",
+    "url": "https://lolx129.substack.com/p/355",
+    "original_img_url": "https://substackcdn.com/image/fetch/$s_!8D_Y!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F3da2e646-4d9c-446a-a504-6db6646c15bd_720x422.jpeg",
+    "minutes": 2,
+    "slug": "كل-متبع-لهواه-متأخر-عن-مبتغاه-1"
+  },
+  {
     "id_str": "3327122706947568280",
     "title": "كلمة نقولها وننساها ، وغيرنا يعيش أثرها",
     "preview_text": "السب والقذف واللعن ؛ كلمات صرنا نتهاون فيها أحيانًا المشكلة مو إن الناس ما يعرفون إن بعض الكلام غلط . المشكلة إننا صرنا نسمعه كثير ، لدرجة إننا ما عدنا نحس بثقله . سب ، لعن ، وقذف . ثلاثة أشياء ممكن تجتمع في كلام واحد ، لكن مو معناها واحد . السب إنك تشتم شخصًا أو تهينه أو تطعن فيه بكلام سيئ ، سواء بسبب شكله ، أو أخلاقه ، أو أصله ، أو غير ذلك . أما القذف ماهو مجرد سب . القذف أخطر ، لأنه اتهام الإنس",
@@ -5277,6 +5388,17 @@
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!wjMw!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fcf27fc50-3084-47ac-967e-6d744802320c_720x543.jpeg",
     "minutes": 4,
     "slug": "كم-شخصا-يعيش-داخلنا"
+  },
+  {
+    "id_str": "2036374629895907901",
+    "title": "كنتُ صامتًا لكني لم أكن أعمى",
+    "preview_text": "ليس كل صامت غافلًا، وليس كل هادئ لا يشعر بما يدور حوله. أحيانًا نصل إلى مرحلة نرى فيها كل شيء بوضوح، نفهم ما كان غامضًا، ونلاحظ ما كنا نتجاهله، لكننا نختار الصمت؛ ليس لأننا لا نملك ما نقوله، بل لأننا لم نعد نرى في الكلام فائدة، ولا في العتاب تغييرًا، ولا في شرح مشاعرنا لمن لا يفهمها أي معنى. كنت أظن أن كل شيء يستحق المحاولة، وأن كل خلاف يحتاج إلى حديث، وأن كل شخص له مكانة في القلب يستحق فرصة أخرى.",
+    "screen_name": "lolx129",
+    "created_at": "2026-10-29",
+    "url": "https://lolx129.substack.com/p/ff5",
+    "original_img_url": "https://substackcdn.com/image/fetch/$s_!kJZ9!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Feb583a4d-2705-4291-b40a-7963adf7262c_1200x800.jpeg",
+    "minutes": 6,
+    "slug": "كنت-صامتا-لكني-لم-أكن-أعمى"
   },
   {
     "id_str": "7005541330046045019",
@@ -6224,7 +6346,8 @@
     "created_at": "2026-10-03",
     "url": "https://liliil.substack.com/p/bfd",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!dChI!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F2be7e92a-3427-467d-b700-d4773fb3bba3_735x720.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "لعلي-أبادل-يوما"
   },
   {
     "id_str": "2175462196907403800",
@@ -6233,7 +6356,8 @@
     "screen_name": "bushraaljowayed",
     "created_at": "2026-10-27",
     "url": "https://bushraaljowayed.substack.com/p/943",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "لعنة-الوعي-2"
   },
   {
     "id_str": "3595575599128779351",
@@ -6267,6 +6391,17 @@
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!s43O!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fe6520188-ad62-4517-86fa-6350232dc735_2160x2701.jpeg",
     "minutes": 3,
     "slug": "لغز-التباين-الفردي-لماذا-لا-تتشابه-تجارب-النساء-مع-عقار-سيتوتيك-ميسوبرستول"
+  },
+  {
+    "id_str": "2696167322785543629",
+    "title": "لكَ مني ما أراهُ مِنك",
+    "preview_text": "لطالما اعتقدت أن العلاقات تُبنى على ما يمنحه الإنسان للآخر من مشاعر واهتمام وصدق، وأن المحبة الحقيقية لا تحتاج إلى مطالبات مستمرة حتى نشعر بوجودها. لكنني أدركت مع الوقت أن ليس كل من نمنحه مكانة يمنحنا مثلها، وليس كل من نُحسن إليه يُدرك قيمة ما نقدّمه له. فبعض العلاقات تجعلنا نُراجع أنفسنا كثيرًا، ونتساءل إن كنا نطلب أكثر مما ينبغي، بينما كل ما نريده هو شعور بسيط يُشعرنا بأننا لسنا وحدنا من يحاول. ",
+    "screen_name": "lolx129",
+    "created_at": "2026-10-30",
+    "url": "https://lolx129.substack.com/p/dd1",
+    "original_img_url": "https://substackcdn.com/image/fetch/$s_!rIFO!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F0a059566-4712-4e80-a8f2-f82cf17bf9ff_1200x800.jpeg",
+    "minutes": 4,
+    "slug": "لك-مني-ما-أراه-منك"
   },
   {
     "id_str": "1360686748616672648",
@@ -6318,7 +6453,8 @@
     "screen_name": "seagency",
     "created_at": "2026-10-29",
     "url": "https://seagency.substack.com/p/805",
-    "minutes": 8
+    "minutes": 8,
+    "slug": "لماذا-تحتاج-العلامات-التجارية-إلى-استراتيجية-تسويق-متكاملة"
   },
   {
     "id_str": "9947311330661999277",
@@ -6403,7 +6539,8 @@
     "created_at": "2026-10-14",
     "url": "https://ah0103.substack.com/p/401",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!idl2!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F02a587d6-5510-4740-ac8d-7d2ea77d7dc3_736x1284.jpeg",
-    "minutes": 6
+    "minutes": 6,
+    "slug": "ليبيا-وطن-لا-يزدهر-إلا-بأبنائه"
   },
   {
     "id_str": "9608731360890279884",
@@ -6424,7 +6561,8 @@
     "created_at": "2026-10-19",
     "url": "https://ba7etharchive.substack.com/p/64e",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!5pkK!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fa413005e-7135-44c7-8f6a-a98060545d26_1424x751.jpeg",
-    "minutes": 9
+    "minutes": 9,
+    "slug": "ليست-كل-شجرة-ترمى-مثمرة-1"
   },
   {
     "id_str": "1200529508252862073",
@@ -6572,7 +6710,8 @@
     "created_at": "2026-10-14",
     "url": "https://metah3.substack.com/p/b64",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!Kq2c!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F95f66fea-e8c2-451f-b39a-655267167b39_1199x804.jpeg",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "ماذا-حدث-في-ذلك-اليوم"
   },
   {
     "id_str": "8757656669546623689",
@@ -6603,7 +6742,8 @@
     "screen_name": "1234755844",
     "created_at": "2026-10-19",
     "url": "https://1234755844.substack.com/p/b28",
-    "minutes": 4
+    "minutes": 4,
+    "slug": "ماذا-يقول-المؤمن-حين-يصاب-بالهم-والحزن"
   },
   {
     "id_str": "7132572285877470518",
@@ -6656,7 +6796,8 @@
     "created_at": "2026-10-18",
     "url": "https://e5li.substack.com/p/7b0",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!f3bq!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F91672c81-3fe9-4069-a426-3f6e65ee0220_1029x792.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "مدري-1"
   },
   {
     "id_str": "6731322392461372165",
@@ -6856,7 +6997,8 @@
     "screen_name": "1234755844",
     "created_at": "2026-10-30",
     "url": "https://1234755844.substack.com/p/507",
-    "minutes": 3
+    "minutes": 3,
+    "slug": "معني-من-معاني-القران"
   },
   {
     "id_str": "9779664864838362784",
@@ -7076,7 +7218,8 @@
     "screen_name": "emanbattat",
     "created_at": "2026-10-03",
     "url": "https://emanbattat.substack.com/p/9e2",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "من-آداب-المحبة"
   },
   {
     "id_str": "4365701243359464182",
@@ -7107,7 +7250,8 @@
     "created_at": "2026-10-29",
     "url": "https://laith8.substack.com/p/7a0",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/b63a343c-c11f-406f-a318-9a1f5e5542ed_347x235.png",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "من-الأسمى-نحن-أم-هم"
   },
   {
     "id_str": "2088333961683391773",
@@ -7281,7 +7425,8 @@
     "screen_name": "mo12388078",
     "created_at": "2026-10-25",
     "url": "https://mo12388078.substack.com/p/iptv",
-    "minutes": 5
+    "minutes": 5,
+    "slug": "موقع-اروما-الرسمي-تدقيق-طلب-iptv"
   },
   {
     "id_str": "1026395257429140286",
@@ -7693,7 +7838,8 @@
     "created_at": "2026-10-15",
     "url": "https://dralshohani.substack.com/p/3a4",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!bRx9!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F0fea7be7-e0fd-4fb6-a457-d2ba17a2e694_1254x1254.png",
-    "minutes": 6
+    "minutes": 6,
+    "slug": "هل-اصبح-أكتوبر-الوردي-مريحا-أكثر-مما-يجب"
   },
   {
     "id_str": "4419316639365009143",
@@ -7790,7 +7936,8 @@
     "created_at": "2026-10-24",
     "url": "https://enaya123.substack.com/p/733",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!OwTF!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fa9215d05-f894-4c27-9c4f-013b2e7a15f2_736x475.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "هل-سأنجو-من-الشتاء-يوما"
   },
   {
     "id_str": "6627446191181143582",
@@ -7874,7 +8021,8 @@
     "screen_name": "uuiu8000",
     "created_at": "2026-10-07",
     "url": "https://uuiu8000.substack.com/p/cc2",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "هلا"
   },
   {
     "id_str": "4476886516592855872",
@@ -7884,7 +8032,8 @@
     "created_at": "2026-10-01",
     "url": "https://ghaymmeraki.substack.com/p/057",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!zYob!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F9453a7bb-2406-4c81-b492-27c3dd74e6d9_4032x1960.jpeg",
-    "minutes": 6
+    "minutes": 6,
+    "slug": "هلاوس"
   },
   {
     "id_str": "6590555355711860388",
@@ -7966,7 +8115,8 @@
     "screen_name": "seagency",
     "created_at": "2026-10-29",
     "url": "https://seagency.substack.com/p/610",
-    "minutes": 9
+    "minutes": 9,
+    "slug": "وكالة-إبداعية-تجمع-بين-التسويق-الرقمي-وصناعة-المحتوى-ونمو-العلامات-التجارية"
   },
   {
     "id_str": "5897280136873411461",
@@ -7997,7 +8147,8 @@
     "created_at": "2026-10-22",
     "url": "https://cc7c.substack.com/p/d2b",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!fH0P!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fc03be0b4-60b2-4fc2-8b05-f0a9453c0380_1372x1147.png",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "يكفيك-من-الكبر-كونك-مهندسا"
   },
   {
     "id_str": "8029231707172562297",

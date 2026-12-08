@@ -7,7 +7,8 @@
     "created_at": "2021-07-22",
     "url": "https://hadithtech.substack.com/p/--a07",
     "original_img_url": "https://substackcdn.com/image/youtube/w_728,c_limit/g-bxmee8UqM",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "برنامج-حديث-تقني-إثراء-المحتوى-العربي"
   },
   {
     "id_str": "7813743584454023534",
@@ -17,7 +18,8 @@
     "created_at": "2021-07-31",
     "url": "https://hadithtech.substack.com/p/--775",
     "original_img_url": "https://substackcdn.com/image/youtube/w_728,c_limit/71BWbXweKZY",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "برنامج-حديث-تقني-البرمجة-للأطفال"
   },
   {
     "id_str": "6422715730902257854",
@@ -27,7 +29,8 @@
     "created_at": "2021-07-10",
     "url": "https://hadithtech.substack.com/p/--a46",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!Gp62!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2F38bda785-88f0-4d20-b8ca-c2163daf1ab9_1920x1080.png",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "برنامج-حديث-تقني-النشر-والتكامل-المستمر"
   },
   {
     "id_str": "7132894866124557684",
@@ -37,6 +40,7 @@
     "created_at": "2021-07-16",
     "url": "https://hadithtech.substack.com/p/--cee",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!LXsS!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2Ff026d364-fe03-4883-87ca-c5456b4b21b6_1600x900.png",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "برنامج-حديث-تقني-تطوير-الألعاب-الإلكترونية"
   }
 ]

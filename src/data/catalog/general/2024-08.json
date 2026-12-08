@@ -27,7 +27,8 @@
     "created_at": "2024-08-14",
     "url": "https://maryamalsheikh.substack.com/p/7-b2b",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/66ed92e0-a678-4e40-8fb4-bffb1d7f6ae2_1024x1024.jpeg",
-    "minutes": 5
+    "minutes": 5,
+    "slug": "في-7-خطوات-كيف-يجب-أن-تتعامل-شركات-b2b-مع-التسويق"
   },
   {
     "id_str": "1380740501350642751",
@@ -50,7 +51,8 @@
       "ثقافة المعرفة",
       "تطوير الذات"
     ],
-    "minutes": 2
+    "minutes": 2,
+    "slug": "كلمة-ترحيب-welcome-bienvenue"
   },
   {
     "id_str": "4545830744462936216",
@@ -60,7 +62,8 @@
     "created_at": "2024-08-15",
     "url": "https://bahbouhi.substack.com/p/belles-journees-dete-2024-copenhague",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/ba4517c6-911e-49d4-b8d6-74bf60b331a0_240x320.webp",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "ما-أحلى-أيام-الصيف-بكوبنهاجن-wonderful-summer-days-in-copenhagen-2024-denmark-belles-journes-dt-2024-copenhague-danemark"
   },
   {
     "id_str": "8194375960872632538",
@@ -70,6 +73,7 @@
     "created_at": "2024-08-18",
     "url": "https://www.egyhash.com/p/blockchain-data-availability",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/218d4e9c-17c3-49e3-bae7-d6aa9d650428_1800x1075.jpeg",
-    "minutes": 13
+    "minutes": 13,
+    "slug": "ما-هي-تقنية-توافر-البيانات-data-availability-وأهمية-مشاريعها"
   }
 ]
