@@ -67,6 +67,7 @@
   .pill { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); }
   .pill.bad { color: var(--danger); border-color: currentColor; }
   .pill.ok { color: var(--ok); border-color: currentColor; }
+  .pill.warn { color: var(--warn); background: var(--warn-bg); border-color: currentColor; }
   .empty { padding: 36px; text-align: center; color: var(--muted); }
   .pager { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 14px 0; color: var(--muted); }
   .edit { display: grid; gap: 6px; margin-top: 10px; }
@@ -136,6 +137,8 @@
   .target.done { cursor: default; opacity: .75; } .target.dim { opacity: .55; cursor: not-allowed; }
   .target input { margin-top: 3px; }
   .chip { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; background: var(--panel); font-size: 13px; cursor: pointer; }
+  .chip.picked { border-color: var(--accent); background: var(--accent-soft); }
+  .pack-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px; vertical-align: middle; }
   .store-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-top: 10px; }
   .store-field { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--bg); min-width: 0; }
   .store-field + .store-field { margin-top: 0; }
@@ -2533,6 +2536,8 @@ async function aiCard(s, running) {
       buttons('translate', t, `Translate ${t.count} rows into ${t.lang} with Claude?`)));
     rows.push(row('Add a language', `Now: ${quiz.allLangs.join(', ')}. Website, iOS app and App Store text in one run, from the Languages tab.`,
       h('button', { class: 'btn', onclick: () => quizTab('languages') }, 'Open Languages →')));
+    rows.push(row('Topic packs', 'Paid packs for the iOS app: a new pack from a topic or from trending keywords, more questions in a pack, publishing to the site.',
+      h('button', { class: 'btn', onclick: () => quizTab('packs') }, 'Open Topic packs →')));
   }
 
   return h('div', { class: 'card' },
@@ -2640,11 +2645,12 @@ function markdownEditor(coll, slug) {
 
 // Quiz: sub-tabs (overview, languages, questions, players, daily sets, YouTube, AI)
 const QUIZ_CATS = { geo: 'Geography', sci: 'Science', hist: 'History', gen: 'General', lit: 'Literature', lang: 'Language' };
-const QUIZ_TABS = [['overview', 'Overview'], ['languages', 'Languages'], ['questions', 'Questions'], ['players', 'Players'], ['daily', 'Daily sets'], ['videos', 'YouTube'], ['ai', 'AI']];
+const QUIZ_TABS = [['overview', 'Overview'], ['languages', 'Languages'], ['questions', 'Questions'], ['players', 'Players'], ['daily', 'Daily sets'], ['videos', 'YouTube'], ['packs', 'Topic packs'], ['ai', 'AI']];
 const STORE_FIELDS = [['name', 'Name', 'name'], ['subtitle', 'Subtitle', 'subtitle'], ['keywords', 'Keywords', 'keywords'], ['promo', 'Promotional text', 'promo'], ['description', 'Description', 'description'], ['whatsNew', 'What’s new', 'whatsNew']];
 const quizUi = {
   tab: (() => { try { return localStorage.getItem('admin.quizTab') || 'overview'; } catch { return 'overview'; } })(),
   langs: null, missing: '', dup: false, sort: '', reported: false, adding: false, store: null, addOpen: null, add: {}, custom: { lang: '', name: '' }, storeNotes: '',
+  packs: null, pack: { topic: '', langs: ['en', 'ar', 'es'], count: 150 }, ideaCat: '', ideas: [],
 };
 const quizTab = (k) => { quizUi.tab = k; try { localStorage.setItem('admin.quizTab', k); } catch {} state.page = 1; render(); };
 const copyText = (text, what = 'Copied') => act(() => navigator.clipboard.writeText(text), what);
@@ -2672,7 +2678,7 @@ async function quizSection(running) {
   const badges = { players: reportCount() || null, languages: missingLangs || null };
   const tabs = h('div', { class: 'subtabs' }, QUIZ_TABS.map(([k, label]) => h('button', { class: quizUi.tab === k ? 'active' : '', onclick: () => quizTab(k) },
     label, badges[k] ? h('span', { class: 'badge' }, badges[k]) : null)));
-  const view = { overview: quizOverview, languages: quizLanguagesTab, questions: quizQuestions, players: quizPlayers, daily: dailySection, videos: youtubeSection, ai: async () => h('div', { class: 'meta' }, 'Generate and translate questions with the AI card above. New languages are in the Languages tab.') }[quizUi.tab] ?? quizOverview;
+  const view = { overview: quizOverview, languages: quizLanguagesTab, questions: quizQuestions, players: quizPlayers, daily: dailySection, videos: youtubeSection, packs: quizPacksTab, ai: async () => h('div', { class: 'meta' }, 'Generate and translate questions with the AI card above. New languages are in the Languages tab.') }[quizUi.tab] ?? quizOverview;
   return h('div', { style: 'margin-top:18px' }, tabs, await view(running));
 }
 
@@ -2748,6 +2754,86 @@ function iosCard(L, running, behind = []) {
     h('div', { class: 'meta' }, behind.length
       ? `The app downloads new questions by itself, but sync before every App Store build so a fresh install starts with them.`
       : 'The app’s bundled data matches the bank.'));
+}
+
+// ── Topic packs (the iOS app's paid packs, made by ../elhellal-quiz-ios/.claude/skills/topic-pack)
+async function loadQuizPacks(force) {
+  if (!quizUi.packs || force) quizUi.packs = await api('/api/quiz/packs');
+  return quizUi.packs;
+}
+
+async function quizPacksTab(running) {
+  const P = await loadQuizPacks();
+  const v = quizUi.pack;
+  const packRunning = running && siteJob.job?.mode === 'quiz:ai-pack';
+  const publish = h('button', { class: 'btn', disabled: running, onclick: () => { if (confirm('Copy every built pack (JSON + photos) into the quiz site’s public/app/packs/? Then Build & deploy the quiz to put them live.')) siteJob.start('/api/sites/run', { site: 'quiz', step: 'packs-publish' }); } },
+    running && siteJob.job?.mode === 'quiz:packs-publish' ? 'Publishing…' : 'Publish packs to the site');
+  const make = (input, text, where = 'run') => runQuizAi('pack', { ...input, langs: v.langs, count: Number(v.count) || 150 }, text, where);
+  const status = (p) => {
+    if (p.built !== p.version) return h('span', { class: 'pill bad', title: 'packs/<id>.txt changed since the last build-packs.py' }, 'not built');
+    if (p.published !== p.version) return h('span', { class: 'pill warn', title: 'Built, not copied into the quiz site yet' }, 'publish');
+    if (P.liveReachable && p.live !== p.version) return h('span', { class: 'pill warn', title: `Live: ${p.live ?? 'not on the site'}` }, 'deploy');
+    return h('span', { class: 'pill ok' }, P.liveReachable ? 'live' : 'published');
+  };
+
+  const list = h('div', { class: 'card' },
+    h('div', { class: 'toolbar' }, h('h3', { style: 'margin:0' }, 'Topic packs'),
+      h('span', { class: 'meta', style: 'margin:0' }, 'Sold in the iOS app ($1.99, 2,500 coins, or Pro). Installed apps download new and updated packs from quiz.elhellal.com/app/packs/.'),
+      h('span', { style: 'margin-inline-start:auto' }), publish,
+      h('button', { class: 'btn', onclick: () => act(async () => { await loadQuizPacks(true); render(); }, 'Re-read the packs') }, 'Refresh')),
+    h('table', {},
+      h('tr', {}, h('th', {}, 'Pack'), h('th', {}, 'Languages'), h('th', { class: 'num' }, 'Questions'), h('th', { class: 'num' }, 'Photos'), h('th', {}, 'Version'), h('th', {}, 'Status'), h('th', {})),
+      P.packs.map((p) => h('tr', {},
+        h('td', {}, h('span', { class: 'pack-dot', style: `background:${p.color}` }), `${p.icon} `, h('b', {}, p.names.en ?? Object.values(p.names)[0] ?? p.id), ' ', h('span', { class: 'pill' }, p.id),
+          h('div', { class: 'meta', dir: 'auto' }, p.blurb)),
+        h('td', {}, p.langs.join(' · ')),
+        h('td', { class: 'num' }, p.questions),
+        h('td', { class: 'num' }, p.pictures),
+        h('td', {}, p.version),
+        h('td', {}, status(p)),
+        h('td', { style: 'text-align:end;white-space:nowrap' },
+          h('button', { class: 'btn', disabled: running, title: 'Write 30 more questions (and photos) into this pack', onclick: () => make({ topic: `grow the existing "${p.id}" pack`, count: 30 }, `Add 30 questions to ${p.id} with Claude?`) }, '+30'))))),
+    h('div', { class: 'meta' }, 'Status: not built → the source changed (the skill builds it) · publish → copy it into the quiz site · deploy → Build & deploy the quiz · live → players get it. A new pack also needs its in-app purchase (com.elhellal.quiz.pack.<id>) and leaderboard (hellal.pack.<id>) in App Store Connect.'));
+
+  const langBox = (l) => h('label', { class: 'chip' }, h('input', { type: 'checkbox', checked: v.langs.includes(l), disabled: running,
+    onchange: (e) => { v.langs = e.target.checked ? [...v.langs, l] : v.langs.filter((x) => x !== l); render(); } }), ' ', l);
+  const newPack = h('div', { class: 'card', style: 'margin-top:12px' },
+    h('h3', {}, 'New pack'),
+    h('div', { class: 'toolbar' },
+      h('input', { value: v.topic, dir: 'auto', placeholder: 'topic, e.g. Premier League, Space, Ancient Egypt', style: 'min-width:300px', disabled: running, oninput: (e) => { v.topic = e.target.value; } }),
+      h('input', { type: 'number', min: 30, max: 200, value: v.count, style: 'width:80px', title: 'Questions to write (photo questions come on top)', disabled: running, oninput: (e) => { v.count = e.target.value; } }),
+      h('span', { class: 'meta', style: 'margin:0' }, 'questions in'), ...P.langs.map(langBox)),
+    h('div', { class: 'toolbar' },
+      h('button', { class: 'btn primary', disabled: running || !v.topic.trim() || !v.langs.length, onclick: () => make({ topic: v.topic.trim() }, `Make a “${v.topic.trim()}” pack (${v.count} questions in ${v.langs.join(', ')}) with Claude? It takes a while: research, writing every language, photos.`) },
+        packRunning ? 'Running…' : 'Make pack'),
+      h('button', { class: 'btn', disabled: !v.topic.trim() || !v.langs.length, title: 'Interactive session: you approve tools and can steer it', onclick: () => make({ topic: v.topic.trim() }, '', 'terminal') }, 'Open in Terminal')),
+    h('div', { class: 'meta' }, 'Claude researches the topic, writes the questions in every language, adds licence-checked Wikimedia Commons photos (checking each one), builds the pack and registers it in the app. Nothing is committed or deployed.'));
+
+  const cats = P.categories;
+  const shown = P.ideas.filter((x) => !quizUi.ideaCat || x.category === quizUi.ideaCat);
+  const picked = quizUi.ideas;
+  const toggle = (term) => { quizUi.ideas = picked.includes(term) ? picked.filter((t) => t !== term) : [...picked, term]; render(); };
+  const ideas = h('div', { class: 'card', style: 'margin-top:12px' },
+    h('div', { class: 'toolbar' }, h('h3', { style: 'margin:0' }, 'Ideas from Trending'),
+      h('span', { class: 'meta', style: 'margin:0' }, `Google’s daily searches (SA, EG, AE, MA, DZ, IQ) over the last 14 days, in ${cats.join(', ')}; most persistent first.`)),
+    h('div', { class: 'toolbar' },
+      h('button', { class: `chip ${quizUi.ideaCat ? '' : 'picked'}`, onclick: () => { quizUi.ideaCat = ''; render(); } }, `All ${P.ideas.length}`),
+      cats.map((c) => { const n = P.ideas.filter((x) => x.category === c).length; return n ? h('button', { class: `chip ${quizUi.ideaCat === c ? 'picked' : ''}`, onclick: () => { quizUi.ideaCat = c; render(); } }, `${c} ${n}`) : null; })),
+    shown.length ? h('div', { class: 'toolbar', style: 'flex-wrap:wrap;gap:6px' }, shown.map((x) => h('button', {
+      class: `chip ${picked.includes(x.term) ? 'picked' : ''}`, dir: 'auto',
+      title: `${x.category} · ${x.days} day${x.days > 1 ? 's' : ''} · ~${x.traffic.toLocaleString()} searches · ${x.geos.join(', ')}${x.news ? `\n${x.news}` : ''}`,
+      onclick: () => toggle(x.term) }, x.term, h('span', { class: 'meta', style: 'margin:0;display:inline' }, ` ${x.days}d`))))
+      : h('div', { class: 'meta' }, 'No trending keywords in these categories yet: the Trending tab collects them while the admin runs.'),
+    h('div', { class: 'toolbar', style: 'margin-top:10px' },
+      h('button', { class: 'btn primary', disabled: running || !v.langs.length, onclick: () => make({ names: picked }, picked.length
+        ? `Let Claude group these ${picked.length} keywords into pack themes and make the best one (or grow an existing pack)?`
+        : 'Let Claude read the last 14 days of trending keywords, pick the best pack theme and make it?') },
+        picked.length ? `Make a pack from ${picked.length} picked` : 'Let Claude pick from all of them'),
+      picked.length === 1 ? h('button', { class: 'btn', onclick: () => { v.topic = picked[0]; render(); } }, 'Use as the topic ↑') : null,
+      picked.length ? h('button', { class: 'btn', onclick: () => { quizUi.ideas = []; render(); } }, 'Clear') : null),
+    h('div', { class: 'meta' }, 'Keywords are hints: Claude groups them into a broad, lasting theme (a league, a franchise, an era), skips news and politics, and grows an existing pack when the theme is already one. It explains its choice at the top of the log.'));
+
+  return h('div', {}, list, newPack, ideas);
 }
 
 // ── Languages

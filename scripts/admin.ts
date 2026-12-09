@@ -1720,7 +1720,8 @@ const SITES: Record<string, Site> = {
         dir: siteDir('elhellal-quiz'),
         url: 'https://quiz.elhellal.com',
         // engine.ts holds the daily-set gates (BANK_Vn / DAILY_Vn) that go with each bank append.
-        data: ['src/data', 'src/game/engine.ts'],
+        // public/app/packs: the iOS app's topic packs, copied from ../elhellal-quiz-ios by 'packs-publish'.
+        data: ['src/data', 'src/game/engine.ts', 'public/app/packs'],
         steps: {
             // Its default quotes path predates the quotes repo split.
             'build-questions': {
@@ -1742,6 +1743,14 @@ const SITES: Record<string, Site> = {
             'check-daily': { label: 'Check daily sets', cmd: [BUN, 'scripts/check-daily.ts'], display: 'bun scripts/check-daily.ts' },
             // The iOS app (../elhellal-quiz-ios) bundles the site's data and generates its kind strings from src/i18n.ts.
             'ios-sync': { label: 'Sync app content', cmd: [BUN, 'scripts/sync-content.ts'], display: 'bun scripts/sync-content.ts (iOS)', cwd: '../elhellal-quiz-ios' },
+            // The topic packs the iOS app downloads (quiz.elhellal.com/app/packs/): the pack JSON and photos that
+            // ../elhellal-quiz-ios/scripts/build-packs.py wrote, into public/ for the next Build & deploy.
+            'packs-publish': {
+                label: 'Publish packs to the site',
+                cmd: ['sh', '-c', `mkdir -p public/app/packs && rsync -a --delete "${path.join(siteDir('elhellal-quiz-ios'), 'packs/site/app/packs')}/" public/app/packs/`],
+                display: 'rsync ../elhellal-quiz-ios/packs/site/app/packs/ → public/app/packs/',
+                writes: true,
+            },
             'ios-strings': { label: 'Regenerate app kind strings', cmd: [BUN, 'scripts/gen-kind-strings.ts'], display: 'bun scripts/gen-kind-strings.ts (iOS)', cwd: '../elhellal-quiz-ios' },
             'd1-migrate': {
                 label: 'Apply D1 migrations',
@@ -2807,11 +2816,69 @@ async function addQuizGate(body: Body) {
 // A task runs one headlessly as a site job (scripts/lib/claude-run.ts: file edits accepted, no
 // commit/push/deploy, live log in the page), or opens it interactively in Terminal.
 
-interface AiInput { count: number; target: string; cat: string; topic: string; lang: string; name: string; names: string[]; targets: string[] }
-interface AiTask { label: string; prompt: (x: AiInput) => string }
+interface AiInput { count: number; target: string; cat: string; topic: string; lang: string; name: string; names: string[]; targets: string[]; langs: string[] }
+/** `dir`: the repo the session runs in, when it isn't the site's own (topic packs live in the iOS repo). */
+interface AiTask { label: string; prompt: (x: AiInput) => string; dir?: string }
 
 // ─── Quiz languages: the website, the iOS app (../elhellal-quiz-ios) and its App Store text ───
 const QUIZ_IOS = siteDir('elhellal-quiz-ios');
+
+// ─── Topic packs: the iOS app's paid packs (../elhellal-quiz-ios/packs), and pack ideas from trending keywords ───
+const PACK_LANGS = ['en', 'ar', 'es', 'ja', 'zh'];
+/** Trending categories a pack could grow from (people and books too: a player or an author points to a theme). */
+const PACK_IDEA_CATS = ['sports', 'entertainment', 'quiz', 'biographies', 'books'];
+
+async function quizPacks() {
+    const src = path.join(QUIZ_IOS, 'packs');
+    const published = path.join(SITES.quiz!.dir, 'public/app/packs');
+    const readJson = (f: string) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+    let live: Record<string, string> = {};
+    try {
+        const res = await fetch('https://quiz.elhellal.com/app/packs/index.json', { signal: AbortSignal.timeout(5000) });
+        if (res.ok) live = Object.fromEntries(((await res.json()) as { id: string; version: string }[]).map((p) => [p.id, p.version]));
+    } catch {}
+    const packs = (fs.existsSync(src) ? fs.readdirSync(src) : []).filter((f) => f.endsWith('.txt')).map((f) => {
+        const text = fs.readFileSync(path.join(src, f), 'utf8');
+        const [head = '', body = ''] = text.split('\n---\n');
+        const meta: Record<string, string> = {};
+        for (const line of head.split('\n')) {
+            const m = line.match(/^([\w.]+):\s*(.*)$/);
+            if (m) meta[m[1]!] = m[2]!;
+        }
+        const langs = Object.keys(meta).filter((k) => k.startsWith('name.')).map((k) => k.slice(5));
+        const id = meta.id ?? f.replace(/\.txt$/, '');
+        return {
+            id, icon: meta.icon ?? '', color: meta.color ?? '#666', version: meta.version ?? '',
+            names: Object.fromEntries(langs.map((l) => [l, meta[`name.${l}`]])), blurb: meta['blurb.en'] ?? meta[`blurb.${langs[0]}`] ?? '',
+            langs,
+            questions: (body.match(/^#\S+/gm) ?? []).length,
+            pictures: (body.match(/^img:/gm) ?? []).length,
+            built: readJson(path.join(QUIZ_IOS, `Hellal/Resources/Packs/pack-${id}.json`))?.version ?? null,
+            published: readJson(path.join(published, `${id}.json`))?.version ?? null,
+            live: live[id] ?? null,
+        };
+    });
+
+    // The last 14 days of trending keywords in the pack-worthy categories, most persistent first.
+    const ideas = new Map<string, { term: string; category: string; days: Set<string>; traffic: number; geos: Set<string>; news: string }>();
+    for (const date of listDays().slice(0, 14)) {
+        const day = annotatedDay(date);
+        for (const t of day?.google ?? []) {
+            if (!t.category || !PACK_IDEA_CATS.includes(t.category)) continue;
+            const key = t.term.trim().toLowerCase();
+            const x = ideas.get(key) ?? { term: t.term, category: t.category, days: new Set(), traffic: 0, geos: new Set(), news: t.news?.[0]?.title ?? '' };
+            x.days.add(date);
+            x.traffic += t.traffic ?? 0;
+            for (const g of t.geos ?? []) x.geos.add(g);
+            ideas.set(key, x);
+        }
+    }
+    const ranked = [...ideas.values()]
+        .map((x) => ({ term: x.term, category: x.category, days: x.days.size, traffic: x.traffic, geos: [...x.geos], news: x.news }))
+        .sort((a, b) => b.days - a.days || b.traffic - a.traffic)
+        .slice(0, 80);
+    return { packs, ideas: ranked, langs: PACK_LANGS, categories: PACK_IDEA_CATS, liveReachable: Object.keys(live).length > 0 };
+}
 const IOS_LOCALES = path.join(QUIZ_IOS, 'AppStore/locales');
 
 /**
@@ -3004,6 +3071,16 @@ const AI_TASKS: Record<string, Record<string, AiTask>> = {
         },
     },
     quiz: {
+        // ../elhellal-quiz-ios/.claude/skills/topic-pack: a topic, or a theme drawn from trending keywords.
+        pack: {
+            label: 'Make a topic pack',
+            dir: QUIZ_IOS,
+            prompt: (x) => {
+                const opts = `${x.langs.length ? ` --langs ${x.langs.join(',')}` : ''} --count ${x.count}`;
+                if (x.topic) return `/topic-pack ${x.topic}${opts}`;
+                return `/topic-pack --trends${x.names.length ? ` ${x.names.join(', ')}` : ''}${opts}`;
+            },
+        },
         questions: { label: 'Generate questions', prompt: (x) => `/add-questions ${x.count} ${x.cat || 'any'}${x.topic ? ` ${x.topic}` : ''}` },
         storetext: {
             label: 'Write App Store text',
@@ -3072,18 +3149,21 @@ function runAi(body: Body) {
         name: text(i.name, 40),
         names: [...new Set((Array.isArray(i.names) ? i.names : []).map((n) => text(n, 120)).filter(Boolean))].slice(0, 30),
         targets: (Array.isArray(i.targets) ? i.targets : []).map(str).filter((t) => ['web', 'ios', 'store'].includes(t)),
+        langs: [...new Set((Array.isArray(i.langs) ? i.langs : []).map(str).filter((l) => PACK_LANGS.includes(l)))],
     };
     const prompt = task.prompt(input);
     const model = str(body.model);
     if (!AI_MODELS.includes(model)) throw new HttpError(400, `model must be one of ${AI_MODELS.filter(Boolean).join(', ')}`);
     // The skills read and write each other's data (a famous book touches quotes, books and biographies;
     // a quiz language also goes into the iOS app).
-    const addDirs = [SITES.quotes!.dir, SITES.books!.dir, SITES.biographies!.dir, ...(s.name === 'quiz' ? [QUIZ_IOS] : [])]
-        .filter((d) => d !== s.dir).flatMap((d) => ['--add-dir', d]);
-    if (str(body.where) === 'terminal') return openClaude(prompt, [...addDirs.map(shellQuote), ...(model ? ['--model', model] : [])], s.dir);
+    // A topic pack (run in the iOS repo) reads the quiz bank's skill and elhellal's trending keywords (.trends/).
+    const dir = task.dir ?? s.dir;
+    const addDirs = [SITES.quotes!.dir, SITES.books!.dir, SITES.biographies!.dir, ...(s.name === 'quiz' ? [QUIZ_IOS, s.dir] : []), ...(task.dir ? [ROOT] : [])]
+        .filter((d) => d !== dir).flatMap((d) => ['--add-dir', d]);
+    if (str(body.where) === 'terminal') return openClaude(prompt, [...addDirs.map(shellQuote), ...(model ? ['--model', model] : [])], dir);
     if (sitesSlot.proc) throw new HttpError(409, `${sitesSlot.job?.mode} is already running`);
-    const cmd = [BUN, path.join(ROOT, 'scripts/lib/claude-run.ts'), '--cwd', s.dir, ...addDirs, ...(model ? ['--model', model] : []), '--', prompt];
-    return startCommand(sitesSlot, cmd, `claude -p ${shellQuote(prompt)}`, { mode: `${s.name}:ai-${taskName}`, scopes: [s.name] }, s.dir);
+    const cmd = [BUN, path.join(ROOT, 'scripts/lib/claude-run.ts'), '--cwd', dir, ...addDirs, ...(model ? ['--model', model] : []), '--', prompt];
+    return startCommand(sitesSlot, cmd, `claude -p ${shellQuote(prompt)}`, { mode: `${s.name}:ai-${taskName}`, scopes: [s.name] }, dir);
 }
 
 // ─── Functional-food leads ────────────────────────────────────────────────────
@@ -4499,6 +4579,7 @@ const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown
     '/api/quiz/stats': quizStats,
     '/api/quiz/daily': quizDaily,
     '/api/quiz/languages': quizLanguages,
+    '/api/quiz/packs': quizPacks,
     '/api/quiz/batches': quizBatches,
     '/api/quiz/batch/prompt': quizBatchPrompt,
     '/api/leads': listLeads,

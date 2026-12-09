@@ -22,6 +22,9 @@ const ALLOWED = [
     'Bash(bun scripts/*)', 'Bash(bun ../elhellal-quotes/scripts/*)', 'Bash(bun ../elhellal-biographies/scripts/*)', 'Bash(bun run check-data)',
     'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(wc:*)', 'Bash(grep:*)', 'Bash(awk:*)', 'Bash(sed -n:*)', 'Bash(cut:*)', 'Bash(sort:*)', 'Bash(uniq:*)', 'Bash(find:*)', 'Bash(mkdir:*)', 'Bash(jq:*)',
     'Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git show:*)', 'Bash(git log:*)',
+    // The iOS app's topic packs (../elhellal-quiz-ios/.claude/skills/topic-pack): its pack scripts, the Xcode
+    // project, Commons licence lookups, and dropping a rejected pack photo.
+    'Bash(python3 scripts/*)', 'Bash(xcodegen generate)', 'Bash(uuidgen)', 'Bash(curl -s -A HellalQuizPackBuilder*)', 'Bash(rm Hellal/Resources/packpics/*)',
 ];
 const DENIED = ['Bash(git commit:*)', 'Bash(git push:*)', 'Bash(bunx:*)', 'Bash(bun x:*)', 'Bash(npx:*)', 'Bash(wrangler:*)'];
 
