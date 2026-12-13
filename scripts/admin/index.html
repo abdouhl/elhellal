@@ -1283,10 +1283,8 @@ const TIKTOK_TIMES = { 1: ['19:00'], 2: ['13:00', '20:00'], 3: ['10:00', '15:00'
 
 // "Scheduled through": the last month (X, LinkedIn, TikTok) or day (YouTube, Tumblr) each channel has posts in.
 const COVERAGE_LABELS = { x: 'X', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', tumblr: 'Tumblr' };
-function coverageCard(cov) {
-  if (!cov) return null;
+function coverageText(c) {
   const today = new Date().toISOString().slice(0, 10);
-  const cell = ([p, c]) => {
     const d = c.last?.slice(0, 10);
     let main = '—', sub = 'nothing recorded', color = 'var(--muted)';
     if (d) {
@@ -1298,11 +1296,17 @@ function coverageCard(cov) {
       sub = days > 0 ? `last post ${d} · ${days} day${days === 1 ? '' : 's'} left` : days === 0 ? `last post today` : `ended ${-days} day${days === -1 ? '' : 's'} ago`;
       color = days < 0 ? 'var(--danger)' : days <= 7 ? 'var(--warn)' : 'var(--ok)';
     }
+  return { main, sub, color };
+}
+function coverageCard(cov) {
+  if (!cov) return null;
+  const cell = ([p, c]) => {
+    const { main, sub, color } = coverageText(c);
     return h('div', { style: 'flex:1;min-width:160px;padding:8px 10px;border:1px solid var(--line);border-radius:8px' },
-      h('div', { class: 'meta' }, COVERAGE_LABELS[p], ' · last ', c.unit),
+      h('div', { class: 'meta' }, c.label || COVERAGE_LABELS[p], ' · last ', c.unit),
       h('div', { style: `font-size:18px;font-weight:600;color:${color}` }, main),
       h('div', { class: 'meta' }, sub),
-      h('details', { style: 'margin-top:4px' }, h('summary', { class: 'meta', style: 'cursor:pointer' }, c.manual ? `set by hand: ${c.manual}` : 'set by hand'),
+      c.label ? null : h('details', { style: 'margin-top:4px' }, h('summary', { class: 'meta', style: 'cursor:pointer' }, c.manual ? `set by hand: ${c.manual}` : 'set by hand'),
         h('input', { type: 'date', value: c.manual || '', title: 'For posts uploaded outside the schedulers — the later of this and the recorded date is shown',
           onchange: (e) => act(async () => { const r = await api('/api/social/coverage', { platform: p, date: e.target.value }); social.last.coverage = r.coverage; }, 'Saved') })));
   };
@@ -2201,7 +2205,7 @@ function siteCard(s, running) {
         siteJob.start('/api/sites/run', { site: s.name, step: st.key, args });
       } }, isRunning(st.key) ? st.label + '…' : st.label)];
     if (st.key === 'd1-migrate') return step(st.key, st.label, '', 'Apply pending migrations to the live quiz D1 database?');
-    if (['youtube-batch', 'check-daily', 'ios-sync', 'ios-strings'].includes(st.key)) return null; // their own cards in quizSection
+    if (['youtube-batch', 'check-daily', 'ios-sync', 'ios-strings', 'journey-publish'].includes(st.key)) return null; // their own cards in quizSection
     return step(st.key, st.label);
   });
 
@@ -2538,6 +2542,8 @@ async function aiCard(s, running) {
       h('button', { class: 'btn', onclick: () => quizTab('languages') }, 'Open Languages →')));
     rows.push(row('Topic packs', 'Paid packs for the iOS app: a new pack from a topic or from trending keywords, more questions in a pack, publishing to the site.',
       h('button', { class: 'btn', onclick: () => quizTab('packs') }, 'Open Topic packs →')));
+    rows.push(row('Journey units', 'A new unit, or more questions in one, for one language’s path in the iOS app. Drafts wait for your review.',
+      h('button', { class: 'btn', onclick: () => quizTab('journey') }, 'Open Journey →')));
   }
 
   return h('div', { class: 'card' },
@@ -2645,12 +2651,13 @@ function markdownEditor(coll, slug) {
 
 // Quiz: sub-tabs (overview, languages, questions, players, daily sets, YouTube, AI)
 const QUIZ_CATS = { geo: 'Geography', sci: 'Science', hist: 'History', gen: 'General', lit: 'Literature', lang: 'Language' };
-const QUIZ_TABS = [['overview', 'Overview'], ['languages', 'Languages'], ['questions', 'Questions'], ['players', 'Players'], ['daily', 'Daily sets'], ['videos', 'YouTube'], ['packs', 'Topic packs'], ['ai', 'AI']];
+const QUIZ_TABS = [['overview', 'Overview'], ['languages', 'Languages'], ['questions', 'Questions'], ['players', 'Players'], ['daily', 'Daily sets'], ['videos', 'YouTube'], ['tumblr', 'Tumblr'], ['packs', 'Topic packs'], ['journey', 'Journey'], ['ai', 'AI']];
 const STORE_FIELDS = [['name', 'Name', 'name'], ['subtitle', 'Subtitle', 'subtitle'], ['keywords', 'Keywords', 'keywords'], ['promo', 'Promotional text', 'promo'], ['description', 'Description', 'description'], ['whatsNew', 'What’s new', 'whatsNew']];
 const quizUi = {
   tab: (() => { try { return localStorage.getItem('admin.quizTab') || 'overview'; } catch { return 'overview'; } })(),
   langs: null, missing: '', dup: false, sort: '', reported: false, adding: false, store: null, addOpen: null, add: {}, custom: { lang: '', name: '' }, storeNotes: '',
   packs: null, pack: { topic: '', langs: ['en', 'ar', 'es'], count: 150 }, ideaCat: '', ideas: [],
+  journey: null, jr: { lang: (() => { try { return localStorage.getItem('admin.journeyLang') || 'en'; } catch { return 'en'; } })(), open: new Set(), unit: '', edit: null, question: null, draft: {}, topic: '', chapter: '', count: 24, find: { q: '', cat: '', free: true, res: null }, stale: false },
 };
 const quizTab = (k) => { quizUi.tab = k; try { localStorage.setItem('admin.quizTab', k); } catch {} state.page = 1; render(); };
 const copyText = (text, what = 'Copied') => act(() => navigator.clipboard.writeText(text), what);
@@ -2678,7 +2685,7 @@ async function quizSection(running) {
   const badges = { players: reportCount() || null, languages: missingLangs || null };
   const tabs = h('div', { class: 'subtabs' }, QUIZ_TABS.map(([k, label]) => h('button', { class: quizUi.tab === k ? 'active' : '', onclick: () => quizTab(k) },
     label, badges[k] ? h('span', { class: 'badge' }, badges[k]) : null)));
-  const view = { overview: quizOverview, languages: quizLanguagesTab, questions: quizQuestions, players: quizPlayers, daily: dailySection, videos: youtubeSection, packs: quizPacksTab, ai: async () => h('div', { class: 'meta' }, 'Generate and translate questions with the AI card above. New languages are in the Languages tab.') }[quizUi.tab] ?? quizOverview;
+  const view = { overview: quizOverview, languages: quizLanguagesTab, questions: quizQuestions, players: quizPlayers, daily: dailySection, videos: youtubeSection, tumblr: quizTumblrTab, packs: quizPacksTab, journey: quizJourneyTab, ai: async () => h('div', { class: 'meta' }, 'Generate and translate questions with the AI card above. New languages are in the Languages tab.') }[quizUi.tab] ?? quizOverview;
   return h('div', { style: 'margin-top:18px' }, tabs, await view(running));
 }
 
@@ -2834,6 +2841,185 @@ async function quizPacksTab(running) {
     h('div', { class: 'meta' }, 'Keywords are hints: Claude groups them into a broad, lasting theme (a league, a franchise, an era), skips news and politics, and grows an existing pack when the theme is already one. It explains its choice at the top of the log.'));
 
   return h('div', {}, list, newPack, ideas);
+}
+
+// ── Journey (the iOS app's path per language, ../elhellal-quiz-ios/journey/<lang>.json)
+const JOURNEY_CATS = { ...QUIZ_CATS, flag: 'Flags', face: 'Faces', place: 'Landmarks', year: 'Years' };
+/** A unit has 8 stops (about 60 questions asked): under this many, the same ones come back often, asked another way. */
+const JOURNEY_LOW = 24, JOURNEY_MIN = 10;
+async function loadQuizJourney(force) {
+  const jr = quizUi.jr;
+  if (!quizUi.journey || force || quizUi.journey.lang !== jr.lang) quizUi.journey = await api('/api/quiz/journey?lang=' + jr.lang);
+  return quizUi.journey;
+}
+/** One change: saved to the path file at once (git diff shows it), then the tab re-reads it. */
+const journeySave = (body, ok, after) => act(async () => {
+  const out = await api('/api/quiz/journey/save', { lang: quizUi.jr.lang, ...body });
+  after?.(out);
+  await loadQuizJourney(true);
+  return out;
+}, ok);
+
+async function quizJourneyTab(running) {
+  const jr = quizUi.jr;
+  // Claude writes drafts (and the publish step builds) in the background: read again once it's done.
+  if (running) jr.stale = true;
+  else if (jr.stale) { jr.stale = false; quizUi.journey = null; }
+  const J = await loadQuizJourney();
+  const p = J.path, shipped = new Set(J.shipped);
+  const STATUS = {
+    errors: ['bad', 'has errors', 'Fix the errors below first'], changed: ['warn', 'not published', 'Changed since the last publish'],
+    publish: ['warn', 'publish', 'Built, not copied into the quiz site yet'], deploy: ['warn', 'deploy', 'Copied: Build & deploy the quiz to put it live'],
+    published: ['ok', 'published', 'The live site could not be reached'], live: ['ok', 'live', 'Players get this version'],
+  };
+  const pick = (l) => { jr.lang = l; jr.unit = ''; jr.edit = null; jr.question = null; jr.find.res = null; jr.chapter = ''; try { localStorage.setItem('admin.journeyLang', l); } catch {} render(); };
+  const publishing = running && siteJob.job?.mode === 'quiz:journey-publish';
+
+  const head = h('div', { class: 'card' },
+    h('div', { class: 'toolbar' }, h('h3', { style: 'margin:0' }, 'Journey paths'),
+      h('span', { class: 'meta', style: 'margin:0' }, 'One path per language in the iOS app. Changes are saved at once; players get them after Publish and Build & deploy, without an App Store update.'),
+      h('span', { style: 'margin-inline-start:auto' }),
+      h('button', { class: 'btn primary', disabled: running || J.langs.some((l) => l.status === 'errors'), onclick: () => {
+        if (confirm('Check and build every path, then copy them into the quiz site’s public/app/journey/? Then Build & deploy the quiz to put them live.')) siteJob.start('/api/sites/run', { site: 'quiz', step: 'journey-publish' });
+      } }, publishing ? 'Publishing…' : 'Publish to the site'),
+      h('button', { class: 'btn', onclick: () => act(() => loadQuizJourney(true), 'Re-read the paths') }, 'Refresh')),
+    h('table', {},
+      h('tr', {}, h('th', {}, 'Language'), h('th', { class: 'num' }, 'Units'), h('th', { class: 'num' }, 'Stops'), h('th', { class: 'num' }, 'Questions'), h('th', { class: 'num' }, 'Written for it'), h('th', { class: 'num' }, 'Drafts'), h('th', {}, 'Status')),
+      J.langs.map((l) => { const [tone, label, title] = STATUS[l.status]; return h('tr', { class: l.lang === jr.lang ? 'open' : '', style: 'cursor:pointer', onclick: () => pick(l.lang) },
+        h('td', {}, h('button', { class: `chip ${l.lang === jr.lang ? 'picked' : ''}`, style: 'color:var(--text)' }, l.lang)), h('td', { class: 'num' }, l.units), h('td', { class: 'num' }, l.stops), h('td', { class: 'num' }, l.questions),
+        h('td', { class: 'num' }, l.own), h('td', { class: 'num' }, l.drafts || ''), h('td', {}, h('span', { class: `pill ${tone}`, title }, label))); })),
+    J.report.errors.length ? h('div', { class: 'bad', style: 'margin-top:8px' }, J.report.errors.map((e) => h('div', {}, e))) : null,
+    J.report.warnings.length ? h('details', { style: 'margin-top:8px' }, h('summary', { style: 'cursor:pointer' }, `${J.report.warnings.length} warning(s)`), J.report.warnings.map((w) => h('div', { class: 'meta' }, w))) : null);
+
+  const input = (v, key, attrs = {}) => h('input', { value: v[key] ?? '', dir: 'auto', ...attrs, oninput: (e) => { v[key] = e.target.value; } });
+  const select = (v, key, options, attrs = {}) => h('select', { ...attrs, onchange: (e) => { v[key] = e.target.value; } }, options.map(([val, label]) => h('option', { value: val, selected: v[key] === val }, label)));
+  const catOptions = J.cats.map((c) => [c, JOURNEY_CATS[c] ?? c]);
+  const chapterOptions = p.chapters.map((c) => [c.id, `${c.icon} ${c.title}`]);
+
+  // The form for a chapter or a unit, new or existing.
+  const editor = () => {
+    const e = jr.edit, chapter = e.kind === 'chapter';
+    const save = () => journeySave({ op: e.kind, ...e }, 'Saved', (out) => { if (out.id) { if (chapter) jr.open.add(out.id); else { jr.unit = out.id; jr.open.add(e.chapter); } } jr.edit = null; });
+    return h('div', { class: 'card', style: 'margin-top:8px' }, h('div', { class: 'toolbar' },
+      input(e, 'icon', { style: 'width:60px;text-align:center', placeholder: '🙂', title: 'One emoji' }),
+      input(e, 'title', { style: 'min-width:260px', placeholder: chapter ? 'Chapter title' : 'Unit title', maxlength: 60 }),
+      chapter ? [h('input', { type: 'color', value: e.color, title: 'Colour (dark enough for white text)', oninput: (x) => { e.color = x.target.value; } }),
+        h('label', { class: 'chip' }, h('input', { type: 'checkbox', checked: e.home, onchange: (x) => { e.home = x.target.checked; } }), ' About this language’s culture (comes first)'),
+        h('span', { class: 'meta', style: 'margin:0' }, 'Topics:'), ...J.cats.map((c) => h('label', { class: 'chip' }, h('input', { type: 'checkbox', checked: e.cats.includes(c), onchange: (x) => { e.cats = x.target.checked ? [...e.cats, c] : e.cats.filter((y) => y !== c); } }), ' ', JOURNEY_CATS[c] ?? c))]
+        : [select(e, 'cat', catOptions, { title: 'Topic' }), h('span', { class: 'meta', style: 'margin:0' }, 'in'), select(e, 'chapter', chapterOptions)],
+      h('button', { class: 'btn primary', onclick: save }, 'Save'), h('button', { class: 'btn', onclick: () => { jr.edit = null; render(); } }, 'Cancel')),
+      chapter ? h('div', { class: 'meta' }, 'Players who like one of these topics get the chapter sooner (after the chapters about their own culture).') : null);
+  };
+
+  // A question written for the path.
+  const questionForm = (u) => {
+    const v = jr.question;
+    return h('div', { class: 'edit' },
+      input(v, 'q', { placeholder: 'Question' }), input(v, 'a', { placeholder: 'Right answer (1–3 words plays best)' }),
+      h('div', { class: 'two' }, [0, 1, 2].map((i) => h('input', { value: v.w[i] ?? '', dir: 'auto', placeholder: `Wrong answer ${i + 1}`, style: 'flex:1;min-width:150px', oninput: (e) => { v.w[i] = e.target.value; } })), select(v, 'c', catOptions)),
+      h('div', { class: 'two' }, h('button', { class: 'btn primary', onclick: () => journeySave({ op: 'own', unit: u.id, id: v.id, question: v }, v.id ? 'Saved' : 'Question added', () => { jr.question = v.id ? null : { unit: u.id, c: v.c, q: '', a: '', w: ['', '', ''] }; }) }, v.id ? 'Save question' : 'Add question'),
+        h('button', { class: 'btn', onclick: () => { jr.question = null; render(); } }, 'Close')));
+  };
+
+  const searchBank = () => act(async () => { const f = jr.find; f.res = await api('/api/quiz/journey/find?' + new URLSearchParams({ lang: jr.lang, q: f.q, cat: f.cat, free: f.free ? '1' : '' })); });
+  const picker = (u) => {
+    const f = jr.find;
+    return h('div', { style: 'margin-top:12px' },
+      h('div', { class: 'toolbar' }, h('b', {}, 'Add from the bank'),
+        h('input', { type: 'search', value: f.q, dir: 'auto', placeholder: `Search the ${jr.lang} questions and answers`, oninput: (e) => { f.q = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') searchBank(); } }),
+        select(f, 'cat', [['', 'Any topic'], ...catOptions]),
+        h('label', { class: 'chip' }, h('input', { type: 'checkbox', checked: f.free, onchange: (e) => { f.free = e.target.checked; } }), ' not on the path yet'),
+        h('button', { class: 'btn', onclick: searchBank }, 'Search')),
+      f.res ? h('div', {}, h('div', { class: 'meta' }, `${f.res.total} found${f.res.total > f.res.items.length ? `, first ${f.res.items.length} shown` : ''}`),
+        h('table', {}, f.res.items.filter((x) => !u.q.includes(x.id)).map((x) => h('tr', {}, h('td', { class: 'meta-cell' }, x.id), h('td', { dir: 'auto' }, x.q), h('td', { dir: 'auto' }, h('b', {}, x.a)),
+          h('td', { class: 'meta-cell', dir: 'auto' }, x.unit ? `in ${x.unit}` : ''),
+          h('td', { style: 'text-align:end' }, h('button', { class: 'btn', title: x.unit ? `Moves it here from ${x.unit}` : '', onclick: () => journeySave({ op: 'place', unit: u.id, ids: [x.id] }, x.unit ? 'Moved here' : 'Added') }, x.unit ? 'Move here' : 'Add')))))) : null);
+  };
+
+  const unitPanel = (u) => h('div', { class: 'card', style: 'margin:6px 0 12px' },
+    h('div', { class: 'toolbar' }, h('b', {}, `${u.q.length} questions`),
+      h('button', { class: 'btn', onclick: () => { jr.question = { unit: u.id, c: ['flag', 'face', 'place', 'year'].includes(u.cat) ? 'gen' : u.cat, q: '', a: '', w: ['', '', ''] }; render(); } }, '+ Write a question'),
+      h('button', { class: 'btn', disabled: running, onclick: () => runQuizAi('journey', { lang: jr.lang, target: u.id, count: 15 }, `Draft 15 more ${jr.lang} questions for “${u.title}” with Claude? They wait here for your review.`) }, 'Write 15 more with Claude')),
+    jr.question?.unit === u.id ? questionForm(u) : null,
+    h('table', {}, u.q.map((id) => {
+      const own = p.questions[id], x = own ?? J.texts[id];
+      return h('tr', {}, h('td', { class: 'meta-cell' }, id), h('td', { dir: 'auto' }, x?.q ?? h('span', { class: 'bad' }, 'missing in this language')),
+        h('td', { dir: 'auto' }, h('b', {}, x?.a ?? ''), own ? h('div', { class: 'meta', dir: 'auto' }, own.w.join(' · ')) : null),
+        h('td', { style: 'text-align:end;white-space:nowrap' },
+          own ? h('button', { class: 'btn', onclick: () => { jr.question = { unit: u.id, id, c: own.c, q: own.q, a: own.a, w: [...own.w] }; render(); } }, 'Edit') : null, ' ',
+          h('button', { class: 'btn danger', onclick: () => { if (!own || confirm(`Delete this question for good?\n${own.q}`)) journeySave({ op: 'remove', unit: u.id, id }, own ? 'Deleted' : 'Taken off the path'); } }, own ? 'Delete' : 'Remove')));
+    })), picker(u));
+
+  const arrows = (kind, id, i, n) => [
+    h('button', { class: 'btn', disabled: i === 0, title: 'Earlier', 'aria-label': 'Earlier', onclick: () => journeySave({ op: 'move', kind, id, by: -1 }, 'Moved') }, '↑'),
+    h('button', { class: 'btn', disabled: i === n - 1, title: 'Later', 'aria-label': 'Later', onclick: () => journeySave({ op: 'move', kind, id, by: 1 }, 'Moved') }, '↓')];
+  const hideOrDelete = (kind, x) => [
+    h('button', { class: 'btn', onclick: () => journeySave({ op: 'hide', kind, id: x.id, hidden: !x.hidden }, x.hidden ? 'Shown' : 'Hidden') }, x.hidden ? 'Show' : 'Hide'),
+    shipped.has(x.id) ? null : h('button', { class: 'btn danger', onclick: () => { if (confirm(`Delete “${x.title}”${kind === 'unit' ? ' and the questions written for it' : ''}?`)) journeySave({ op: 'delete', kind, id: x.id }, 'Deleted'); } }, 'Delete')];
+
+  const unitRow = (c, u, i) => {
+    const open = jr.unit === u.id, n = u.q.length;
+    return [h('div', { class: 'row', style: `align-items:center;padding:8px 12px;${u.hidden ? 'opacity:.55' : ''}` },
+      h('span', { style: 'font-size:20px' }, u.icon),
+      h('div', { class: 'body', style: 'cursor:pointer', onclick: () => { jr.unit = open ? '' : u.id; jr.question = null; render(); } },
+        h('div', { class: 'title', dir: 'auto' }, u.title, ' ', u.hidden ? h('span', { class: 'pill' }, 'hidden') : null, shipped.has(u.id) ? null : h('span', { class: 'pill ok' }, 'new')),
+        h('div', { class: 'meta' }, `${JOURNEY_CATS[u.cat] ?? u.cat} · ${u.id}`)),
+      h('span', { class: `pill ${n < JOURNEY_MIN ? 'bad' : n < JOURNEY_LOW ? 'warn' : 'ok'}`, title: n < JOURNEY_MIN ? 'Too few: the app fills it with any question of the topic' : n < JOURNEY_LOW ? `Under ${JOURNEY_LOW}: questions come back, asked another way` : '' }, `${n} questions`),
+      h('div', { class: 'actions' }, ...arrows('unit', u.id, i, c.units.length),
+        h('button', { class: 'btn', onclick: () => { jr.edit = { kind: 'unit', id: u.id, title: u.title, icon: u.icon, cat: u.cat, chapter: c.id }; render(); } }, 'Edit'), ...hideOrDelete('unit', u),
+        h('button', { class: 'btn', onclick: () => { jr.unit = open ? '' : u.id; jr.question = null; render(); } }, open ? 'Close' : 'Questions'))),
+      jr.edit?.kind === 'unit' && jr.edit.id === u.id ? editor() : null, open ? unitPanel(u) : null];
+  };
+
+  const chapters = p.chapters.map((c, i) => {
+    const open = jr.open.has(c.id), low = c.units.filter((u) => !u.hidden && u.q.length < JOURNEY_LOW).length;
+    const toggle = () => { if (open) jr.open.delete(c.id); else jr.open.add(c.id); render(); };
+    return h('div', { class: 'card', style: `margin-top:12px;border-inline-start:6px solid ${c.color};${c.hidden ? 'opacity:.6' : ''}` },
+      h('div', { class: 'toolbar', style: 'margin:0' },
+        h('button', { class: 'btn', onclick: toggle, 'aria-expanded': open }, open ? '▾' : '▸'),
+        h('h3', { style: 'margin:0;cursor:pointer', dir: 'auto', onclick: toggle }, `${i + 1}. ${c.icon} ${c.title}`),
+        c.home ? h('span', { class: 'pill' }, 'own culture') : null, c.hidden ? h('span', { class: 'pill' }, 'hidden') : null,
+        h('span', { class: 'meta', style: 'margin:0' }, `${c.units.length} units · ${c.units.reduce((n, u) => n + u.q.length, 0)} questions`), low ? h('span', { class: 'pill warn' }, `${low} short`) : null,
+        h('span', { style: 'margin-inline-start:auto' }), ...arrows('chapter', c.id, i, p.chapters.length),
+        h('button', { class: 'btn', onclick: () => { jr.edit = { kind: 'chapter', id: c.id, title: c.title, icon: c.icon, color: c.color, home: !!c.home, cats: [...(c.cats ?? [])] }; render(); } }, 'Edit'), ...hideOrDelete('chapter', c)),
+      jr.edit?.kind === 'chapter' && jr.edit.id === c.id ? editor() : null,
+      open ? h('div', { class: 'list', style: 'margin-top:10px' }, c.units.flatMap((u, k) => unitRow(c, u, k)),
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { jr.edit = { kind: 'unit', title: '', icon: '', cat: c.cats?.[0] ?? 'gen', chapter: c.id }; render(); } }, '+ New unit'))) : null,
+      jr.edit?.kind === 'unit' && !jr.edit.id && jr.edit.chapter === c.id ? editor() : null);
+  });
+
+  // Claude's drafts: each question can be left out before accepting.
+  const drafts = J.drafts.map((d) => {
+    if (d.error) return h('div', { class: 'card bad', style: 'margin-top:12px' }, `${d.file}: ${d.error} `, h('button', { class: 'btn danger', onclick: () => { if (confirm(`Delete the draft ${d.file}?`)) journeySave({ op: 'draft', file: d.file }, 'Draft deleted'); } }, 'Delete'));
+    const st = (jr.draft[`${d.lang}/${d.file}`] ??= { off: new Set(), chapter: d.new?.chapter && p.chapters.some((c) => c.id === d.new.chapter) ? d.new.chapter : p.chapters[0].id });
+    const target = p.chapters.flatMap((c) => c.units).find((u) => u.id === d.unit);
+    const box = (key) => h('input', { type: 'checkbox', checked: !st.off.has(key), onchange: (e) => { if (e.target.checked) st.off.delete(key); else st.off.add(key); } });
+    const questions = d.questions ?? [], bank = d.bank ?? [];
+    return h('div', { class: 'card', style: 'margin-top:12px;border-color:var(--accent)' },
+      h('div', { class: 'toolbar' }, h('span', { class: 'pill warn' }, 'draft'), h('h3', { style: 'margin:0', dir: 'auto' }, d.new ? `New unit: ${d.new.icon} ${d.new.title}` : `More for ${target ? `${target.icon} ${target.title}` : d.unit}`),
+        d.new ? [h('span', { class: 'meta', style: 'margin:0' }, 'in'), select(st, 'chapter', chapterOptions)] : null,
+        h('span', { style: 'margin-inline-start:auto' }),
+        h('button', { class: 'btn primary', onclick: () => journeySave({ op: 'draft', file: d.file, accept: true, chapter: st.chapter, questions: questions.map((_, i) => i).filter((i) => !st.off.has(i)), bank: bank.filter((q) => !st.off.has(q)) }, 'Added to the path', (out) => { jr.unit = out.id; jr.open.add(d.new ? st.chapter : p.chapters.find((c) => c.units.some((u) => u.id === d.unit))?.id); }) }, 'Accept the ticked ones'),
+        h('button', { class: 'btn danger', onclick: () => { if (confirm('Throw this draft away?')) journeySave({ op: 'draft', file: d.file }, 'Draft thrown away'); } }, 'Discard')),
+      d.note ? h('div', { class: 'meta', dir: 'auto' }, d.note) : null,
+      h('table', {}, questions.map((q, i) => h('tr', {}, h('td', {}, box(i)), h('td', { dir: 'auto' }, q.q), h('td', { dir: 'auto' }, h('b', {}, q.a), h('div', { class: 'meta', dir: 'auto' }, (q.w ?? []).join(' · '))))),
+        bank.map((id) => h('tr', {}, h('td', {}, box(id)), h('td', { dir: 'auto' }, J.texts[id]?.q ?? id), h('td', { dir: 'auto' }, h('b', {}, J.texts[id]?.a ?? ''), h('span', { class: 'meta' }, `${id}, from the bank`))))));
+  });
+
+  const ask = (where) => runQuizAi('journey', { lang: jr.lang, topic: jr.topic.trim(), name: jr.chapter, count: Number(jr.count) || 24 }, `Draft a ${jr.lang} unit about “${jr.topic.trim()}” with Claude? It waits here for your review; nothing is published.`, where);
+  const add = h('div', { class: 'card', style: 'margin-top:12px' },
+    h('div', { class: 'toolbar' }, h('h3', { style: 'margin:0' }, `Add to the ${jr.lang} path`),
+      h('button', { class: 'btn', onclick: () => { jr.edit = { kind: 'chapter', title: '', icon: '', color: '#1f5f8b', home: false, cats: [] }; render(); } }, '+ New chapter')),
+    jr.edit?.kind === 'chapter' && !jr.edit.id ? editor() : null,
+    h('div', { class: 'toolbar', style: 'margin-bottom:4px' },
+      input(jr, 'topic', { placeholder: 'Unit topic for Claude, e.g. Andalusian cities', style: 'min-width:280px', disabled: running }),
+      select(jr, 'chapter', [['', 'Best fitting chapter'], ...chapterOptions], { disabled: running }),
+      h('input', { type: 'number', min: 10, max: 60, value: jr.count, style: 'width:76px', title: 'Questions to write', disabled: running, oninput: (e) => { jr.count = e.target.value; } }),
+      h('button', { class: 'btn primary', disabled: running, onclick: () => (jr.topic.trim() ? ask('run') : toast('Type a topic first', true)) }, running && siteJob.job?.mode === 'quiz:ai-journey' ? 'Writing…' : 'Write with Claude'),
+      h('button', { class: 'btn', title: 'Interactive session: you approve tools and can steer it', onclick: () => (jr.topic.trim() ? ask('terminal') : toast('Type a topic first', true)) }, 'Open in Terminal')),
+    h('div', { class: 'meta' }, 'Claude writes in that language for people of that culture, and uses fitting bank questions too. The draft appears above the chapters for you to accept or discard.'));
+
+  return h('div', {}, head, add, drafts, chapters);
 }
 
 // ── Languages
@@ -3067,6 +3253,107 @@ async function quizPlayers() {
 // One long video + one Short per day → one folder + upload-prompt.txt for Claude in Chrome (video/make.ts --youtube).
 const isoDay = (d) => d.toISOString().slice(0, 10);
 const ytForm = { from: isoDay(new Date(Date.now() + 86400000)), to: isoDay(new Date(Date.now() + 10 * 86400000)), longTime: '19:00', shortTime: '13:00', questions: '20', voice: false };
+
+// ── Tumblr: the quiz's blogs, one per language (scripts/quiz-tumblr.ts)
+const qt = { lang: 'en', blogs: null, status: {}, queue: null, top: null, preview: null, form: null, sel: new Set(), busy: '' };
+const QT_KINDS = { poll: 'Polls', picture: 'Flag / landmark', year: 'Guess the year', fact: 'Facts', daily: 'Daily challenge' };
+const qtRender = () => { if (state.tab === 'sites' && quizUi.tab === 'tumblr') render(); };
+async function qtDo(what, fn) {
+  qt.busy = what; qtRender();
+  try { await fn(); } catch (e) { toast(e.message, true); }
+  qt.busy = ''; qtRender();
+}
+const qtLoad = (what) => qtDo(what, async () => { const lang = qt.lang; const r = await api(`/api/tumblr/${what}?quiz=${lang}`); if (lang === qt.lang) { qt[what] = r; if (what === 'queue') qt.sel.clear(); } });
+
+function qtCard(p) {
+  const out = [];
+  for (const b of p.content) {
+    if (b.type === 'image') out.push(h('img', { src: p.bigImage || b.media[0].url, alt: '', loading: 'lazy', style: 'width:100%;max-height:220px;object-fit:contain;border-radius:6px;background:rgba(127,127,127,.12)' }));
+    else if (b.type === 'poll') out.push(h('strong', { dir: 'auto' }, b.question), ...b.answers.map((a) => h('div', { dir: 'auto', style: 'border:1px solid var(--line, rgba(127,127,127,.35));border-radius:99px;padding:4px 12px' }, a.answer_text, a.answer_text === p.answer ? ' ✓' : '')));
+    else {
+      const url = b.formatting?.find((f) => f.type === 'link')?.url;
+      const style = b.subtype === 'heading1' ? 'font-size:18px;font-weight:700' : b.subtype === 'quirky' ? 'font-size:16px;font-style:italic' : '';
+      out.push(h('div', { dir: 'auto', style }, url ? h('a', { class: 'link', href: url, target: '_blank', rel: 'noreferrer' }, b.text) : b.text));
+    }
+  }
+  return h('div', { class: 'card', style: 'display:flex;flex-direction:column;gap:8px;margin:0' },
+    h('div', { class: 'meta', style: 'margin:0' }, `${p.local} · ${QT_KINDS[p.kind]}`), ...out,
+    p.kind === 'year' ? h('div', { class: 'meta', style: 'margin:0' }, `Answer: ${p.answer}`) : null,
+    h('div', { class: 'meta', style: 'margin:0' }, p.tags.map((t) => '#' + t).join(' ')));
+}
+
+async function quizTumblrTab(running) {
+  qt.blogs = await api('/api/quiz/tumblr'); // re-read every time: a run or a delete moves the dates
+  const cfg = qt.blogs.langs.find((l) => l.lang === qt.lang);
+  const langs = h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' }, qt.blogs.langs.map((l) => {
+    const { main, sub, color } = coverageText(l);
+    return h('button', {
+      class: 'btn', disabled: !l.blog || !!qt.busy, title: l.blog ? `${l.blog}.tumblr.com` : 'No blog yet: create it on Tumblr, then add it to scripts/lib/quiz-tumblr-blogs.ts',
+      style: `flex:1;min-width:150px;display:block;white-space:normal;text-align:start;padding:8px 10px;${l.lang === qt.lang ? 'outline:2px solid var(--accent)' : ''}`,
+      onclick: () => { Object.assign(qt, { lang: l.lang, queue: null, top: null, preview: null, form: null }); qt.sel.clear(); render(); } },
+      h('div', { class: 'meta', style: 'margin:0' }, `${l.lang.toUpperCase()} · scheduled through`),
+      h('div', { style: `font-size:16px;font-weight:600;color:${color}` }, l.blog ? main : 'no blog'),
+      h('div', { class: 'meta', style: 'margin:0' }, l.blog ? (l.last ? `${sub.replace(/^last post \d{4}-\d\d-\d\d · /, '')} · ${l.upcoming} posts to come` : 'nothing scheduled') : ''));
+  }));
+  if (!qt.blogs.connected) return h('div', { class: 'card' }, langs, h('div', { class: 'toolbar', style: 'margin-top:10px' },
+    h('a', { class: 'btn primary', href: '/api/tumblr/connect' }, 'Connect Tumblr'), h('span', { class: 'meta' }, 'One login covers every blog of the account.')));
+  if (!cfg?.blog) return h('div', { class: 'card' }, langs);
+  if (!qt.status[qt.lang]) { try { qt.status[qt.lang] = await api(`/api/tumblr/status?quiz=${qt.lang}`); } catch (e) { qt.status[qt.lang] = { error: e.message }; } }
+  const st = qt.status[qt.lang];
+  qt.form ??= { days: 7, date: '', from: cfg.from, to: cfg.to, perDay: { ...cfg.perDay } };
+  const f = qt.form;
+  const locked = running || !!qt.busy;
+  const body = () => ({ lang: qt.lang, ...f });
+  // A changed setting makes the preview stale, and only a previewed plan can be queued.
+  const set = (o, k, v) => { o[k] = v; if (qt.preview) { qt.preview = null; render(); } };
+  const field = (label, el) => h('label', { style: 'display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)' }, label, el);
+  const input = (o, k, props) => h('input', { ...props, value: o[k], disabled: locked, onchange: (e) => set(o, k, e.target.value) });
+  const pv = qt.preview, q = qt.queue, tp = qt.top;
+
+  return h('div', {},
+    h('div', { class: 'card' }, langs,
+      h('div', { class: 'toolbar', style: 'margin-top:10px' },
+        st.error ? h('span', { class: 'bad' }, st.error) : [h('strong', {}, st.title), h('a', { class: 'link', href: `https://www.tumblr.com/${cfg.blog}`, target: '_blank', rel: 'noreferrer' }, `${cfg.blog} ↗`),
+          h('span', { class: 'meta', style: 'margin:0' }, `${st.posts ?? 0} posts · ${st.queue ?? '?'} queued · ${st.followers ?? '?'} followers`)],
+        h('button', { class: 'btn', disabled: locked, onclick: () => { delete qt.status[qt.lang]; render(); } }, 'Refresh'))),
+    h('div', { class: 'card', style: 'margin-top:10px' },
+      h('h3', { style: 'margin-top:0' }, 'Schedule'),
+      h('div', { class: 'meta', style: 'margin-bottom:8px' }, `Times are ${cfg.timeZone}. Preview shows the exact posts; nothing goes to Tumblr until you queue them. Days already filled are skipped.`),
+      h('div', { class: 'toolbar', style: 'align-items:flex-end' },
+        field('Days', input(f, 'days', { type: 'number', min: 1, max: 60, style: 'width:70px' })),
+        field('First day (empty = next free)', input(f, 'date', { type: 'date' })),
+        field('From', input(f, 'from', { type: 'time' })), field('To', input(f, 'to', { type: 'time' })),
+        Object.entries(QT_KINDS).map(([k, label]) => field(`${label} / day`, input(f.perDay, k, { type: 'number', min: 0, max: k === 'daily' ? 1 : 12, style: 'width:80px' })))),
+      h('div', { class: 'toolbar', style: 'margin-top:10px' },
+        h('button', { class: 'btn' + (pv ? '' : ' primary'), disabled: locked, onclick: () => qtDo('preview', async () => { qt.preview = await api('/api/quiz/tumblr/preview', body()); }) }, qt.busy === 'preview' ? 'Preparing…' : 'Preview'),
+        pv ? h('button', { class: 'btn primary', disabled: locked, onclick: () => {
+          if (!confirm(`Queue ${pv.posts.length} posts on ${cfg.blog}? They publish by themselves at their times.`)) return;
+          const b = body(); qt.preview = null; qt.queue = null; delete qt.status[qt.lang];
+          siteJob.start('/api/quiz/tumblr/run', b);
+        } }, `Queue these ${pv.posts.length} posts`) : null,
+        pv ? h('span', { class: 'meta', style: 'margin:0' }, (pv.empty ? `${pv.empty} slot(s) empty, a pool ran out · ` : '') + 'left after this: ' + Object.entries(pv.left).map(([k, n]) => `${n} ${QT_KINDS[k].toLowerCase()}`).join(', ')) : null),
+      pv ? h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:12px;align-items:start' }, pv.posts.map(qtCard)) : null),
+    h('div', { class: 'card', style: 'margin-top:10px' },
+      h('div', { class: 'toolbar' }, h('strong', {}, 'Queue'),
+        h('button', { class: 'btn', disabled: locked, onclick: () => qtLoad('queue') }, qt.busy === 'queue' ? 'Loading…' : q ? 'Reload' : 'Show queue'),
+        q ? h('span', { class: 'meta', style: 'margin:0' }, `${q.posts.length} queued (your local time)`) : null,
+        qt.sel.size ? h('button', { class: 'btn danger', disabled: locked, onclick: () => {
+          if (!confirm(`Delete ${qt.sel.size} queued post(s) from ${cfg.blog}? Their questions can be scheduled again.`)) return;
+          qtDo('delete', async () => { const r = await api('/api/tumblr/delete', { quiz: qt.lang, ids: [...qt.sel] }); toast(`Deleted ${r.deleted}`); qt.sel.clear(); qt.preview = null; delete qt.status[qt.lang]; qt.queue = await api(`/api/tumblr/queue?quiz=${qt.lang}`); });
+        } }, `Delete ${qt.sel.size}`) : null),
+      q?.posts.length ? h('div', { class: 'list', style: 'max-height:420px;overflow:auto' }, h('table', {}, q.posts.map((p) => h('tr', {},
+        h('td', {}, h('input', { type: 'checkbox', checked: qt.sel.has(p.id), onchange: (e) => { e.target.checked ? qt.sel.add(p.id) : qt.sel.delete(p.id); render(); } })),
+        h('td', { style: 'white-space:nowrap' }, fmtWhen(p.at)),
+        h('td', { dir: 'auto' }, p.summary || '(no text)', h('div', { class: 'meta' }, p.tags.slice(0, 6).map((t) => '#' + t).join(' '))))))) : null),
+    h('div', { class: 'card', style: 'margin-top:10px' },
+      h('div', { class: 'toolbar' }, h('strong', {}, 'Results'),
+        h('button', { class: 'btn', disabled: locked, onclick: () => qtLoad('top') }, qt.busy === 'top' ? 'Loading…' : tp ? 'Reload' : 'Load'),
+        h('span', { class: 'meta', style: 'margin:0' }, tp ? `${tp.total} recent posts · ${tp.notes} notes` : 'Notes by post type. Clicks are in GA4 under campaign quiz-' + qt.lang + '.')),
+      tp ? h('table', {}, Object.entries(tp.bySite).sort((a, b) => b[1].notes / b[1].posts - a[1].notes / a[1].posts).map(([k, v]) => h('tr', {},
+        h('td', {}, QT_KINDS[k] ?? k), h('td', { class: 'num' }, `${v.posts} posts`), h('td', { class: 'num' }, `${v.notes} notes`), h('td', { class: 'num' }, `${(v.notes / v.posts).toFixed(1)} per post`)))) : null,
+      tp?.top.length ? h('div', { class: 'list' }, h('table', {}, tp.top.map((p) => h('tr', {}, h('td', { class: 'num' }, String(p.notes)),
+        h('td', { dir: 'auto' }, h('a', { class: 'link', href: p.url, target: '_blank', rel: 'noreferrer' }, p.summary || p.url)), h('td', { class: 'meta', style: 'white-space:nowrap' }, fmtWhen(p.at)))))) : null));
+}
 
 async function youtubeSection() {
   const running = !!siteJob.job?.running;

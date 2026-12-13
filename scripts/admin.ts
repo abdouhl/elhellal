@@ -45,6 +45,7 @@ import {
 import { loadAuthorNames } from './lib/author-names.ts';
 import { loadCandidates, loadDaily, loadTrendingLog, mergeDiscovery, saveCandidates, stillPending, substackUsername } from './lib/substack-candidates.ts';
 import * as Tumblr from './lib/tumblr.ts';
+import { QUIZ_BLOGS } from './lib/quiz-tumblr-blogs.ts';
 import { frontmatter, readNativePosts, type NativePost } from '../src/lib/native-posts.ts';
 import type { PersonalBlogPerson } from '../src/data/personal-blogs.ts';
 import { slugifyTag } from '../src/utils/tag-slug.ts';
@@ -1315,7 +1316,9 @@ function socialCoverage() {
         out[p] = { last: latest([auto, entry.manual]), manual: entry.manual ?? null, unit: p === 'youtube' || p === 'tumblr' ? 'day' : 'month' };
     }
     if (changed) fs.writeFileSync(COVERAGE_FILE, JSON.stringify(store, null, 2));
-    return out;
+    // The quiz's Tumblr blogs are read live, so deleting queued posts moves their date back.
+    const quiz = Object.fromEntries(QUIZ_LANGS.filter((l) => QUIZ_BLOGS[l]).map((l) => [`tumblr-${l}`, { last: quizTumblrCoverage(l).last, manual: null, unit: 'day' as const, label: `Tumblr quiz ${l.toUpperCase()}` }]));
+    return { ...out, ...quiz };
 }
 
 /** Sets (or with an empty date clears) the hand-entered "scheduled through" date of one channel. */
@@ -1427,24 +1430,35 @@ async function tumblrCallback(params: URLSearchParams) {
     return page('Tumblr connected ✓ — back to the admin panel…');
 }
 
-async function tumblrStatus() {
-    if (!Tumblr.isConnected()) return { connected: false, blog: Tumblr.BLOG, redirectUri: Tumblr.REDIRECT_URI };
+/** The Social tab's blog, or a quiz blog with ?quiz=<lang> (each with its own record of what was posted). */
+function tumblrBlog(quiz: unknown) {
+    const lang = str(quiz);
+    if (!lang) return { blog: Tumblr.BLOG, stateFile: path.join(Tumblr.TUMBLR_DIR, 'posted.json') };
+    const cfg = Object.hasOwn(QUIZ_BLOGS, lang) ? QUIZ_BLOGS[lang] : undefined;
+    if (!cfg) throw new HttpError(400, `No Tumblr blog for ${lang}`);
+    return { blog: cfg.blog, stateFile: path.join(Tumblr.TUMBLR_DIR, `quiz-${lang}.json`) };
+}
+
+async function tumblrStatus(params: URLSearchParams) {
+    const { blog } = tumblrBlog(params.get('quiz'));
+    if (!Tumblr.isConnected()) return { connected: false, blog, redirectUri: Tumblr.REDIRECT_URI };
     const [info, followers] = await Promise.all([
-        Tumblr.tumblr('GET', `/blog/${Tumblr.BLOG}/info`),
-        Tumblr.tumblr('GET', `/blog/${Tumblr.BLOG}/followers`, { query: { limit: 1 } }).catch(() => null),
+        Tumblr.tumblr('GET', `/blog/${blog}/info`),
+        Tumblr.tumblr('GET', `/blog/${blog}/followers`, { query: { limit: 1 } }).catch(() => null),
     ]);
     const b = info.blog;
-    return { connected: true, blog: Tumblr.BLOG, title: b.title, url: b.url, posts: b.posts, queue: b.queue ?? null, followers: followers?.total_users ?? b.followers ?? null };
+    return { connected: true, blog, title: b.title, url: b.url, posts: b.posts, queue: b.queue ?? null, followers: followers?.total_users ?? b.followers ?? null };
 }
 
 /** Text of an NPF post for a one-line preview. */
-const npfSummary = (p: any) => p.summary || (p.content ?? []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join(' ').slice(0, 160);
+const npfSummary = (p: any) => p.summary || (p.content ?? []).find((c: any) => c.type === 'poll')?.question || (p.content ?? []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join(' ').slice(0, 160);
 const npfImage = (p: any) => [...(p.content ?? []), ...(p.trail ?? []).flatMap((t: any) => t.content ?? [])].find((c: any) => c.type === 'image')?.media?.at(-1)?.url ?? null;
 
-async function tumblrQueue() {
+async function tumblrQueue(params: URLSearchParams) {
+    const { blog } = tumblrBlog(params.get('quiz'));
     const out: any[] = [];
     for (let offset = 0; offset < 400; offset += 20) {
-        const r = await Tumblr.tumblr('GET', `/blog/${Tumblr.BLOG}/posts/queue`, { query: { limit: 20, offset, npf: true } });
+        const r = await Tumblr.tumblr('GET', `/blog/${blog}/posts/queue`, { query: { limit: 20, offset, npf: true } });
         out.push(...r.posts);
         if (r.posts.length < 20) break;
     }
@@ -1463,17 +1477,17 @@ async function tumblrQueue() {
 }
 
 async function tumblrDelete(body: Body) {
+    const { blog, stateFile: file } = tumblrBlog(body.quiz);
     const ids = (Array.isArray(body.ids) ? body.ids : [body.id]).map(str).filter((id) => /^\d+$/.test(id));
     if (!ids.length) throw new HttpError(400, 'No post ids');
-    for (const id of ids) await Tumblr.tumblr('POST', `/blog/${Tumblr.BLOG}/post/delete`, { json: { id } });
+    for (const id of ids) await Tumblr.tumblr('POST', `/blog/${blog}/post/delete`, { json: { id } });
     // Free the slots/items so the scheduler can use them again.
-    const file = path.join(Tumblr.TUMBLR_DIR, 'posted.json');
     if (fs.existsSync(file)) {
         const st = JSON.parse(fs.readFileSync(file, 'utf-8'));
         for (const [key, v] of Object.entries<any>(st.items ?? {})) {
             if (!ids.includes(v.post)) continue;
             delete st.items[key];
-            if (st.slots?.[v.at] === key) delete st.slots[v.at];
+            for (const [slot, item] of Object.entries(st.slots ?? {})) if (item === key) delete st.slots[slot];
         }
         fs.writeFileSync(file, JSON.stringify(st, null, 2));
     }
@@ -1481,25 +1495,87 @@ async function tumblrDelete(body: Body) {
 }
 
 /** The blog's recent published posts, most notes first, with where they link. */
-async function tumblrTop() {
+async function tumblrTop(params: URLSearchParams) {
+    const { blog } = tumblrBlog(params.get('quiz'));
     const posts: any[] = [];
     for (let offset = 0; offset < 200; offset += 20) {
-        const r = await Tumblr.tumblr('GET', `/blog/${Tumblr.BLOG}/posts`, { query: { limit: 20, offset, npf: true } });
+        const r = await Tumblr.tumblr('GET', `/blog/${blog}/posts`, { query: { limit: 20, offset, npf: true } });
         posts.push(...r.posts);
         if (r.posts.length < 20) break;
     }
+    // Quiz posts carry their type in the link (utm_content); ids can change when a queued post goes out.
+    const kindOf = (p: any) => /utm_content=(\w+)/.exec(JSON.stringify(p.content ?? []))?.[1] ?? null;
     const site = (u: string | undefined) => (u ? (URL.parse(u)?.hostname ?? '') : '');
     const top = posts
-        .map((p) => ({ id: p.id_string, url: p.post_url, at: p.timestamp * 1000, notes: p.note_count ?? 0, summary: npfSummary(p), image: npfImage(p), site: site(p.source_url), reblog: (p.trail ?? []).length > 0 }))
+        .map((p) => ({ id: p.id_string, url: p.post_url, at: p.timestamp * 1000, notes: p.note_count ?? 0, summary: npfSummary(p), image: npfImage(p), site: site(p.source_url), kind: kindOf(p), reblog: (p.trail ?? []).length > 0 }))
         .sort((a, b) => b.notes - a.notes);
     const bySite: Record<string, { posts: number; notes: number }> = {};
     for (const p of top) {
-        const k = p.reblog ? 'reblogs' : p.site || 'other';
+        const k = p.reblog ? 'reblogs' : (params.get('quiz') && p.kind) || p.site || 'other';
         bySite[k] ??= { posts: 0, notes: 0 };
         bySite[k].posts++;
         bySite[k].notes += p.notes;
     }
     return { total: top.length, notes: top.reduce((n, p) => n + p.notes, 0), bySite, top: top.slice(0, 15) };
+}
+
+// ─── Quiz → Tumblr: one blog per language, filled by scripts/quiz-tumblr.ts ───
+const QUIZ_TUMBLR_COUNTS = { poll: 'polls', picture: 'pictures', year: 'years', fact: 'facts', daily: 'dailies' } as const;
+
+/** The last day a quiz blog has posts for, in its own time zone, and how many are still to come (from what the scheduler recorded). */
+function quizTumblrCoverage(lang: string): { last: string | null; upcoming: number } {
+    const { stateFile } = tumblrBlog(lang);
+    if (!fs.existsSync(stateFile)) return { last: null, upcoming: 0 };
+    const times = Object.values((readJson(stateFile) as { items?: Record<string, { at: string }> }).items ?? {}).map((i) => Date.parse(i.at));
+    if (!times.length) return { last: null, upcoming: 0 };
+    return {
+        last: new Intl.DateTimeFormat('en-CA', { timeZone: QUIZ_BLOGS[lang]!.timeZone }).format(Math.max(...times)),
+        upcoming: times.filter((t) => t > Date.now()).length,
+    };
+}
+
+function quizTumblrBlogs() {
+    return {
+        connected: Tumblr.isConnected(),
+        langs: QUIZ_LANGS.map((lang) => {
+            const c = QUIZ_BLOGS[lang];
+            return { lang, blog: c?.blog ?? null, ...(c ? quizTumblrCoverage(lang) : {}), timeZone: c?.timeZone, from: c?.from, to: c?.to, perDay: c?.perDay };
+        }),
+    };
+}
+
+function quizTumblrArgs(body: Body): string[] {
+    const lang = str(body.lang);
+    tumblrBlog(lang || '?');
+    const args = ['--lang', lang, '--next', String(intArg(body, 'days', 1, 60) ?? 7)];
+    const date = str(body.date);
+    if (date && !DATE_RE.test(date)) throw new HttpError(400, 'date must be YYYY-MM-DD');
+    if (date) args.push('--date', date);
+    const perDay = (body.perDay ?? {}) as Body;
+    for (const [kind, option] of Object.entries(QUIZ_TUMBLR_COUNTS)) {
+        const n = intArg(perDay, kind, 0, kind === 'daily' ? 1 : 12);
+        if (n !== null) args.push(`--${option}`, String(n));
+    }
+    for (const k of ['from', 'to']) {
+        const t = str(body[k]);
+        if (!t) continue;
+        if (!TIME_RE.test(t)) throw new HttpError(400, `${k} must be HH:MM`);
+        args.push(`--${k}`, t);
+    }
+    return args;
+}
+
+/** The exact posts a run with these settings would queue; posts nothing. */
+async function quizTumblrPreview(body: Body) {
+    const proc = Bun.spawn([process.execPath, 'run', 'scripts/quiz-tumblr.ts', ...quizTumblrArgs(body), '--json'], { cwd: ROOT, stdout: 'pipe', stderr: 'pipe' });
+    const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+    if (code !== 0) throw new HttpError(400, err.trim().split('\n').at(-1) || 'Preview failed');
+    return JSON.parse(out);
+}
+
+function quizTumblrRun(body: Body) {
+    if (sitesSlot.proc) throw new HttpError(409, `${sitesSlot.job?.mode} is already running`);
+    return startJob(sitesSlot, fileURLToPath(new URL('quiz-tumblr.ts', import.meta.url)), quizTumblrArgs(body), { mode: 'quiz:tumblr', scopes: ['quiz'] });
 }
 
 // ─── Generated media ──────────────────────────────────────────────────────────
@@ -1721,7 +1797,8 @@ const SITES: Record<string, Site> = {
         url: 'https://quiz.elhellal.com',
         // engine.ts holds the daily-set gates (BANK_Vn / DAILY_Vn) that go with each bank append.
         // public/app/packs: the iOS app's topic packs, copied from ../elhellal-quiz-ios by 'packs-publish'.
-        data: ['src/data', 'src/game/engine.ts', 'public/app/packs'],
+        // public/app/journey: the app's Journey paths, copied by 'journey-publish'.
+        data: ['src/data', 'src/game/engine.ts', 'public/app/packs', 'public/app/journey'],
         steps: {
             // Its default quotes path predates the quotes repo split.
             'build-questions': {
@@ -1749,6 +1826,14 @@ const SITES: Record<string, Site> = {
                 label: 'Publish packs to the site',
                 cmd: ['sh', '-c', `mkdir -p public/app/packs && rsync -a --delete "${path.join(siteDir('elhellal-quiz-ios'), 'packs/site/app/packs')}/" public/app/packs/`],
                 display: 'rsync ../elhellal-quiz-ios/packs/site/app/packs/ → public/app/packs/',
+                writes: true,
+            },
+            // The app's Journey paths (../elhellal-quiz-ios/journey, edited in Quiz → Journey): check and build them,
+            // then copy them into public/ for the next Build & deploy. Installed apps download them from there.
+            'journey-publish': {
+                label: 'Publish the Journey to the site',
+                cmd: ['sh', '-c', `"${BUN}" "${path.join(siteDir('elhellal-quiz-ios'), 'scripts/build-journey.ts')}" && mkdir -p public/app/journey && rsync -a --delete "${path.join(siteDir('elhellal-quiz-ios'), 'journey/site/app/journey')}/" public/app/journey/`],
+                display: 'bun ../elhellal-quiz-ios/scripts/build-journey.ts && rsync journey/site/app/journey/ → public/app/journey/',
                 writes: true,
             },
             'ios-strings': { label: 'Regenerate app kind strings', cmd: [BUN, 'scripts/gen-kind-strings.ts'], display: 'bun scripts/gen-kind-strings.ts (iOS)', cwd: '../elhellal-quiz-ios' },
@@ -2879,6 +2964,222 @@ async function quizPacks() {
         .slice(0, 80);
     return { packs, ideas: ranked, langs: PACK_LANGS, categories: PACK_IDEA_CATS, liveReachable: Object.keys(live).length > 0 };
 }
+
+// ─── Journey: the iOS app's path per language (../elhellal-quiz-ios/journey/<lang>.json) ───
+const JOURNEY_DIR = path.join(QUIZ_IOS, 'journey');
+const JOURNEY_LANGS = ['en', 'ar', 'fr', 'es', 'ja', 'zh'];
+const JOURNEY_CATS = ['geo', 'sci', 'hist', 'gen', 'lit', 'lang', 'flag', 'face', 'place', 'year'];
+interface JourneyOwn { c: string; q: string; a: string; w: string[] }
+interface JourneyUnit { id: string; title: string; icon: string; cat: string; hidden?: boolean; q: string[] }
+interface JourneyChapter { id: string; title: string; icon: string; color: string; home?: boolean; hidden?: boolean; cats?: string[]; units: JourneyUnit[] }
+interface JourneyPath { lang: string; next?: number; chapters: JourneyChapter[]; questions: Record<string, JourneyOwn> }
+interface JourneyDraft { lang: string; note?: string; unit?: string; new?: { chapter?: string; title: string; icon: string; cat: string }; bank?: string[]; questions?: JourneyOwn[] }
+interface JourneyTools {
+    format(p: JourneyPath): string;
+    nextOwn(p: JourneyPath): number;
+    check(p: JourneyPath, lang: string): { errors: string[]; warnings: string[]; chapters: number; units: number; stops: number; questions: number; own: number };
+}
+/** The app repo's own checks and file format, so the admin and the build never disagree. */
+const journeyTools = () => import(path.join(QUIZ_IOS, 'scripts/build-journey.ts')) as Promise<JourneyTools>;
+
+function journeyLang(v: unknown): string {
+    const lang = str(v);
+    if (!JOURNEY_LANGS.includes(lang)) throw new HttpError(400, `Pick one of ${JOURNEY_LANGS.join(', ')}`);
+    if (!fs.existsSync(path.join(JOURNEY_DIR, `${lang}.json`))) throw new HttpError(404, `No Journey path for ${lang} in ${JOURNEY_DIR}`);
+    return lang;
+}
+const readPath = (file: string): JourneyPath | null => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+const journeySource = (lang: string) => readPath(path.join(JOURNEY_DIR, `${lang}.json`))!;
+const journeyBuilt = (lang: string) => readPath(path.join(QUIZ_IOS, `Hellal/Resources/Journey/journey-${lang}.json`)) as (JourneyPath & { version: string }) | null;
+
+/** Every question the app has in a language, by id: text and answer. */
+function journeyTexts(lang: string): Map<string, { c: string; q: string; a: string; w?: string[] }> {
+    const c = readJson<{ bank: ({ c: string; q: string; a: string; w: string[] } | null)[]; pics: { k: string; s: string; a: string }[]; events: { t: string; y: number }[]; books?: unknown[] }>(path.join(QUIZ_IOS, `Hellal/Resources/Content/${lang}.json`));
+    const out = new Map<string, { c: string; q: string; a: string; w?: string[] }>();
+    c.bank.forEach((row, i) => row && out.set(`b${i}`, row));
+    for (const p of c.pics) out.set(`p-${p.k}-${p.s}`, { c: p.k, q: '🖼', a: p.a });
+    c.events.forEach((e, i) => out.set(`y${i}`, { c: 'year', q: `📅 ${e.t}`, a: String(e.y) }));
+    (c.books ?? []).forEach((b, i) => { out.set(`ba${i}`, { c: 'lit', q: `📚 ${b[0]}`, a: String(b[1]) }); out.set(`ab${i}`, { c: 'lit', q: `📚 ${b[1]}`, a: String(b[0]) }); });
+    return out;
+}
+
+function journeyDrafts(lang: string) {
+    const dir = path.join(JOURNEY_DIR, 'drafts');
+    return (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((f) => f.startsWith(`${lang}-`) && f.endsWith('.json')).map((file) => {
+        const d = readPath(path.join(dir, file)) as unknown as JourneyDraft | null;
+        return d && d.lang === lang ? { file, ...d } : { file, error: 'not a valid draft file' };
+    });
+}
+
+/** Whether what players would get (without hidden parts) differs from the last build. */
+function journeyChanged(p: JourneyPath, built: JourneyPath | null): boolean {
+    if (!built) return true;
+    const shown = (x: JourneyPath) => {
+        const chapters = x.chapters.filter((c) => !c.hidden).map((c) => [c.id, c.title, c.icon, c.color, !!c.home, c.cats ?? [],
+            c.units.filter((u) => !u.hidden).map((u) => [u.id, u.title, u.icon, u.cat, u.q])] as const).filter((c) => c[6].length);
+        return JSON.stringify([chapters, chapters.flatMap((c) => c[6].flatMap((u) => u[4] as string[])).filter((q) => q.startsWith('j')).map((q) => { const o = x.questions[q]; return o && [o.c, o.q, o.a, o.w]; })]);
+    };
+    return shown(p) !== shown(built);
+}
+
+async function quizJourney(params: URLSearchParams) {
+    const lang = journeyLang(params.get('lang') || 'en');
+    const tools = await journeyTools();
+    let live: Record<string, string> | null = null;
+    try {
+        const res = await fetch('https://quiz.elhellal.com/app/journey/index.json', { signal: AbortSignal.timeout(5000) });
+        // Not published yet: the site answers with a 404 (or its own page).
+        live = res.ok && (res.headers.get('content-type') ?? '').includes('json') ? ((await res.json()) as Record<string, string>) : {};
+    } catch {}
+    const langs = JOURNEY_LANGS.filter((l) => fs.existsSync(path.join(JOURNEY_DIR, `${l}.json`))).map((l) => {
+        const p = journeySource(l), built = journeyBuilt(l), rep = tools.check(p, l);
+        const published = (readPath(path.join(SITES.quiz!.dir, `public/app/journey/${l}.json`)) as { version?: string } | null)?.version ?? null;
+        const status = rep.errors.length ? 'errors' : journeyChanged(p, built) ? 'changed' : published !== built!.version ? 'publish' : live == null ? 'published' : live[l] !== built!.version ? 'deploy' : 'live';
+        return { lang: l, units: rep.units, stops: rep.stops, questions: rep.questions, own: rep.own, errors: rep.errors.length, drafts: journeyDrafts(l).length, status };
+    });
+    const p = journeySource(lang), texts = journeyTexts(lang), built = journeyBuilt(lang);
+    const used = new Set(p.chapters.flatMap((c) => c.units.flatMap((u) => u.q)));
+    const drafts = journeyDrafts(lang);
+    for (const d of drafts) for (const q of ('bank' in d && d.bank) || []) used.add(q);
+    const shipped = new Set((built?.chapters ?? []).flatMap((c) => [c.id, ...c.units.map((u) => u.id)]));
+    return {
+        langs, lang, path: p, drafts, cats: JOURNEY_CATS,
+        report: tools.check(p, lang),
+        texts: Object.fromEntries([...used].flatMap((q) => { const x = texts.get(q); return x ? [[q, { c: x.c, q: x.q, a: x.a }]] : []; })),
+        shipped: [...shipped],
+    };
+}
+
+/** Questions to add to a unit: the app's bank in that language, with the unit each one is in. */
+function findJourney(params: URLSearchParams) {
+    const lang = journeyLang(params.get('lang'));
+    const q = (params.get('q') ?? '').trim().toLowerCase(), cat = params.get('cat') ?? '', free = params.get('free') === '1';
+    const placed = new Map(journeySource(lang).chapters.flatMap((c) => c.units.flatMap((u) => u.q.map((id) => [id, u.title] as const))));
+    const items = [...journeyTexts(lang)].filter(([id, x]) => (!cat || x.c === cat) && (!free || !placed.has(id)) && (!q || id === q || `${x.q} ${x.a}`.toLowerCase().includes(q)))
+        .map(([id, x]) => ({ id, c: x.c, q: x.q, a: x.a, unit: placed.get(id) ?? null }));
+    return { total: items.length, items: items.slice(0, 60) };
+}
+
+/** One change to a path, or accepting or discarding a draft. Ids are made here and never change. */
+async function saveJourney(body: Body) {
+    siteWritable('quiz');
+    const lang = journeyLang(body.lang), op = str(body.op);
+    const tools = await journeyTools();
+    const p = journeySource(lang);
+    const line = (v: unknown, what: string, max: number) => {
+        const s = str(v).replace(/\s+/g, ' ').trim();
+        if (!s) throw new HttpError(400, `${what} is required`);
+        if (s.length > max) throw new HttpError(400, `${what} is longer than ${max} characters`);
+        return s;
+    };
+    const topic = (v: unknown) => { const c = str(v); if (!JOURNEY_CATS.includes(c)) throw new HttpError(400, `Topic must be one of ${JOURNEY_CATS.join(', ')}`); return c; };
+    const chapterOf = (id: unknown) => p.chapters.find((c) => c.id === str(id)) ?? (() => { throw new HttpError(404, `Chapter ${str(id)} not found`); })();
+    const unitOf = (id: unknown) => {
+        for (const c of p.chapters) { const u = c.units.find((x) => x.id === str(id)); if (u) return { c, u }; }
+        throw new HttpError(404, `Unit ${str(id)} not found`);
+    };
+    const shipped = () => new Set((journeyBuilt(lang)?.chapters ?? []).flatMap((c) => [c.id, ...c.units.map((u) => u.id)]));
+    /** A new id: never one that exists now or ever shipped. The time makes it unlike any deleted one. */
+    const newId = (kind: string) => `${lang}-${kind}-${Date.now().toString(36)}`;
+    const own = (u: JourneyUnit, raw: { c?: unknown; q?: unknown; a?: unknown; w?: unknown }) => {
+        const [q, a, w] = checkAnswers('Question', raw.q, raw.a, raw.w);
+        if (Object.values(p.questions).some((x) => x.q === q)) throw new HttpError(409, `The path already asks: ${q}`);
+        const id = `j${tools.nextOwn(p)}`;
+        p.questions[id] = { c: raw.c ? topic(raw.c) : u.cat, q, a, w };
+        p.next = tools.nextOwn(p);
+        u.q.push(id);
+        return id;
+    };
+    const place = (u: JourneyUnit, ids: unknown) => {
+        const known = journeyTexts(lang);
+        for (const id of (Array.isArray(ids) ? ids : []).map(str)) {
+            if (!known.has(id) && !p.questions[id]) throw new HttpError(400, `Question ${id} doesn't exist in ${lang}`);
+            // A question is in one unit: adding it here takes it from where it was.
+            for (const c of p.chapters) for (const x of c.units) x.q = x.q.filter((y) => y !== id);
+            u.q.push(id);
+        }
+    };
+    let id = '';
+    if (op === 'chapter') {
+        const color = str(body.color);
+        if (!/^#[0-9a-f]{6}$/i.test(color)) throw new HttpError(400, 'Colour must be #RRGGBB');
+        const cats = (Array.isArray(body.cats) ? body.cats : []).map(topic);
+        const fields = { title: line(body.title, 'Title', 60), icon: line(body.icon, 'Icon', 12), color, home: !!body.home || undefined, cats };
+        if (body.id) Object.assign(chapterOf(body.id), fields);
+        else { id = newId('c'); p.chapters.push({ id, ...fields, units: [] }); }
+    } else if (op === 'unit') {
+        const fields = { title: line(body.title, 'Title', 60), icon: line(body.icon, 'Icon', 12), cat: topic(body.cat) };
+        const to = chapterOf(body.chapter);
+        if (body.id) {
+            const { c, u } = unitOf(body.id);
+            Object.assign(u, fields);
+            if (c !== to) { c.units = c.units.filter((x) => x !== u); to.units.push(u); }
+        } else { id = newId('u'); to.units.push({ id, ...fields, q: [] }); }
+    } else if (op === 'hide') {
+        const t = body.kind === 'chapter' ? chapterOf(body.id) : unitOf(body.id).u;
+        t.hidden = body.hidden ? true : undefined;
+    } else if (op === 'move') {
+        const list: { id: string }[] = body.kind === 'chapter' ? p.chapters : unitOf(body.id).c.units;
+        const i = list.findIndex((x) => x.id === str(body.id)), to = i + (Number(body.by) < 0 ? -1 : 1);
+        if (i < 0) throw new HttpError(404, `${str(body.id)} not found`);
+        if (to >= 0 && to < list.length) [list[i], list[to]] = [list[to]!, list[i]!];
+    } else if (op === 'delete') {
+        // Players may have stars in anything that shipped: hide it instead.
+        if (shipped().has(str(body.id))) throw new HttpError(409, 'This is already in the app: hide it instead, so players keep their stars if it comes back');
+        if (body.kind === 'chapter') {
+            const c = chapterOf(body.id);
+            if (c.units.length) throw new HttpError(409, 'Move or delete its units first');
+            p.chapters = p.chapters.filter((x) => x !== c);
+        } else {
+            const { c, u } = unitOf(body.id);
+            c.units = c.units.filter((x) => x !== u);
+            p.next = tools.nextOwn(p);
+            for (const q of u.q) delete p.questions[q];
+        }
+    } else if (op === 'place') {
+        place(unitOf(body.unit).u, body.ids);
+    } else if (op === 'remove') {
+        const { u } = unitOf(body.unit);
+        u.q = u.q.filter((q) => q !== str(body.id));
+        p.next = tools.nextOwn(p);
+        delete p.questions[str(body.id)];
+    } else if (op === 'own') {
+        const { u } = unitOf(body.unit);
+        const raw = (body.question ?? {}) as Body;
+        const old = p.questions[str(body.id)];
+        if (body.id && !old) throw new HttpError(404, `Question ${str(body.id)} not found`);
+        if (old) {
+            const [q, a, w] = checkAnswers('Question', raw.q, raw.a, raw.w);
+            Object.assign(old, { c: topic(raw.c), q, a, w });
+        } else id = own(u, raw);
+    } else if (op === 'draft') {
+        const draft = journeyDrafts(lang).find((d) => d.file === str(body.file));
+        if (!draft) throw new HttpError(404, 'Draft not found');
+        if (body.accept) {
+            if ('error' in draft) throw new HttpError(400, 'This draft file is not valid');
+            const picked = new Set((Array.isArray(body.questions) ? body.questions : []).map(Number));
+            let u: JourneyUnit;
+            if (draft.new) {
+                const to = p.chapters.find((c) => c.id === str(body.chapter || draft.new!.chapter)) ?? p.chapters[0]!;
+                u = { id: newId('u'), title: line(draft.new.title, 'Title', 60), icon: line(draft.new.icon, 'Icon', 12), cat: topic(draft.new.cat), q: [] };
+                to.units.push(u);
+                id = u.id;
+            } else { u = unitOf(draft.unit).u; id = u.id; }
+            for (const [i, q] of (draft.questions ?? []).entries()) if (picked.has(i)) own(u, q);
+            const placed = new Set(p.chapters.flatMap((c) => c.units.flatMap((x) => x.q)));
+            place(u, (Array.isArray(body.bank) ? body.bank : []).map(str).filter((q) => !placed.has(q)));
+        }
+        const rep = tools.check(p, lang);
+        if (rep.errors.length) throw new HttpError(400, rep.errors[0]!);
+        fs.writeFileSync(path.join(JOURNEY_DIR, `${lang}.json`), tools.format(p));
+        fs.unlinkSync(path.join(JOURNEY_DIR, 'drafts', draft.file));
+        return { id };
+    } else throw new HttpError(400, `Unknown change ${op}`);
+    const rep = tools.check(p, lang);
+    if (rep.errors.length) throw new HttpError(400, rep.errors[0]!);
+    fs.writeFileSync(path.join(JOURNEY_DIR, `${lang}.json`), tools.format(p));
+    return { id };
+}
 const IOS_LOCALES = path.join(QUIZ_IOS, 'AppStore/locales');
 
 /**
@@ -3079,6 +3380,21 @@ const AI_TASKS: Record<string, Record<string, AiTask>> = {
                 const opts = `${x.langs.length ? ` --langs ${x.langs.join(',')}` : ''} --count ${x.count}`;
                 if (x.topic) return `/topic-pack ${x.topic}${opts}`;
                 return `/topic-pack --trends${x.names.length ? ` ${x.names.join(', ')}` : ''}${opts}`;
+            },
+        },
+        // ../elhellal-quiz-ios/.claude/skills/journey-unit: writes journey/drafts/<lang>-….json, reviewed in Quiz → Journey.
+        journey: {
+            label: 'Draft a Journey unit',
+            dir: QUIZ_IOS,
+            prompt: (x) => {
+                const lang = journeyLang(x.lang);
+                if (x.target) {
+                    if (!journeySource(lang).chapters.some((c) => c.units.some((u) => u.id === x.target))) throw new HttpError(404, `Unit ${x.target} not found`);
+                    return `/journey-unit ${lang} more ${x.target}${x.topic ? ` ${x.topic}` : ''} --count ${x.count}`;
+                }
+                if (!x.topic) throw new HttpError(400, 'Type a topic for the unit');
+                const chapter = journeySource(lang).chapters.find((c) => c.id === x.name)?.id;
+                return `/journey-unit ${lang} new ${x.topic}${chapter ? ` --chapter ${chapter}` : ''} --count ${x.count}`;
             },
         },
         questions: { label: 'Generate questions', prompt: (x) => `/add-questions ${x.count} ${x.cat || 'any'}${x.topic ? ` ${x.topic}` : ''}` },
@@ -4500,6 +4816,8 @@ const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/social/coverage': setSocialCoverage,
     '/api/social/x-plan': saveXPlan,
     '/api/tumblr/delete': tumblrDelete,
+    '/api/quiz/tumblr/preview': quizTumblrPreview,
+    '/api/quiz/tumblr/run': quizTumblrRun,
     '/api/tumblr/disconnect': () => (Tumblr.disconnect(), { ok: true }),
     '/api/media/delete': deleteMedia,
     '/api/sites/run': runSite,
@@ -4520,6 +4838,7 @@ const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/quiz/gate': addQuizGate,
     '/api/quiz/bank/add': addBankRow,
     '/api/quiz/ios/open': openIos,
+    '/api/quiz/journey/save': saveJourney,
     '/api/leads/status': setLeadStatus,
     '/api/leads/add': addLead,
     '/api/leads/remove': removeLeads,
@@ -4562,6 +4881,7 @@ const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown
     '/api/social/tiktok-prompt': tiktokPrompt,
     '/api/tumblr/connect': tumblrConnect,
     '/api/tumblr/callback': tumblrCallback,
+    '/api/quiz/tumblr': quizTumblrBlogs,
     '/api/tumblr/status': tumblrStatus,
     '/api/tumblr/queue': tumblrQueue,
     '/api/tumblr/top': tumblrTop,
@@ -4580,6 +4900,8 @@ const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown
     '/api/quiz/daily': quizDaily,
     '/api/quiz/languages': quizLanguages,
     '/api/quiz/packs': quizPacks,
+    '/api/quiz/journey': quizJourney,
+    '/api/quiz/journey/find': findJourney,
     '/api/quiz/batches': quizBatches,
     '/api/quiz/batch/prompt': quizBatchPrompt,
     '/api/leads': listLeads,
