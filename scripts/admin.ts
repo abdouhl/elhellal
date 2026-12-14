@@ -1562,12 +1562,22 @@ function quizTumblrArgs(body: Body): string[] {
         if (!TIME_RE.test(t)) throw new HttpError(400, `${k} must be HH:MM`);
         args.push(`--${k}`, t);
     }
+    if (body.pick !== undefined) {
+        const pick = Array.isArray(body.pick) ? body.pick.map(String) : [];
+        if (!pick.length || pick.length > 250) throw new HttpError(400, 'Tick from 1 to 250 posts');
+        if (pick.some((k) => !/^[\w:-]+$/.test(k))) throw new HttpError(400, 'Bad post key');
+        args.push('--pick', pick.join(','));
+    }
     return args;
 }
 
 /** The exact posts a run with these settings would queue; posts nothing. */
-async function quizTumblrPreview(body: Body) {
-    const proc = Bun.spawn([process.execPath, 'run', 'scripts/quiz-tumblr.ts', ...quizTumblrArgs(body), '--json'], { cwd: ROOT, stdout: 'pipe', stderr: 'pipe' });
+const quizTumblrPreview = (body: Body) => quizTumblrJson(body, '--json');
+/** Everything a blog can still post, to tick from. */
+const quizTumblrList = (body: Body) => quizTumblrJson(body, '--list');
+
+async function quizTumblrJson(body: Body, mode: '--json' | '--list') {
+    const proc = Bun.spawn([process.execPath, 'run', 'scripts/quiz-tumblr.ts', ...quizTumblrArgs(body), mode], { cwd: ROOT, stdout: 'pipe', stderr: 'pipe' });
     const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
     if (code !== 0) throw new HttpError(400, err.trim().split('\n').at(-1) || 'Preview failed');
     return JSON.parse(out);
@@ -4817,6 +4827,7 @@ const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/social/x-plan': saveXPlan,
     '/api/tumblr/delete': tumblrDelete,
     '/api/quiz/tumblr/preview': quizTumblrPreview,
+    '/api/quiz/tumblr/list': quizTumblrList,
     '/api/quiz/tumblr/run': quizTumblrRun,
     '/api/tumblr/disconnect': () => (Tumblr.disconnect(), { ok: true }),
     '/api/media/delete': deleteMedia,

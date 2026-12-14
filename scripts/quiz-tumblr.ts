@@ -11,8 +11,10 @@
  *   fact     a complete fact from lib/quiz-tumblr-facts.ts
  *   daily    the day's ten-question challenge, teased with one of its questions
  *
- *   bun run quiz-tumblr --lang en --day                 today if slots are still ahead, else tomorrow
- *   bun run quiz-tumblr --lang en --next 7              the next 7 days
+ *   bun run quiz-tumblr --lang en --day                 the next day with free slots
+ *   bun run quiz-tumblr --lang en --next 7              the next 7 days with free slots
+ *   bun run quiz-tumblr --lang en --pick b12,fact:venus-day   only these posts, in this order, on as many days as they need
+ *   bun run quiz-tumblr --lang en --list                everything that can still be posted, as JSON (for the admin)
  *   bun run quiz-tumblr --lang en --date 2026-12-20 --next 3
  * Options: --polls 2 --pictures 1 --years 1 --facts 1 --dailies 1 (per day), --from 12:00 --to 23:00
  *   (in the language's own time zone), --dry-run (print the plan), --json (the plan with post contents, for the admin)
@@ -119,10 +121,9 @@ const date = opt('date');
 if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) fail('--date must be YYYY-MM-DD');
 const n = flag('next') ? Number(opt('next')) : 1;
 if (!Number.isInteger(n) || n < 1 || n > 60) fail('--next must be 1-60');
-let first = date ?? zoneDay(Date.now());
-if (!date && !slotsOf(first).length) first = addDays(first, 1);
-const slots = Array.from({ length: n }, (_, i) => slotsOf(addDays(first, i))).flat();
-if (!slots.length) fail('No free future slots in that range (already queued, or the days are over)');
+const first = date ?? zoneDay(Date.now());
+const picks = flag('pick') ? [...new Set((opt('pick') ?? '').split(',').filter(Boolean))] : null;
+if (picks && !picks.length) fail('--pick needs at least one post');
 
 // ── posts ──────────────────────────────────────────────────────────────
 /** Same order on every run, so the preview is what gets queued. */
@@ -142,7 +143,7 @@ function poll(question: string, options: string[]) {
     };
 }
 
-interface Post { key: string; kind: Kind; label: string; answer?: string; content: any[]; tags: string[]; source_url?: string; /** tried first; the site's own small picture stands in */ bigImage?: string }
+interface Post { key: string; kind: Kind; cat?: string; label: string; answer?: string; content: any[]; tags: string[]; source_url?: string; /** tried first; the site's own small picture stands in */ bigImage?: string }
 
 const byCat = new Map<Category, string[]>();
 for (const [id, c] of engine.allQuestionIds()) byCat.set(c, [...(byCat.get(c) ?? []), id]);
@@ -161,7 +162,7 @@ const polls = (): Post[] =>
     interleave((['sci', 'geo', 'hist', 'lit', 'gen'] as Category[]).map(fresh))
         .filter((q) => q.options.length === 4 && !q.image && q.text.length <= 140 && q.options.every((o) => o.length <= 80))
         .map((q) => ({
-            key: q.id, kind: 'poll', label: q.text, answer: answerText(lang, q),
+            key: q.id, kind: 'poll', cat: q.category, label: q.text, answer: answerText(lang, q),
             content: [poll(q.text, q.options), linkText(pickCta(q, cfg.text.answer), link(qPath(lang, q.id), 'poll'))],
             tags: tags([...cfg.tags.poll, ...(cfg.tags[q.category] ?? [])]),
         }));
@@ -171,7 +172,7 @@ const pictures = (): Post[] =>
         const file = q.creditUrl ? /\/wiki\/File:(.+)$/.exec(q.creditUrl)?.[1] : undefined;
         const bigImage = q.category === 'flag' ? `https://flagcdn.com/w1280/${q.image!.split('/').pop()}` : file && `https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=1280`;
         return {
-            key: q.id, kind: 'picture', label: q.text, answer: answerText(lang, q), bigImage,
+            key: q.id, kind: 'picture', cat: q.category, label: q.text, answer: answerText(lang, q), bigImage,
             content: [
                 imageUrlBlock(`${SITE}${q.image}`, q.category === 'flag' ? cfg.text.altFlag : cfg.text.altPlace),
                 poll(q.text, q.options),
@@ -193,14 +194,14 @@ const years = (): Post[] =>
 
 const facts = (): Post[] =>
     (FACTS[lang] ?? []).filter(([id]) => !state.items[`fact:${id}`]).map(([id, cat, headline, body, extra]) => ({
-        key: `fact:${id}`, kind: 'fact', label: headline,
+        key: `fact:${id}`, kind: 'fact', cat, label: headline,
         content: [text(headline, 'heading1'), text(body), linkText(cfg.text.factLink[cat], link(hubUrl(lang, cat), 'fact'), false)],
         tags: tags([...extra, ...cfg.tags.fact, ...(cfg.tags[cat] ?? [])]),
     }));
 
 /** Hellal's daily cards (elhellal-quiz/public/tumblr/, in rotation), once the site has them; its plain share image until then. */
 const dailyCard = (day: string) => `${SITE}/tumblr/${lang}-daily-${(dayNumber(day) % 4) + 1}.jpg`;
-const hasCards = perDay.daily > 0 && (await fetch(dailyCard(slots[0]!.day), { method: 'HEAD' }).then((r) => r.ok && !!r.headers.get('content-type')?.startsWith('image/')).catch(() => false));
+const hasCards = perDay.daily > 0 && !flag('list') && (await fetch(dailyCard(first), { method: 'HEAD' }).then((r) => r.ok && !!r.headers.get('content-type')?.startsWith('image/')).catch(() => false));
 
 function daily(day: string): Post | undefined {
     if (state.items[`daily:${day}`]) return undefined;
@@ -219,15 +220,64 @@ function daily(day: string): Post | undefined {
 }
 
 const pools: Record<Exclude<Kind, 'daily'>, Post[]> = { poll: polls(), picture: pictures(), year: years(), fact: facts() };
-const plan = slots.flatMap((slot) => {
-    const post = slot.kind === 'daily' ? daily(slot.day) : pools[slot.kind].shift();
-    return post ? [{ slot, post }] : [];
-});
-const short = slots.length - plan.length;
-if (!plan.length) fail('Nothing left to post for those slots');
+/** Far enough to get past everything already queued. */
+const HORIZON = 366;
+
+if (flag('list')) {
+    const days = Array.from({ length: 60 }, (_, i) => addDays(first, i)).filter((d) => slotsOf(d).some((s) => s.kind === 'daily'));
+    const all = [...Object.values(pools).flat(), ...days.flatMap((d) => { const p = daily(d); return p ? [{ ...p, label: `${p.label} · ${d}` }] : []; })];
+    const slim = all.map(({ key, kind, cat, label, answer, content }) => ({
+        key, kind, cat, label, answer,
+        options: content.find((b) => b.type === 'poll')?.answers.map((a: any) => a.answer_text),
+        image: kind === 'picture' ? content.find((b) => b.type === 'image')?.media[0].url : undefined,
+        body: kind === 'fact' ? content[1].text : undefined,
+    }));
+    await Bun.write(Bun.stdout, JSON.stringify({ posts: slim }));
+    process.exit(0);
+}
+
+type Slot = ReturnType<typeof slotsOf>[number];
+const plan: { slot: Slot; post: Post }[] = [];
+let short = 0;
+if (picks) {
+    // Only what was picked, each in the next free slot of its kind. A challenge belongs to its own day.
+    const byKey = new Map(Object.values(pools).flat().map((p) => [p.key, p]));
+    const wanted: Record<Kind, Post[]> = { poll: [], picture: [], year: [], fact: [], daily: [] };
+    for (const key of picks) {
+        const day = /^daily:(\d{4}-\d{2}-\d{2})$/.exec(key)?.[1];
+        const post = day ? daily(day) : byKey.get(key);
+        if (!post) fail(`${key} can't be posted: it is already queued, or it doesn't exist`);
+        else wanted[post.kind].push(post);
+    }
+    for (const k of KINDS) if (wanted[k].length && !perDay[k]) fail(`You picked ${wanted[k].length} "${k}" but its number per day is 0`);
+    for (let i = 0; i < HORIZON && KINDS.some((k) => wanted[k].length); i++) {
+        for (const slot of slotsOf(addDays(first, i))) {
+            const at = slot.kind === 'daily' ? wanted.daily.findIndex((p) => p.key === `daily:${slot.day}`) : 0;
+            const post = at < 0 ? undefined : wanted[slot.kind].splice(at, 1)[0];
+            if (post) plan.push({ slot, post });
+        }
+    }
+    const lost = KINDS.flatMap((k) => wanted[k]);
+    if (lost.length) fail(`No free slot for: ${lost.map((p) => p.label).join(', ')}`);
+} else {
+    // The next n days with room. A slot whose pool has run out doesn't make a day count as free.
+    for (let i = 0, days = 0; i < HORIZON && days < n; i++) {
+        const open = slotsOf(addDays(first, i));
+        const before = plan.length;
+        for (const slot of open) {
+            const post = slot.kind === 'daily' ? daily(slot.day) : pools[slot.kind].shift();
+            if (post) plan.push({ slot, post });
+        }
+        if (plan.length === before) continue;
+        short += open.length - (plan.length - before);
+        days++;
+    }
+    if (!plan.length) fail('Nothing left to post, or no free slots');
+}
+const queuedKeys = new Set(plan.map(({ post }) => post.key));
 
 if (flag('json')) {
-    console.log(JSON.stringify({ blog: cfg.blog, timeZone: cfg.timeZone, empty: short, left: Object.fromEntries(Object.entries(pools).map(([k, v]) => [k, v.length])), posts: plan.map(({ slot, post }) => ({ at: slot.at.getTime(), local: slot.key.replace('T', ' '), ...post })) }));
+    console.log(JSON.stringify({ blog: cfg.blog, timeZone: cfg.timeZone, empty: short, left: Object.fromEntries(Object.entries(pools).map(([k, v]) => [k, v.filter((p) => !queuedKeys.has(p.key)).length])), posts: plan.map(({ slot, post }) => ({ at: slot.at.getTime(), local: slot.key.replace('T', ' '), ...post })) }));
     process.exit(0);
 }
 for (const { slot, post } of plan) console.log(`${slot.key.replace('T', ' ')}  ${post.kind.padEnd(8)} ${post.label.slice(0, 90)}`);

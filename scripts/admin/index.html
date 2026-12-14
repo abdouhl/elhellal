@@ -3255,7 +3255,8 @@ const isoDay = (d) => d.toISOString().slice(0, 10);
 const ytForm = { from: isoDay(new Date(Date.now() + 86400000)), to: isoDay(new Date(Date.now() + 10 * 86400000)), longTime: '19:00', shortTime: '13:00', questions: '20', voice: false };
 
 // ── Tumblr: the quiz's blogs, one per language (scripts/quiz-tumblr.ts)
-const qt = { lang: 'en', blogs: null, status: {}, queue: null, top: null, preview: null, form: null, sel: new Set(), busy: '' };
+const qt = { lang: 'en', blogs: null, status: {}, queue: null, top: null, preview: null, form: null, sel: new Set(), busy: '', list: null, picked: new Set(), find: { kind: '', cat: '', q: '', ticked: false, shown: 60 } };
+const QT_CATS = { geo: 'Geography', sci: 'Science', hist: 'History', lit: 'Literature', gen: 'General', flag: 'Flags', place: 'Landmarks' };
 const QT_KINDS = { poll: 'Polls', picture: 'Flag / landmark', year: 'Guess the year', fact: 'Facts', daily: 'Daily challenge' };
 const qtRender = () => { if (state.tab === 'sites' && quizUi.tab === 'tumblr') render(); };
 async function qtDo(what, fn) {
@@ -3282,6 +3283,54 @@ function qtCard(p) {
     h('div', { class: 'meta', style: 'margin:0' }, p.tags.map((t) => '#' + t).join(' ')));
 }
 
+async function qtLoadList(body) {
+  const lang = qt.lang;
+  qt.list = { loading: true };
+  let r;
+  try { r = await api('/api/quiz/tumblr/list', body); } catch (e) { r = { error: e.message }; }
+  if (lang !== qt.lang) return;
+  qt.list = r;
+  const keys = new Set((r.posts ?? []).map((p) => p.key));
+  for (const k of qt.picked) if (!keys.has(k)) qt.picked.delete(k);
+  qtRender();
+}
+
+/** Every post the blog can still get, with tick boxes. Redraws only itself, so ticking keeps the scroll position. */
+function qtPicker(locked, onPick) {
+  const L = qt.list, f = qt.find;
+  if (!L || L.loading) return h('div', { class: 'meta' }, 'Loading the quizzes…');
+  if (L.error) return h('div', { class: 'bad' }, L.error);
+  const rows = h('div', { class: 'list', style: 'max-height:520px;overflow:auto' }), count = h('span', { class: 'meta', style: 'margin:0' });
+  const norm = (s) => String(s ?? '').toLowerCase();
+  const matches = () => L.posts.filter((p) => (!f.kind || p.kind === f.kind) && (!f.cat || p.cat === f.cat) && (!f.ticked || qt.picked.has(p.key))
+    && (!f.q || norm([p.label, p.body, p.answer, ...(p.options ?? [])].join(' ')).includes(norm(f.q))));
+  const tick = (keys, on) => { for (const k of keys) on ? qt.picked.add(k) : qt.picked.delete(k); onPick(); };
+  const draw = () => {
+    const found = matches(), part = found.slice(0, f.shown);
+    count.textContent = `${found.length.toLocaleString()} of ${L.posts.length.toLocaleString()} posts`;
+    rows.replaceChildren(h('table', {}, part.map((p) => h('tr', {},
+      h('td', { style: 'width:30px' }, h('input', { type: 'checkbox', id: `qt-${p.key}`, checked: qt.picked.has(p.key), disabled: locked, onchange: (e) => tick([p.key], e.target.checked) })),
+      h('td', { dir: 'auto' }, h('label', { for: `qt-${p.key}`, style: 'cursor:pointer;display:block' },
+        p.image ? h('img', { src: p.image, alt: '', loading: 'lazy', style: 'height:56px;max-width:110px;object-fit:contain;display:block;margin-bottom:4px' }) : null,
+        p.label,
+        p.options ? h('div', { class: 'meta' }, p.options.map((o) => (o === p.answer ? `${o} ✓` : o)).join(' · ')) : p.answer || p.body ? h('div', { class: 'meta' }, p.answer ?? p.body) : null)),
+      h('td', { class: 'meta', style: 'white-space:nowrap' }, [QT_KINDS[p.kind], QT_CATS[p.cat]].filter(Boolean).join(' · '))))),
+      found.length > part.length ? h('button', { class: 'btn', style: 'margin:10px', onclick: () => { f.shown += 100; draw(); } }, `Show more (${(found.length - part.length).toLocaleString()} left)`) : '',
+      found.length ? '' : h('div', { class: 'meta', style: 'padding:10px' }, 'Nothing matches.'));
+  };
+  const filter = (k, v) => { f[k] = v; f.shown = 60; draw(); };
+  const select = (k, all, names) => h('select', { onchange: (e) => filter(k, e.target.value) }, h('option', { value: '' }, all), Object.entries(names).map(([v, t]) => h('option', { value: v, selected: f[k] === v }, t)));
+  draw();
+  return h('div', {},
+    h('div', { class: 'toolbar', style: 'margin-bottom:8px' },
+      h('input', { type: 'search', placeholder: 'Search questions and answers', value: f.q, style: 'flex:1;min-width:180px', oninput: (e) => filter('q', e.target.value) }),
+      select('kind', 'All types', QT_KINDS), select('cat', 'All subjects', QT_CATS),
+      h('label', { class: 'meta', style: 'margin:0' }, h('input', { type: 'checkbox', checked: f.ticked, onchange: (e) => filter('ticked', e.target.checked) }), ' Ticked only'),
+      h('button', { class: 'btn', disabled: locked, onclick: () => { tick(matches().slice(0, f.shown).map((p) => p.key), true); draw(); } }, 'Tick all shown'),
+      h('button', { class: 'btn', disabled: locked, onclick: () => { tick([...qt.picked], false); draw(); } }, 'Untick all'), count),
+    rows);
+}
+
 async function quizTumblrTab(running) {
   qt.blogs = await api('/api/quiz/tumblr'); // re-read every time: a run or a delete moves the dates
   const cfg = qt.blogs.langs.find((l) => l.lang === qt.lang);
@@ -3290,7 +3339,7 @@ async function quizTumblrTab(running) {
     return h('button', {
       class: 'btn', disabled: !l.blog || !!qt.busy, title: l.blog ? `${l.blog}.tumblr.com` : 'No blog yet: create it on Tumblr, then add it to scripts/lib/quiz-tumblr-blogs.ts',
       style: `flex:1;min-width:150px;display:block;white-space:normal;text-align:start;padding:8px 10px;${l.lang === qt.lang ? 'outline:2px solid var(--accent)' : ''}`,
-      onclick: () => { Object.assign(qt, { lang: l.lang, queue: null, top: null, preview: null, form: null }); qt.sel.clear(); render(); } },
+      onclick: () => { Object.assign(qt, { lang: l.lang, queue: null, top: null, preview: null, form: null, list: null }); qt.sel.clear(); qt.picked.clear(); render(); } },
       h('div', { class: 'meta', style: 'margin:0' }, `${l.lang.toUpperCase()} · scheduled through`),
       h('div', { style: `font-size:16px;font-weight:600;color:${color}` }, l.blog ? main : 'no blog'),
       h('div', { class: 'meta', style: 'margin:0' }, l.blog ? (l.last ? `${sub.replace(/^last post \d{4}-\d\d-\d\d · /, '')} · ${l.upcoming} posts to come` : 'nothing scheduled') : ''));
@@ -3309,6 +3358,13 @@ async function quizTumblrTab(running) {
   const field = (label, el) => h('label', { style: 'display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)' }, label, el);
   const input = (o, k, props) => h('input', { ...props, value: o[k], disabled: locked, onchange: (e) => set(o, k, e.target.value) });
   const pv = qt.preview, q = qt.queue, tp = qt.top;
+  if (!qt.list && !locked) void qtLoadList({ lang: qt.lang });
+  const preview = (b) => qtDo('preview', async () => { qt.preview = null; const r = await api('/api/quiz/tumblr/preview', b); qt.preview = { ...r, body: b }; });
+  const pickBtn = h('button', { class: 'btn' + (pv ? '' : ' primary'), onclick: () => preview({ ...body(), perDay: { ...f.perDay }, pick: [...qt.picked] }) });
+  const label = () => { pickBtn.textContent = qt.busy === 'preview' ? 'Preparing…' : `Preview ${qt.picked.size} ticked`; pickBtn.disabled = locked || !qt.picked.size; };
+  label();
+  // Ticking after a preview makes it stale.
+  const onPick = () => { if (qt.preview) { qt.preview = null; render(); } else label(); };
 
   return h('div', {},
     h('div', { class: 'card' }, langs,
@@ -3318,28 +3374,31 @@ async function quizTumblrTab(running) {
         h('button', { class: 'btn', disabled: locked, onclick: () => { delete qt.status[qt.lang]; render(); } }, 'Refresh'))),
     h('div', { class: 'card', style: 'margin-top:10px' },
       h('h3', { style: 'margin-top:0' }, 'Schedule'),
-      h('div', { class: 'meta', style: 'margin-bottom:8px' }, `Times are ${cfg.timeZone}. Preview shows the exact posts; nothing goes to Tumblr until you queue them. Days already filled are skipped.`),
+      h('div', { class: 'meta', style: 'margin-bottom:8px' }, `Times are ${cfg.timeZone}. Tick the quizzes you want, preview them with their times, then queue: only ticked ones are posted, in the order you ticked them, on as many days as they need. Days already filled are skipped.`),
       h('div', { class: 'toolbar', style: 'align-items:flex-end' },
-        field('Days', input(f, 'days', { type: 'number', min: 1, max: 60, style: 'width:70px' })),
         field('First day (empty = next free)', input(f, 'date', { type: 'date' })),
         field('From', input(f, 'from', { type: 'time' })), field('To', input(f, 'to', { type: 'time' })),
         Object.entries(QT_KINDS).map(([k, label]) => field(`${label} / day`, input(f.perDay, k, { type: 'number', min: 0, max: k === 'daily' ? 1 : 12, style: 'width:80px' })))),
       h('div', { class: 'toolbar', style: 'margin-top:10px' },
-        h('button', { class: 'btn' + (pv ? '' : ' primary'), disabled: locked, onclick: () => qtDo('preview', async () => { qt.preview = await api('/api/quiz/tumblr/preview', body()); }) }, qt.busy === 'preview' ? 'Preparing…' : 'Preview'),
+        pickBtn,
         pv ? h('button', { class: 'btn primary', disabled: locked, onclick: () => {
           if (!confirm(`Queue ${pv.posts.length} posts on ${cfg.blog}? They publish by themselves at their times.`)) return;
-          const b = body(); qt.preview = null; qt.queue = null; delete qt.status[qt.lang];
+          const b = pv.body; qt.preview = null; qt.queue = null; qt.list = null; qt.picked.clear(); delete qt.status[qt.lang];
           siteJob.start('/api/quiz/tumblr/run', b);
         } }, `Queue these ${pv.posts.length} posts`) : null,
         pv ? h('span', { class: 'meta', style: 'margin:0' }, (pv.empty ? `${pv.empty} slot(s) empty, a pool ran out · ` : '') + 'left after this: ' + Object.entries(pv.left).map(([k, n]) => `${n} ${QT_KINDS[k].toLowerCase()}`).join(', ')) : null),
-      pv ? h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:12px;align-items:start' }, pv.posts.map(qtCard)) : null),
+      pv ? h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:12px;align-items:start' }, pv.posts.map(qtCard)) : null,
+      h('div', { style: 'margin-top:12px' }, qtPicker(locked, onPick)),
+      h('div', { class: 'toolbar', style: 'margin:12px 0 0;align-items:flex-end' }, h('span', { class: 'meta', style: 'margin:0' }, 'Or let it choose for you:'),
+        field('Days', input(f, 'days', { type: 'number', min: 1, max: 60, style: 'width:70px' })),
+        h('button', { class: 'btn', disabled: locked, onclick: () => preview({ ...body(), perDay: { ...f.perDay } }) }, 'Preview automatic picks'))),
     h('div', { class: 'card', style: 'margin-top:10px' },
       h('div', { class: 'toolbar' }, h('strong', {}, 'Queue'),
         h('button', { class: 'btn', disabled: locked, onclick: () => qtLoad('queue') }, qt.busy === 'queue' ? 'Loading…' : q ? 'Reload' : 'Show queue'),
         q ? h('span', { class: 'meta', style: 'margin:0' }, `${q.posts.length} queued (your local time)`) : null,
         qt.sel.size ? h('button', { class: 'btn danger', disabled: locked, onclick: () => {
           if (!confirm(`Delete ${qt.sel.size} queued post(s) from ${cfg.blog}? Their questions can be scheduled again.`)) return;
-          qtDo('delete', async () => { const r = await api('/api/tumblr/delete', { quiz: qt.lang, ids: [...qt.sel] }); toast(`Deleted ${r.deleted}`); qt.sel.clear(); qt.preview = null; delete qt.status[qt.lang]; qt.queue = await api(`/api/tumblr/queue?quiz=${qt.lang}`); });
+          qtDo('delete', async () => { const r = await api('/api/tumblr/delete', { quiz: qt.lang, ids: [...qt.sel] }); toast(`Deleted ${r.deleted}`); qt.sel.clear(); qt.preview = null; qt.list = null; delete qt.status[qt.lang]; qt.queue = await api(`/api/tumblr/queue?quiz=${qt.lang}`); });
         } }, `Delete ${qt.sel.size}`) : null),
       q?.posts.length ? h('div', { class: 'list', style: 'max-height:420px;overflow:auto' }, h('table', {}, q.posts.map((p) => h('tr', {},
         h('td', {}, h('input', { type: 'checkbox', checked: qt.sel.has(p.id), onchange: (e) => { e.target.checked ? qt.sel.add(p.id) : qt.sel.delete(p.id); render(); } })),
