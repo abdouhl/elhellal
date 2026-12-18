@@ -15,6 +15,14 @@ let copy = [
     Copy(lang: "fr", brand: "Hellal Quiz", tagline: "Des questions qui font débat.", daily: "Défi\ndu jour", dailySub: "10 questions. Les mêmes pour tous."),
     Copy(lang: "ja", brand: "Hellal Quiz", tagline: "誰かに出したくなる雑学クイズ", daily: "デイリー\nチャレンジ", dailySub: "全10問。みんな同じ問題。"),
     Copy(lang: "zh", brand: "Hellal Quiz", tagline: "值得争论的冷知识", daily: "每日\n挑战", dailySub: "10道题，人人相同。"),
+    Copy(lang: "de", brand: "Hellal Quiz", tagline: "Fragen, über die man streiten kann.", daily: "Tägliche\nChallenge", dailySub: "10 Fragen. Für alle dieselben."),
+    Copy(lang: "it", brand: "Hellal Quiz", tagline: "Domande che fanno discutere.", daily: "Sfida\ndel giorno", dailySub: "10 domande. Uguali per tutti."),
+    Copy(lang: "ko", brand: "Hellal Quiz", tagline: "누군가에게 내고 싶은 상식 퀴즈", daily: "오늘의\n챌린지", dailySub: "10문제. 모두 같은 문제."),
+    Copy(lang: "nl", brand: "Hellal Quiz", tagline: "Vragen om over te discussiëren.", daily: "Dagelijkse\nuitdaging", dailySub: "10 vragen. Voor iedereen dezelfde."),
+    Copy(lang: "pl", brand: "Hellal Quiz", tagline: "Pytania, o które warto się spierać.", daily: "Wyzwanie\ndnia", dailySub: "10 pytań. Takie same dla wszystkich."),
+    Copy(lang: "pt", brand: "Hellal Quiz", tagline: "Perguntas que dão o que falar.", daily: "Desafio\ndo dia", dailySub: "10 perguntas. As mesmas para todos."),
+    Copy(lang: "ru", brand: "Hellal Quiz", tagline: "Вопросы, о которых хочется спорить.", daily: "Задание\nдня", dailySub: "10 вопросов. Одни для всех."),
+    Copy(lang: "tr", brand: "Hellal Quiz", tagline: "Tartışmaya değer sorular.", daily: "Günün\nyarışması", dailySub: "10 soru. Herkes için aynı."),
 ]
 
 let bg = Color(red: 0.07, green: 0.05, blue: 0.03)

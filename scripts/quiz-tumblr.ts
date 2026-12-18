@@ -199,9 +199,13 @@ const facts = (): Post[] =>
         tags: tags([...extra, ...cfg.tags.fact, ...(cfg.tags[cat] ?? [])]),
     }));
 
-/** Hellal's daily cards (elhellal-quiz/public/tumblr/, in rotation), once the site has them; its plain share image until then. */
+/** Hellal's daily cards (elhellal-quiz/public/tumblr/, in rotation). Tumblr fetches them from the live site, so they must be deployed first. */
 const dailyCard = (day: string) => `${SITE}/tumblr/${lang}-daily-${(dayNumber(day) % 4) + 1}.jpg`;
-const hasCards = perDay.daily > 0 && !flag('list') && (await fetch(dailyCard(first), { method: 'HEAD' }).then((r) => r.ok && !!r.headers.get('content-type')?.startsWith('image/')).catch(() => false));
+if (perDay.daily > 0 && !flag('list')) {
+    const live = await fetch(dailyCard(first), { method: 'HEAD' }).then((r) => r.ok && !!r.headers.get('content-type')?.startsWith('image/')).catch(() => false);
+    // The site's plain share image used to stand in here: it is the old style and has no Hangul or Cyrillic glyphs.
+    if (!live) fail(`${dailyCard(first)} is not on the site yet: render the cards (scripts/assets/quiz-tumblr/art.swift), Build & deploy the quiz, then queue again (or use --dailies 0).`);
+}
 
 function daily(day: string): Post | undefined {
     if (state.items[`daily:${day}`]) return undefined;
@@ -209,7 +213,7 @@ function daily(day: string): Post | undefined {
     return {
         key: `daily:${day}`, kind: 'daily', label: `${cfg!.text.dailyTitle} #${dayNumber(day)}`,
         content: [
-            imageUrlBlock(hasCards ? dailyCard(day) : `${SITE}/og/${lang === 'ar' ? '' : `${lang}/`}daily.png`, cfg!.text.dailyTitle),
+            imageUrlBlock(dailyCard(day), cfg!.text.dailyTitle),
             text(`${cfg!.text.dailyTitle} #${dayNumber(day)}`, 'heading1'),
             text(cfg!.text.dailyBody),
             ...(q ? [text(`${cfg!.text.dailyTeaser} ${cfg!.quotes(q.text)}`)] : []),
