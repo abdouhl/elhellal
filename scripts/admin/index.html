@@ -2542,7 +2542,7 @@ async function aiCard(s, running) {
       h('button', { class: 'btn', onclick: () => quizTab('languages') }, 'Open Languages →')));
     rows.push(row('Topic packs', 'Paid packs for the iOS app: a new pack from a topic or from trending keywords, more questions in a pack, publishing to the site.',
       h('button', { class: 'btn', onclick: () => quizTab('packs') }, 'Open Topic packs →')));
-    rows.push(row('Journey units', 'A new unit, or more questions in one, for one language’s path in the iOS app. Drafts wait for your review.',
+    rows.push(row('Journey chapters and units', 'Chapter ideas and whole chapters, a new unit, or more questions in one, for one language’s path in the iOS app. Drafts wait for your review.',
       h('button', { class: 'btn', onclick: () => quizTab('journey') }, 'Open Journey →')));
   }
 
@@ -2657,7 +2657,7 @@ const quizUi = {
   tab: (() => { try { return localStorage.getItem('admin.quizTab') || 'overview'; } catch { return 'overview'; } })(),
   langs: null, missing: '', dup: false, sort: '', reported: false, adding: false, store: null, addOpen: null, add: {}, custom: { lang: '', name: '' }, storeNotes: '',
   packs: null, pack: { topic: '', langs: ['en', 'ar', 'es'], count: 150 }, ideaCat: '', ideas: [],
-  journey: null, jr: { lang: (() => { try { return localStorage.getItem('admin.journeyLang') || 'en'; } catch { return 'en'; } })(), open: new Set(), unit: '', edit: null, question: null, draft: {}, topic: '', chapter: '', count: 24, find: { q: '', cat: '', free: true, res: null }, stale: false },
+  journey: null, jr: { lang: (() => { try { return localStorage.getItem('admin.journeyLang') || 'en'; } catch { return 'en'; } })(), open: new Set(), unit: '', edit: null, question: null, draft: {}, topic: '', chapter: '', count: 24, wish: '', ideas: 5, find: { q: '', cat: '', free: true, res: null }, stale: false },
 };
 const quizTab = (k) => { quizUi.tab = k; try { localStorage.setItem('admin.quizTab', k); } catch {} state.page = 1; render(); };
 const copyText = (text, what = 'Copied') => act(() => navigator.clipboard.writeText(text), what);
@@ -2847,6 +2847,17 @@ async function quizPacksTab(running) {
 const JOURNEY_CATS = { ...QUIZ_CATS, flag: 'Flags', face: 'Faces', place: 'Landmarks', year: 'Years' };
 /** A unit has 8 stops (about 60 questions asked): under this many, the same ones come back often, asked another way. */
 const JOURNEY_LOW = 24, JOURNEY_MIN = 10;
+/** A puzzle as a table row: its type, its question, and its solution. `first` is the checkbox or id, `last` its actions. */
+const PUZZLE_KINDS = { match: '🔗 Match', order: '🔢 Put in order', sort: '🗂 Sort in two', odd: '🕵️ Odd one out', tapall: '👆 Tap all' };
+function puzzleRow(z, first, last) {
+  const list = (xs) => (xs ?? []).join(' · ');
+  const body = z.k === 'match' ? (z.pairs ?? []).map((x) => h('div', {}, `${x[0]} ↔ ${x[1]}`))
+    : z.k === 'order' ? (z.items ?? []).map((x, i) => h('div', {}, `${i + 1}. ${x}${z.labels?.[i] ? ` (${z.labels[i]})` : ''}`))
+    : z.k === 'sort' ? (z.groups ?? []).map((g, i) => h('div', {}, h('b', {}, `${z.bins?.[i] ?? ''}: `), list(g)))
+    : z.k === 'odd' ? [h('div', {}, h('b', {}, z.odd), ` (not: ${list(z.items)})`), h('div', { class: 'meta' }, z.why ?? '')]
+    : [h('div', {}, h('b', {}, list(z.right))), h('div', { class: 'meta' }, `not: ${list(z.wrong)}`)];
+  return h('tr', {}, h('td', {}, first), h('td', { dir: 'auto' }, h('div', { class: 'meta' }, PUZZLE_KINDS[z.k] ?? z.k), z.q), h('td', { dir: 'auto' }, body), last ?? null);
+}
 async function loadQuizJourney(force) {
   const jr = quizUi.jr;
   if (!quizUi.journey || force || quizUi.journey.lang !== jr.lang) quizUi.journey = await api('/api/quiz/journey?lang=' + jr.lang);
@@ -2867,6 +2878,8 @@ async function quizJourneyTab(running) {
   else if (jr.stale) { jr.stale = false; quizUi.journey = null; }
   const J = await loadQuizJourney();
   const p = J.path, shipped = new Set(J.shipped);
+  // The page is read from disk but the server's code only at start: an old one would drop the puzzles when saving.
+  const oldServer = !J.puzzles;
   const STATUS = {
     errors: ['bad', 'has errors', 'Fix the errors below first'], changed: ['warn', 'not published', 'Changed since the last publish'],
     publish: ['warn', 'publish', 'Built, not copied into the quiz site yet'], deploy: ['warn', 'deploy', 'Copied: Build & deploy the quiz to put it live'],
@@ -2884,9 +2897,9 @@ async function quizJourneyTab(running) {
       } }, publishing ? 'Publishing…' : 'Publish to the site'),
       h('button', { class: 'btn', onclick: () => act(() => loadQuizJourney(true), 'Re-read the paths') }, 'Refresh')),
     h('table', {},
-      h('tr', {}, h('th', {}, 'Language'), h('th', { class: 'num' }, 'Units'), h('th', { class: 'num' }, 'Stops'), h('th', { class: 'num' }, 'Questions'), h('th', { class: 'num' }, 'Written for it'), h('th', { class: 'num' }, 'Drafts'), h('th', {}, 'Status')),
+      h('tr', {}, h('th', {}, 'Language'), h('th', { class: 'num' }, 'Chapters'), h('th', { class: 'num' }, 'Units'), h('th', { class: 'num' }, 'Stops'), h('th', { class: 'num' }, 'Questions'), h('th', { class: 'num' }, 'Written for it'), h('th', { class: 'num' }, 'Drafts'), h('th', {}, 'Status')),
       J.langs.map((l) => { const [tone, label, title] = STATUS[l.status]; return h('tr', { class: l.lang === jr.lang ? 'open' : '', style: 'cursor:pointer', onclick: () => pick(l.lang) },
-        h('td', {}, h('button', { class: `chip ${l.lang === jr.lang ? 'picked' : ''}`, style: 'color:var(--text)' }, l.lang)), h('td', { class: 'num' }, l.units), h('td', { class: 'num' }, l.stops), h('td', { class: 'num' }, l.questions),
+        h('td', {}, h('button', { class: `chip ${l.lang === jr.lang ? 'picked' : ''}`, style: 'color:var(--text)' }, l.lang)), h('td', { class: 'num' }, l.chapters), h('td', { class: 'num' }, l.units), h('td', { class: 'num' }, l.stops), h('td', { class: 'num' }, l.questions),
         h('td', { class: 'num' }, l.own), h('td', { class: 'num' }, l.drafts || ''), h('td', {}, h('span', { class: `pill ${tone}`, title }, label))); })),
     J.report.errors.length ? h('div', { class: 'bad', style: 'margin-top:8px' }, J.report.errors.map((e) => h('div', {}, e))) : null,
     J.report.warnings.length ? h('details', { style: 'margin-top:8px' }, h('summary', { style: 'cursor:pointer' }, `${J.report.warnings.length} warning(s)`), J.report.warnings.map((w) => h('div', { class: 'meta' }, w))) : null);
@@ -2939,7 +2952,8 @@ async function quizJourneyTab(running) {
   const unitPanel = (u) => h('div', { class: 'card', style: 'margin:6px 0 12px' },
     h('div', { class: 'toolbar' }, h('b', {}, `${u.q.length} questions`),
       h('button', { class: 'btn', onclick: () => { jr.question = { unit: u.id, c: ['flag', 'face', 'place', 'year'].includes(u.cat) ? 'gen' : u.cat, q: '', a: '', w: ['', '', ''] }; render(); } }, '+ Write a question'),
-      h('button', { class: 'btn', disabled: running, onclick: () => runQuizAi('journey', { lang: jr.lang, target: u.id, count: 15 }, `Draft 15 more ${jr.lang} questions for “${u.title}” with Claude? They wait here for your review.`) }, 'Write 15 more with Claude')),
+      h('button', { class: 'btn', disabled: running, onclick: () => runQuizAi('journey', { lang: jr.lang, target: u.id, count: 15 }, `Draft 15 more ${jr.lang} questions for “${u.title}” with Claude? They wait here for your review.`) }, 'Write 15 more with Claude'),
+      h('button', { class: 'btn', disabled: running || oldServer, title: 'Match, put in order, sort, odd one out and tap all, about this unit', onclick: () => runQuizAi('journey', { lang: jr.lang, target: u.id, count: 6, cat: 'puzzles' }, `Draft 6 ${jr.lang} puzzles for “${u.title}” with Claude? They wait here for your review.`) }, 'Write 6 puzzles with Claude')),
     jr.question?.unit === u.id ? questionForm(u) : null,
     h('table', {}, u.q.map((id) => {
       const own = p.questions[id], x = own ?? J.texts[id];
@@ -2948,7 +2962,10 @@ async function quizJourneyTab(running) {
         h('td', { style: 'text-align:end;white-space:nowrap' },
           own ? h('button', { class: 'btn', onclick: () => { jr.question = { unit: u.id, id, c: own.c, q: own.q, a: own.a, w: [...own.w] }; render(); } }, 'Edit') : null, ' ',
           h('button', { class: 'btn danger', onclick: () => { if (!own || confirm(`Delete this question for good?\n${own.q}`)) journeySave({ op: 'remove', unit: u.id, id }, own ? 'Deleted' : 'Taken off the path'); } }, own ? 'Delete' : 'Remove')));
-    })), picker(u));
+    })),
+    u.p?.length ? h('div', { style: 'margin-top:12px' }, h('b', {}, `${u.p.length} puzzles`), h('table', {}, u.p.map((z) => puzzleRow(p.puzzles?.[z] ?? { k: '?', q: 'missing' }, h('span', { class: 'meta' }, z),
+      h('td', { style: 'text-align:end' }, h('button', { class: 'btn danger', onclick: () => { if (confirm('Delete this puzzle for good?')) journeySave({ op: 'unpuzzle', unit: u.id, id: z }, 'Deleted'); } }, 'Delete')))))) : null,
+    picker(u));
 
   const arrows = (kind, id, i, n) => [
     h('button', { class: 'btn', disabled: i === 0, title: 'Earlier', 'aria-label': 'Earlier', onclick: () => journeySave({ op: 'move', kind, id, by: -1 }, 'Moved') }, '↑'),
@@ -2980,7 +2997,10 @@ async function quizJourneyTab(running) {
         h('h3', { style: 'margin:0;cursor:pointer', dir: 'auto', onclick: toggle }, `${i + 1}. ${c.icon} ${c.title}`),
         c.home ? h('span', { class: 'pill' }, 'own culture') : null, c.hidden ? h('span', { class: 'pill' }, 'hidden') : null,
         h('span', { class: 'meta', style: 'margin:0' }, `${c.units.length} units · ${c.units.reduce((n, u) => n + u.q.length, 0)} questions`), low ? h('span', { class: 'pill warn' }, `${low} short`) : null,
-        h('span', { style: 'margin-inline-start:auto' }), ...arrows('chapter', c.id, i, p.chapters.length),
+        c.units.some((u) => u.p?.length) ? h('span', { class: 'pill' }, `${c.units.reduce((n, u) => n + (u.p?.length ?? 0), 0)} puzzles`) : null,
+        h('span', { style: 'margin-inline-start:auto' }),
+        h('button', { class: 'btn', disabled: running || oldServer || !c.units.length, title: 'Match, put in order, sort, odd one out and tap all, about each unit’s subject', onclick: () => runQuizAi('journey', { lang: jr.lang, target: c.id, count: 6, cat: 'puzzles' }, `Draft 6 ${jr.lang} puzzles for each unit of “${c.title}” with Claude? They wait here for your review.`) }, '🧩 Write puzzles'),
+        ...arrows('chapter', c.id, i, p.chapters.length),
         h('button', { class: 'btn', onclick: () => { jr.edit = { kind: 'chapter', id: c.id, title: c.title, icon: c.icon, color: c.color, home: !!c.home, cats: [...(c.cats ?? [])] }; render(); } }, 'Edit'), ...hideOrDelete('chapter', c)),
       jr.edit?.kind === 'chapter' && jr.edit.id === c.id ? editor() : null,
       open ? h('div', { class: 'list', style: 'margin-top:10px' }, c.units.flatMap((u, k) => unitRow(c, u, k)),
@@ -2988,21 +3008,52 @@ async function quizJourneyTab(running) {
       jr.edit?.kind === 'unit' && !jr.edit.id && jr.edit.chapter === c.id ? editor() : null);
   });
 
+  const draftProblems = (d) => (d.problems?.length ? h('details', { style: 'margin:6px 0' }, h('summary', { class: 'bad', style: 'cursor:pointer' }, `${d.problems.length} thing(s) to check`), d.problems.map((x) => h('div', { class: 'meta', dir: 'auto' }, x))) : null);
+
+  // A whole chapter drafted by Claude: units and questions can be left out before accepting.
+  const chapterDraft = (d) => {
+    const st = (jr.draft[`${d.lang}/${d.file}`] ??= { off: new Set(), open: new Set([0]) });
+    const known = new Map(p.chapters.flatMap((x) => x.units.map((u) => [u.id, u])));
+    const c = d.chapter ?? { icon: '🧩', title: p.chapters.find((x) => x.units.some((u) => u.id === d.units[0]?.unit))?.title ?? '', color: 'var(--accent)' };
+    const units = (d.units ?? []).map((u) => (d.chapter ? u : { ...known.get(u.unit), cat: known.get(u.unit)?.cat ?? '', title: known.get(u.unit)?.title ?? u.unit, icon: known.get(u.unit)?.icon ?? '', questions: u.questions, bank: u.bank, puzzles: u.puzzles }));
+    const box = (key) => h('input', { type: 'checkbox', checked: !st.off.has(key), onchange: (e) => { if (e.target.checked) st.off.delete(key); else st.off.add(key); render(); } });
+    const picks = units.map((u, i) => ({ i, questions: (u.questions ?? []).map((_, k) => k).filter((k) => !st.off.has(`${i}:${k}`)), bank: (u.bank ?? []).filter((q) => !st.off.has(`${i}:${q}`)), puzzles: (u.puzzles ?? []).map((_, k) => k).filter((k) => !st.off.has(`${i}:z${k}`)) })).filter((x) => !st.off.has(`u${x.i}`));
+    const total = picks.reduce((n, x) => n + x.questions.length + x.bank.length, 0);
+    return h('div', { class: 'card', style: `margin-top:12px;border-color:var(--accent);border-inline-start:6px solid ${c.color}` },
+      h('div', { class: 'toolbar' }, h('span', { class: 'pill warn' }, 'draft'), h('h3', { style: 'margin:0', dir: 'auto' }, d.chapter ? `New chapter: ${c.icon} ${c.title}` : `${c.icon} Puzzles for ${c.title}`), c.home ? h('span', { class: 'pill' }, 'own culture') : null,
+        h('span', { class: 'meta', style: 'margin:0' }, `${picks.length} units · ${d.chapter ? `${picks.length * 8} stops · ${total} questions · ` : ''}${picks.reduce((n, x) => n + x.puzzles.length, 0)} puzzles ticked`),
+        h('span', { style: 'margin-inline-start:auto' }),
+        h('button', { class: 'btn primary', disabled: running || !picks.length || oldServer, onclick: () => journeySave({ op: 'draft', file: d.file, accept: true, units: picks }, d.chapter ? 'Chapter added to the path' : 'Puzzles added', (out) => jr.open.add(out.id)) }, 'Accept the ticked ones'),
+        h('button', { class: 'btn danger', disabled: running, onclick: () => { if (confirm('Throw this whole chapter draft away?')) journeySave({ op: 'draft', file: d.file }, 'Draft thrown away'); } }, 'Discard')),
+      d.note ? h('div', { class: 'meta', dir: 'auto' }, d.note) : null, draftProblems(d),
+      units.map((u, i) => {
+        const open = st.open.has(i), on = picks.find((x) => x.i === i), n = on ? on.questions.length + on.bank.length : 0;
+        const toggle = () => { if (open) st.open.delete(i); else st.open.add(i); render(); };
+        return h('div', { style: `margin-top:8px;${on ? '' : 'opacity:.55'}` },
+          h('div', { class: 'toolbar', style: 'margin:0' }, box(`u${i}`), h('button', { class: 'btn', onclick: toggle, 'aria-expanded': open }, open ? '▾' : '▸'),
+            h('b', { style: 'cursor:pointer', dir: 'auto', onclick: toggle }, `${u.icon} ${u.title}`), h('span', { class: 'meta', style: 'margin:0' }, JOURNEY_CATS[u.cat] ?? u.cat),
+            d.chapter ? h('span', { class: `pill ${!on ? '' : n < JOURNEY_MIN ? 'bad' : n < JOURNEY_LOW ? 'warn' : 'ok'}` }, `${n} questions`) : null, u.puzzles?.length ? h('span', { class: 'pill' }, `${on?.puzzles.length ?? 0} puzzles`) : null),
+          open ? h('table', {}, (u.puzzles ?? []).map((z, k) => puzzleRow(z, box(`${i}:z${k}`))), (u.questions ?? []).map((q, k) => h('tr', {}, h('td', {}, box(`${i}:${k}`)), h('td', { dir: 'auto' }, q.q), h('td', { dir: 'auto' }, h('b', {}, q.a), h('div', { class: 'meta', dir: 'auto' }, (q.w ?? []).join(' · '))))),
+            (u.bank ?? []).map((id) => h('tr', {}, h('td', {}, box(`${i}:${id}`)), h('td', { dir: 'auto' }, J.texts[id]?.q ?? id), h('td', { dir: 'auto' }, h('b', {}, J.texts[id]?.a ?? ''), h('span', { class: 'meta' }, ` ${id}, from the bank`))))) : null);
+      }));
+  };
+
   // Claude's drafts: each question can be left out before accepting.
   const drafts = J.drafts.map((d) => {
     if (d.error) return h('div', { class: 'card bad', style: 'margin-top:12px' }, `${d.file}: ${d.error} `, h('button', { class: 'btn danger', onclick: () => { if (confirm(`Delete the draft ${d.file}?`)) journeySave({ op: 'draft', file: d.file }, 'Draft deleted'); } }, 'Delete'));
+    if (d.chapter || d.units) return chapterDraft(d);
     const st = (jr.draft[`${d.lang}/${d.file}`] ??= { off: new Set(), chapter: d.new?.chapter && p.chapters.some((c) => c.id === d.new.chapter) ? d.new.chapter : p.chapters[0].id });
     const target = p.chapters.flatMap((c) => c.units).find((u) => u.id === d.unit);
     const box = (key) => h('input', { type: 'checkbox', checked: !st.off.has(key), onchange: (e) => { if (e.target.checked) st.off.delete(key); else st.off.add(key); } });
     const questions = d.questions ?? [], bank = d.bank ?? [];
     return h('div', { class: 'card', style: 'margin-top:12px;border-color:var(--accent)' },
-      h('div', { class: 'toolbar' }, h('span', { class: 'pill warn' }, 'draft'), h('h3', { style: 'margin:0', dir: 'auto' }, d.new ? `New unit: ${d.new.icon} ${d.new.title}` : `More for ${target ? `${target.icon} ${target.title}` : d.unit}`),
+      h('div', { class: 'toolbar' }, h('span', { class: 'pill warn' }, 'draft'), h('h3', { style: 'margin:0', dir: 'auto' }, d.new ? `New unit: ${d.new.icon} ${d.new.title}` : `${d.puzzles?.length && !d.questions?.length && !d.bank?.length ? 'Puzzles' : 'More'} for ${target ? `${target.icon} ${target.title}` : d.unit}`),
         d.new ? [h('span', { class: 'meta', style: 'margin:0' }, 'in'), select(st, 'chapter', chapterOptions)] : null,
         h('span', { style: 'margin-inline-start:auto' }),
-        h('button', { class: 'btn primary', onclick: () => journeySave({ op: 'draft', file: d.file, accept: true, chapter: st.chapter, questions: questions.map((_, i) => i).filter((i) => !st.off.has(i)), bank: bank.filter((q) => !st.off.has(q)) }, 'Added to the path', (out) => { jr.unit = out.id; jr.open.add(d.new ? st.chapter : p.chapters.find((c) => c.units.some((u) => u.id === d.unit))?.id); }) }, 'Accept the ticked ones'),
+        h('button', { class: 'btn primary', disabled: oldServer, onclick: () => journeySave({ op: 'draft', file: d.file, accept: true, chapter: st.chapter, questions: questions.map((_, i) => i).filter((i) => !st.off.has(i)), bank: bank.filter((q) => !st.off.has(q)), puzzles: (d.puzzles ?? []).map((_, i) => i).filter((i) => !st.off.has(`z${i}`)) }, 'Added to the path', (out) => { jr.unit = out.id; jr.open.add(d.new ? st.chapter : p.chapters.find((c) => c.units.some((u) => u.id === d.unit))?.id); }) }, 'Accept the ticked ones'),
         h('button', { class: 'btn danger', onclick: () => { if (confirm('Throw this draft away?')) journeySave({ op: 'draft', file: d.file }, 'Draft thrown away'); } }, 'Discard')),
-      d.note ? h('div', { class: 'meta', dir: 'auto' }, d.note) : null,
-      h('table', {}, questions.map((q, i) => h('tr', {}, h('td', {}, box(i)), h('td', { dir: 'auto' }, q.q), h('td', { dir: 'auto' }, h('b', {}, q.a), h('div', { class: 'meta', dir: 'auto' }, (q.w ?? []).join(' · '))))),
+      d.note ? h('div', { class: 'meta', dir: 'auto' }, d.note) : null, draftProblems(d),
+      h('table', {}, (d.puzzles ?? []).map((z, i) => puzzleRow(z, box(`z${i}`))), questions.map((q, i) => h('tr', {}, h('td', {}, box(i)), h('td', { dir: 'auto' }, q.q), h('td', { dir: 'auto' }, h('b', {}, q.a), h('div', { class: 'meta', dir: 'auto' }, (q.w ?? []).join(' · '))))),
         bank.map((id) => h('tr', {}, h('td', {}, box(id)), h('td', { dir: 'auto' }, J.texts[id]?.q ?? id), h('td', { dir: 'auto' }, h('b', {}, J.texts[id]?.a ?? ''), h('span', { class: 'meta' }, `${id}, from the bank`))))));
   });
 
@@ -3019,7 +3070,35 @@ async function quizJourneyTab(running) {
       h('button', { class: 'btn', title: 'Interactive session: you approve tools and can steer it', onclick: () => (jr.topic.trim() ? ask('terminal') : toast('Type a topic first', true)) }, 'Open in Terminal')),
     h('div', { class: 'meta' }, 'Claude writes in that language for people of that culture, and uses fitting bank questions too. The draft appears above the chapters for you to accept or discard.'));
 
-  return h('div', {}, head, add, drafts, chapters);
+  // Longer path: Claude suggests chapters, the user picks one, Claude writes it as a draft.
+  const job = running ? siteJob.job?.mode : '';
+  const suggest = (where) => runQuizAi('journey-ideas', { lang: jr.lang, topic: jr.wish.trim(), count: Number(jr.ideas) || 5 }, `Ask Claude for ${Number(jr.ideas) || 5} chapter ideas for the ${jr.lang} path? You pick which ones get written.`, where);
+  const writeChapter = (input, title, where) => runQuizAi('journey-chapter', { lang: jr.lang, count: 15, ...input }, `Write the ${jr.lang} chapter “${title}” with Claude: all its units, with new questions and ones from the bank? It can take a while. It waits here for your review; nothing is published.`, where);
+  const ideas = J.ideas.map((x) => {
+    const drafted = J.drafts.some((d) => d.idea === x.id);
+    return h('div', { class: 'row', style: `border-inline-start:6px solid ${/^#[0-9a-f]{6}$/i.test(x.color) ? x.color : 'transparent'}` },
+      h('span', { style: 'font-size:22px' }, x.icon),
+      h('div', { class: 'body' },
+        h('div', { class: 'title', dir: 'auto' }, x.title, ' ', x.home ? h('span', { class: 'pill' }, 'own culture') : null, drafted ? h('span', { class: 'pill warn' }, 'draft below') : null),
+        x.why ? h('div', { class: 'meta', dir: 'auto' }, x.why) : null,
+        h('div', { style: 'margin-top:4px;display:flex;flex-wrap:wrap;gap:6px' }, x.units.map((u) => h('span', { class: 'pill', dir: 'auto', title: u.about ?? '' }, `${u.icon} ${u.title}`)))),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn primary', disabled: running || drafted, onclick: () => writeChapter({ target: x.id }, x.title) }, 'Write this chapter'),
+        h('button', { class: 'btn', disabled: running, onclick: () => journeySave({ op: 'idea', id: x.id }, 'Idea dismissed') }, 'Dismiss')));
+  });
+  const longer = h('div', { class: 'card', style: 'margin-top:12px' },
+    h('div', { class: 'toolbar' }, h('h3', { style: 'margin:0' }, `Make the ${jr.lang} path longer`),
+      h('span', { class: 'meta', style: 'margin:0' }, 'A chapter of 5 units adds 40 stops.')),
+    h('div', { class: 'toolbar', style: 'margin-bottom:4px' },
+      input(jr, 'wish', { placeholder: 'Optional wishes, e.g. the sea, inventions, more sport', style: 'min-width:300px;flex:1', maxlength: 200, disabled: running }),
+      h('input', { type: 'number', min: 1, max: 10, value: jr.ideas, style: 'width:64px', title: 'How many ideas', disabled: running, oninput: (e) => { jr.ideas = e.target.value; } }),
+      h('button', { class: 'btn primary', disabled: running, onclick: () => suggest('run') }, job === 'quiz:ai-journey-ideas' ? 'Thinking…' : 'Suggest chapters with Claude'),
+      h('button', { class: 'btn', disabled: running, title: 'Skip the ideas: write one chapter about what you typed', onclick: () => (jr.wish.trim() ? writeChapter({ topic: jr.wish.trim() }, jr.wish.trim()) : toast('Type the chapter’s topic first', true)) }, job === 'quiz:ai-journey-chapter' ? 'Writing a chapter…' : 'Write a chapter about this')),
+    h('div', { class: 'meta' }, 'Suggestions stay here until you write or dismiss them. A written chapter appears below as a draft: untick what you don’t want, then accept.'),
+    ideas.length ? h('div', { class: 'list', style: 'margin-top:10px' }, ideas) : null);
+
+  const restart = oldServer ? h('div', { class: 'card bad', style: 'margin-top:12px' }, 'Restart the admin (stop it, then bun run admin) before changing the Journey: this one runs older code that would lose the chapters’ puzzles.') : null;
+  return h('div', {}, head, restart, longer, add, drafts, chapters);
 }
 
 // ── Languages

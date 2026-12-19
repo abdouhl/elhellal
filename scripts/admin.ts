@@ -2977,16 +2977,27 @@ async function quizPacks() {
 
 // ─── Journey: the iOS app's path per language (../elhellal-quiz-ios/journey/<lang>.json) ───
 const JOURNEY_DIR = path.join(QUIZ_IOS, 'journey');
-const JOURNEY_LANGS = ['en', 'ar', 'fr', 'es', 'ja', 'zh'];
+const JOURNEY_LANGS = ['en', 'ar', 'fr', 'es', 'ja', 'zh', 'de', 'pt', 'ko', 'it', 'ru', 'tr', 'nl', 'pl'];
 const JOURNEY_CATS = ['geo', 'sci', 'hist', 'gen', 'lit', 'lang', 'flag', 'face', 'place', 'year'];
 interface JourneyOwn { c: string; q: string; a: string; w: string[] }
-interface JourneyUnit { id: string; title: string; icon: string; cat: string; hidden?: boolean; q: string[] }
+/** A match, order, sort, odd-one-out or tap-all puzzle (the Puzzle type of the app repo's build-journey.ts, which checks it). */
+type JourneyPuzzle = { k: string; q: string } & Record<string, unknown>;
+interface JourneyUnit { id: string; title: string; icon: string; cat: string; hidden?: boolean; q: string[]; p?: string[] }
 interface JourneyChapter { id: string; title: string; icon: string; color: string; home?: boolean; hidden?: boolean; cats?: string[]; units: JourneyUnit[] }
-interface JourneyPath { lang: string; next?: number; chapters: JourneyChapter[]; questions: Record<string, JourneyOwn> }
-interface JourneyDraft { lang: string; note?: string; unit?: string; new?: { chapter?: string; title: string; icon: string; cat: string }; bank?: string[]; questions?: JourneyOwn[] }
+interface JourneyPath { lang: string; next?: number; chapters: JourneyChapter[]; questions: Record<string, JourneyOwn>; puzzles?: Record<string, JourneyPuzzle>; nextPuzzle?: number }
+interface JourneyDraftUnit { unit?: string; title: string; icon: string; cat: string; bank?: string[]; questions?: JourneyOwn[]; puzzles?: JourneyPuzzle[] }
+interface JourneyDraft {
+    lang: string; note?: string; unit?: string; new?: { chapter?: string; title: string; icon: string; cat: string }; bank?: string[]; questions?: JourneyOwn[]; puzzles?: JourneyPuzzle[];
+    /** A whole new chapter (the /journey-chapter skill), and the idea it was written from. */
+    chapter?: Omit<JourneyChapter, 'id' | 'units'>; units?: JourneyDraftUnit[]; idea?: string;
+}
+/** A chapter Claude suggested (journey/ideas/<lang>.json), not written yet. */
+interface JourneyIdea { id: string; title: string; icon: string; color: string; home?: boolean; cats?: string[]; why?: string; units: { title: string; icon: string; cat: string; about?: string }[] }
 interface JourneyTools {
     format(p: JourneyPath): string;
     nextOwn(p: JourneyPath): number;
+    nextPuzzle(p: JourneyPath): number;
+    checkDraft(d: JourneyDraft, p: JourneyPath, lang: string): string[];
     check(p: JourneyPath, lang: string): { errors: string[]; warnings: string[]; chapters: number; units: number; stops: number; questions: number; own: number };
 }
 /** The app repo's own checks and file format, so the admin and the build never disagree. */
@@ -3021,12 +3032,22 @@ function journeyDrafts(lang: string) {
     });
 }
 
+const ideasFile = (lang: string) => path.join(JOURNEY_DIR, `ideas/${lang}.json`);
+function journeyIdeas(lang: string): JourneyIdea[] {
+    const ideas = (readPath(ideasFile(lang)) as unknown as { ideas?: JourneyIdea[] } | null)?.ideas;
+    return (Array.isArray(ideas) ? ideas : []).filter((x) => x && /^[a-z0-9-]{1,60}$/.test(x.id) && x.title && Array.isArray(x.units));
+}
+function dropIdea(lang: string, id: string) {
+    const left = journeyIdeas(lang).filter((x) => x.id !== id);
+    if (fs.existsSync(ideasFile(lang))) fs.writeFileSync(ideasFile(lang), JSON.stringify({ lang, ideas: left }, null, 2) + '\n');
+}
+
 /** Whether what players would get (without hidden parts) differs from the last build. */
 function journeyChanged(p: JourneyPath, built: JourneyPath | null): boolean {
     if (!built) return true;
     const shown = (x: JourneyPath) => {
         const chapters = x.chapters.filter((c) => !c.hidden).map((c) => [c.id, c.title, c.icon, c.color, !!c.home, c.cats ?? [],
-            c.units.filter((u) => !u.hidden).map((u) => [u.id, u.title, u.icon, u.cat, u.q])] as const).filter((c) => c[6].length);
+            c.units.filter((u) => !u.hidden).map((u) => [u.id, u.title, u.icon, u.cat, u.q, (u.p ?? []).map((z) => x.puzzles?.[z])])] as const).filter((c) => c[6].length);
         return JSON.stringify([chapters, chapters.flatMap((c) => c[6].flatMap((u) => u[4] as string[])).filter((q) => q.startsWith('j')).map((q) => { const o = x.questions[q]; return o && [o.c, o.q, o.a, o.w]; })]);
     };
     return shown(p) !== shown(built);
@@ -3045,15 +3066,20 @@ async function quizJourney(params: URLSearchParams) {
         const p = journeySource(l), built = journeyBuilt(l), rep = tools.check(p, l);
         const published = (readPath(path.join(SITES.quiz!.dir, `public/app/journey/${l}.json`)) as { version?: string } | null)?.version ?? null;
         const status = rep.errors.length ? 'errors' : journeyChanged(p, built) ? 'changed' : published !== built!.version ? 'publish' : live == null ? 'published' : live[l] !== built!.version ? 'deploy' : 'live';
-        return { lang: l, units: rep.units, stops: rep.stops, questions: rep.questions, own: rep.own, errors: rep.errors.length, drafts: journeyDrafts(l).length, status };
+        return { lang: l, chapters: p.chapters.filter((c) => !c.hidden).length, units: rep.units, stops: rep.stops, questions: rep.questions, own: rep.own, errors: rep.errors.length, drafts: journeyDrafts(l).length, status };
     });
     const p = journeySource(lang), texts = journeyTexts(lang), built = journeyBuilt(lang);
     const used = new Set(p.chapters.flatMap((c) => c.units.flatMap((u) => u.q)));
-    const drafts = journeyDrafts(lang);
-    for (const d of drafts) for (const q of ('bank' in d && d.bank) || []) used.add(q);
+    const drafts = journeyDrafts(lang).map((d) => {
+        if ('error' in d) return d;
+        try {
+            for (const q of [...(d.bank ?? []), ...(d.units ?? []).flatMap((u) => u.bank ?? [])]) used.add(q);
+            return { ...d, problems: tools.checkDraft(d, p, lang) };
+        } catch { return { file: d.file, error: 'not a valid draft file' }; }
+    });
     const shipped = new Set((built?.chapters ?? []).flatMap((c) => [c.id, ...c.units.map((u) => u.id)]));
     return {
-        langs, lang, path: p, drafts, cats: JOURNEY_CATS,
+        langs, lang, path: p, drafts, ideas: journeyIdeas(lang), puzzles: true, cats: JOURNEY_CATS,
         report: tools.check(p, lang),
         texts: Object.fromEntries([...used].flatMap((q) => { const x = texts.get(q); return x ? [[q, { c: x.c, q: x.q, a: x.a }]] : []; })),
         shipped: [...shipped],
@@ -3091,6 +3117,20 @@ async function saveJourney(body: Body) {
     const shipped = () => new Set((journeyBuilt(lang)?.chapters ?? []).flatMap((c) => [c.id, ...c.units.map((u) => u.id)]));
     /** A new id: never one that exists now or ever shipped. The time makes it unlike any deleted one. */
     const newId = (kind: string) => `${lang}-${kind}-${Date.now().toString(36)}`;
+    /** What was ticked in one unit of a draft. Bank questions already on the path stay where they are. */
+    const fill = (u: JourneyUnit, d: { questions?: JourneyOwn[]; bank?: string[]; puzzles?: JourneyPuzzle[] }, pick: { questions?: unknown; bank?: unknown; puzzles?: unknown }) => {
+        const ticked = new Set((Array.isArray(pick.puzzles) ? pick.puzzles : []).map(Number));
+        for (const [i, z] of (d.puzzles ?? []).entries()) {
+            if (!ticked.has(i)) continue;
+            const id = `z${tools.nextPuzzle(p)}`;
+            (p.puzzles ??= {})[id] = z;
+            (u.p ??= []).push(id);
+        }
+        const picked = new Set((Array.isArray(pick.questions) ? pick.questions : []).map(Number));
+        for (const [i, q] of (d.questions ?? []).entries()) if (picked.has(i)) own(u, q);
+        const placed = new Set(p.chapters.flatMap((c) => c.units.flatMap((x) => x.q)));
+        place(u, (Array.isArray(pick.bank) ? pick.bank : []).map(str).filter((q) => d.bank?.includes(q) && !placed.has(q)));
+    };
     const own = (u: JourneyUnit, raw: { c?: unknown; q?: unknown; a?: unknown; w?: unknown }) => {
         const [q, a, w] = checkAnswers('Question', raw.q, raw.a, raw.w);
         if (Object.values(p.questions).some((x) => x.q === q)) throw new HttpError(409, `The path already asks: ${q}`);
@@ -3145,6 +3185,8 @@ async function saveJourney(body: Body) {
             c.units = c.units.filter((x) => x !== u);
             p.next = tools.nextOwn(p);
             for (const q of u.q) delete p.questions[q];
+            p.nextPuzzle = tools.nextPuzzle(p);
+            for (const z of u.p ?? []) delete p.puzzles?.[z];
         }
     } else if (op === 'place') {
         place(unitOf(body.unit).u, body.ids);
@@ -3153,6 +3195,11 @@ async function saveJourney(body: Body) {
         u.q = u.q.filter((q) => q !== str(body.id));
         p.next = tools.nextOwn(p);
         delete p.questions[str(body.id)];
+    } else if (op === 'unpuzzle') {
+        const { u } = unitOf(body.unit);
+        u.p = (u.p ?? []).filter((z) => z !== str(body.id));
+        p.nextPuzzle = tools.nextPuzzle(p);
+        delete p.puzzles?.[str(body.id)];
     } else if (op === 'own') {
         const { u } = unitOf(body.unit);
         const raw = (body.question ?? {}) as Body;
@@ -3167,22 +3214,52 @@ async function saveJourney(body: Body) {
         if (!draft) throw new HttpError(404, 'Draft not found');
         if (body.accept) {
             if ('error' in draft) throw new HttpError(400, 'This draft file is not valid');
-            const picked = new Set((Array.isArray(body.questions) ? body.questions : []).map(Number));
-            let u: JourneyUnit;
-            if (draft.new) {
+            let u: JourneyUnit | undefined;
+            if (draft.units && !draft.chapter) {
+                // Puzzles for several units already on the path.
+                for (const pick of (Array.isArray(body.units) ? body.units : []) as Body[]) {
+                    const d = draft.units[Number(pick.i)];
+                    if (!d) throw new HttpError(400, 'The draft changed: refresh and try again');
+                    const at = unitOf(d.unit);
+                    fill(at.u, d, pick);
+                    id = at.c.id;
+                }
+                if (!id) throw new HttpError(400, 'Tick at least one unit');
+            } else if (draft.chapter) {
+                const { title, icon, color, home, cats } = draft.chapter;
+                if (!/^#[0-9a-f]{6}$/i.test(str(color))) throw new HttpError(400, 'The draft\'s colour must be #RRGGBB');
+                const c: JourneyChapter = { id: newId('c'), title: line(title, 'Title', 60), icon: line(icon, 'Icon', 12), color, home: !!home || undefined, cats: (cats ?? []).map(topic), units: [] };
+                // Chapters about the language's own culture stay together, before the world's.
+                const last = p.chapters.findLastIndex((x) => x.home);
+                p.chapters.splice(c.home ? last + 1 : p.chapters.length, 0, c);
+                for (const pick of (Array.isArray(body.units) ? body.units : []) as Body[]) {
+                    const d = draft.units?.[Number(pick.i)];
+                    if (!d) throw new HttpError(400, 'The draft changed: refresh and try again');
+                    const x: JourneyUnit = { id: `${newId('u')}-${Number(pick.i) + 1}`, title: line(d.title, 'Title', 60), icon: line(d.icon, 'Icon', 12), cat: topic(d.cat), q: [] };
+                    c.units.push(x);
+                    fill(x, d, pick);
+                    if (!x.q.length) throw new HttpError(400, `“${x.title}” has no question ticked: untick the unit to leave it out`);
+                }
+                if (!c.units.length) throw new HttpError(400, 'Tick at least one unit');
+                id = c.id;
+                u = c.units[0]!;
+            } else if (draft.new) {
                 const to = p.chapters.find((c) => c.id === str(body.chapter || draft.new!.chapter)) ?? p.chapters[0]!;
                 u = { id: newId('u'), title: line(draft.new.title, 'Title', 60), icon: line(draft.new.icon, 'Icon', 12), cat: topic(draft.new.cat), q: [] };
                 to.units.push(u);
                 id = u.id;
             } else { u = unitOf(draft.unit).u; id = u.id; }
-            for (const [i, q] of (draft.questions ?? []).entries()) if (picked.has(i)) own(u, q);
-            const placed = new Set(p.chapters.flatMap((c) => c.units.flatMap((x) => x.q)));
-            place(u, (Array.isArray(body.bank) ? body.bank : []).map(str).filter((q) => !placed.has(q)));
+            if (!draft.units && u) fill(u, draft, body);
         }
         const rep = tools.check(p, lang);
         if (rep.errors.length) throw new HttpError(400, rep.errors[0]!);
         fs.writeFileSync(path.join(JOURNEY_DIR, `${lang}.json`), tools.format(p));
         fs.unlinkSync(path.join(JOURNEY_DIR, 'drafts', draft.file));
+        // An accepted idea is done; after a discarded draft it can be written again.
+        if (body.accept && 'idea' in draft && draft.idea) dropIdea(lang, draft.idea);
+        return { id };
+    } else if (op === 'idea') {
+        dropIdea(lang, str(body.id));
         return { id };
     } else throw new HttpError(400, `Unknown change ${op}`);
     const rep = tools.check(p, lang);
@@ -3399,12 +3476,29 @@ const AI_TASKS: Record<string, Record<string, AiTask>> = {
             prompt: (x) => {
                 const lang = journeyLang(x.lang);
                 if (x.target) {
-                    if (!journeySource(lang).chapters.some((c) => c.units.some((u) => u.id === x.target))) throw new HttpError(404, `Unit ${x.target} not found`);
+                    if (!journeySource(lang).chapters.some((c) => (x.cat === 'puzzles' && c.id === x.target) || c.units.some((u) => u.id === x.target))) throw new HttpError(404, `Unit ${x.target} not found`);
+                    if (x.cat === 'puzzles') return `/journey-unit ${lang} puzzles ${x.target} --count ${Math.min(12, x.count)}`;
                     return `/journey-unit ${lang} more ${x.target}${x.topic ? ` ${x.topic}` : ''} --count ${x.count}`;
                 }
                 if (!x.topic) throw new HttpError(400, 'Type a topic for the unit');
                 const chapter = journeySource(lang).chapters.find((c) => c.id === x.name)?.id;
                 return `/journey-unit ${lang} new ${x.topic}${chapter ? ` --chapter ${chapter}` : ''} --count ${x.count}`;
+            },
+        },
+        // ../elhellal-quiz-ios/.claude/skills/journey-chapter: chapter ideas (journey/ideas/<lang>.json), then one as a draft.
+        'journey-ideas': {
+            label: 'Suggest Journey chapters',
+            dir: QUIZ_IOS,
+            prompt: (x) => `/journey-chapter ${journeyLang(x.lang)} suggest --count ${Math.min(10, x.count)}${x.topic ? ` ${x.topic}` : ''}`,
+        },
+        'journey-chapter': {
+            label: 'Write a Journey chapter',
+            dir: QUIZ_IOS,
+            prompt: (x) => {
+                const lang = journeyLang(x.lang);
+                if (x.target && !journeyIdeas(lang).some((i) => i.id === x.target)) throw new HttpError(404, `Idea ${x.target} not found`);
+                if (!x.target && !x.topic) throw new HttpError(400, 'Type a topic for the chapter');
+                return `/journey-chapter ${lang} write ${x.target ? `--idea ${x.target}` : x.topic} --count ${Math.min(40, x.count)}`;
             },
         },
         questions: { label: 'Generate questions', prompt: (x) => `/add-questions ${x.count} ${x.cat || 'any'}${x.topic ? ` ${x.topic}` : ''}` },
@@ -3469,7 +3563,7 @@ function runAi(body: Body) {
     const input: AiInput = {
         count: Math.min(200, Math.max(1, Math.round(count || 5))),
         target: text(i.target),
-        cat: QUIZ_CATS.includes(str(i.cat)) ? str(i.cat) : '',
+        cat: QUIZ_CATS.includes(str(i.cat)) || (taskName === 'journey' && i.cat === 'puzzles') ? str(i.cat) : '',
         topic: text(i.topic),
         lang: text(i.lang, 2).toLowerCase(),
         name: text(i.name, 40),
