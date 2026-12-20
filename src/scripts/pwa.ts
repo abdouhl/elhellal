@@ -23,7 +23,7 @@ import { getBookmarks } from '../utils/bookmarks';
 import { currentSubscription, pushSupport, subscribe } from '../lib/push-client';
 import { hideBanner, isIos, isStandalone, onInstallPageLoad, setupInstall, trackPwaEvent } from './pwa-install';
 import { readInstallState, rememberRecent, updateInstallState } from './pwa-store';
-import { PLACEHOLDER_IMAGE } from '../lib/images';
+import '../styles/text-cover.css';
 import { navigate } from 'astro:transitions/client';
 import './reading';
 
@@ -290,13 +290,10 @@ function setupAppShell() {
 const COVERS = '.card-cover img, .habit-card-cover img, .today-cover img, .related-cover img';
 
 function useFallback(img: HTMLImageElement) {
-    if (img.dataset.fallback) return;
-    img.dataset.fallback = '';
-    img.removeAttribute('srcset');
-    img.src = PLACEHOLDER_IMAGE;
+    img.parentElement?.classList.add('cover-art');
 }
 
-// A cover whose host is down or gone shows the placeholder, not an empty frame.
+// A cover whose host is down or gone shows the crescent backdrop, not an empty frame.
 document.addEventListener(
     'error',
     (e) => {

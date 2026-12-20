@@ -40,7 +40,7 @@ import {
 } from '../lib/reading';
 import { listingKey, listingShardOf, type ListingRecord } from '../lib/listing-page';
 import type { FeedCard } from '../lib/feed';
-import { PLACEHOLDER_IMAGE } from '../lib/images';
+import { isImageUrl } from '../lib/images';
 import { getBookmarks } from '../utils/bookmarks';
 import { isStandalone } from './pwa-install';
 import '../styles/reading.css';
@@ -357,8 +357,9 @@ function rowItem(href: string, title: string, image?: string, note?: string, pro
     const small = li.querySelector('small')!;
     if (note) small.textContent = note;
     else small.remove();
-    // A missing or broken cover shows the placeholder (pwa.ts), never an empty frame.
-    li.querySelector('img')!.src = image || PLACEHOLDER_IMAGE;
+    // A missing or broken cover shows the crescent backdrop (text-cover.css), never an empty frame.
+    if (isImageUrl(image)) li.querySelector('img')!.src = image;
+    else li.querySelector('.habit-card-cover')!.classList.add('cover-art');
     if (progress !== undefined) {
         const bar = document.createElement('span');
         bar.className = 'habit-progress';

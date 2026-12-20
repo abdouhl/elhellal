@@ -1,6 +1,5 @@
 import { getCollection } from 'astro:content';
 import { PERSONAS } from '../data/personal-blogs';
-import { getPlaceholderImage } from './placeholderImage';
 import { getPersonPosts, personOrigin } from './personPosts';
 import type { ArticleWithCategory } from '../types';
 
@@ -15,8 +14,7 @@ export async function getPersonalBlogFeedArticles(): Promise<ArticleWithCategory
                 id_str: post.slug,
                 title: post.data.title,
                 preview_text: post.data.description,
-                original_img_url:
-                    post.data.thumb || post.data.large || getPlaceholderImage(),
+                original_img_url: post.data.thumb || post.data.large,
                 screen_name: person.slug,
                 created_at: post.data.pubDate.toISOString().slice(0, 10),
                 slug: post.slug,
@@ -33,7 +31,7 @@ export async function getPersonalBlogFeedArticles(): Promise<ArticleWithCategory
         id_str: post.slug,
         title: post.data.title,
         preview_text: post.data.description,
-        original_img_url: post.data.thumb || post.data.large || getPlaceholderImage(),
+        original_img_url: post.data.thumb || post.data.large,
         screen_name: 'community',
         created_at: post.data.pubDate.toISOString().slice(0, 10),
         slug: post.slug,

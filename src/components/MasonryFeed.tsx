@@ -5,6 +5,8 @@ import EmptyState, { SearchIcon } from './EmptyState';
 import './CardsContainer.css';
 import './MasonryFeed.css';
 import { seededShuffle } from '../utils/sorting';
+import { isImageUrl } from '../lib/images';
+import { spreadTextCards } from '../lib/text-cover';
 import { isRecentlyAdded } from '../utils/dates';
 import { SHORT_READ_MINUTES } from '../lib/reading-time';
 import {
@@ -45,14 +47,20 @@ const SORT_TABS: Array<{ key: FeedSortTab; label: string }> = [
 /** "قراءة سريعة": cards whose original post is known to be short. */
 const isShort = (c: FeedCard) => !!c.min && c.min <= SHORT_READ_MINUTES;
 
+/** "اكتشف": shuffled, with the cards that have no picture spaced out. */
+const discoverOrder = (cards: FeedCard[], seed: number) =>
+    spreadTextCards(seededShuffle(cards, seed), (c) => isImageUrl(c.img), (c) => c.slug || c.title);
+
 type FeedItem =
     | { type: 'card'; key: string; order: number; card: FeedCard }
     | { type: 'ad'; key: string; order: number };
 
 // Rough card height in px, only used to pick the shortest column. Mirrors
-// Card.css: 16:9 cover, title wraps ~28 chars/line, author line.
+// Card.css: 16:9 cover, title wraps ~28 chars/line, author line. Without a
+// picture the title is the cover: ~28 larger chars/line plus its padding.
 function estimateHeight(item: FeedItem): number {
     if (item.type === 'ad') return 260;
+    if (!isImageUrl(item.card.img)) return 86 + Math.ceil(item.card.title.length / 28) * 31 + 38;
     const titleLines = Math.ceil(item.card.title.length / 28);
     return 180 + titleLines * 20 + 50;
 }
@@ -209,7 +217,7 @@ export default function MasonryFeed({ scope, total = 0, initialCards = [], cards
                         let rows = page;
                         // Page 0 of the default run starts with the initial cards already shown.
                         if (prev.nextPage + i === 0 && prev.items.length > 0) rows = rows.slice(prev.items.length);
-                        if (sort === 'random' && !filterNew) rows = seededShuffle(rows, seed + batch[i]!);
+                        if (sort === 'random' && !filterNew) rows = discoverOrder(rows, seed + batch[i]!);
                         if (filterNew) {
                             const fresh = rows.filter((c) => isRecentlyAdded(c.date, NEW_DAYS));
                             // Newest-first: once a page has an old card, later pages are older still
@@ -233,7 +241,7 @@ export default function MasonryFeed({ scope, total = 0, initialCards = [], cards
         const list = inlineItems ?? current.items;
         // A filtered set is small enough to sort here; plain sorts arrive in order.
         if (filterNew && sort === 'nameAsc') return [...list].sort(compareAlpha);
-        if (sort === 'random' && (inline || filterNew)) return seededShuffle(list, seed);
+        if (sort === 'random' && (inline || filterNew)) return discoverOrder(list, seed);
         return list;
     }, [inlineItems, current.items, filterNew, sort, inline, seed]);
 

@@ -57,6 +57,7 @@ import { fetchAuthorName, loadAuthorNames, saveAuthorNames } from './lib/author-
 import { readArticles, writeArticles } from '../src/lib/articles-store.ts';
 import { countWords, minutesForWords } from '../src/lib/reading-time.ts';
 import { blockedAuthors, blockedIds } from './lib/moderation.ts';
+import { firstBodyImage } from './lib/substack-cover.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -351,14 +352,14 @@ async function fetchArchive(substackUser: string, allExistingIds: Set<string>): 
 }
 
 /** Fetches the full body HTML of one post. Paywalled posts return truncated/empty body without an auth cookie. */
-async function fetchFullPostBody(substackUser: string, slug: string): Promise<string> {
+async function fetchFullPostBody(substackUser: string, slug: string): Promise<{ text: string; image: string }> {
     const res = await fetch(
         `https://${substackUser}.substack.com/api/v1/posts/${slug}`,
         { headers: FETCH_HEADERS, signal: AbortSignal.timeout(15000) },
     );
     if (!res.ok) throw new Error(`post ${res.status} ${res.statusText}`);
     const post = await res.json() as any;
-    return stripHtml(post.body_html || '');
+    return { text: stripHtml(post.body_html || ''), image: firstBodyImage(post.body_html) };
 }
 
 /** Returns every newsletter post for an author, with full body text where the post is free. */
@@ -370,11 +371,12 @@ async function getAllSubstackPosts(substackUser: string, allExistingIds: Set<str
     for (let i = 0; i < entries.length; i++) {
         const entry = entries[i]!;
         let fullContent = stripHtml(entry.description || '');
+        let bodyImage = '';
         const progress = `${i + 1}/${entries.length}`;
 
         if (entry.audience === 'everyone') {
             try {
-                fullContent = await fetchFullPostBody(substackUser, entry.slug);
+                ({ text: fullContent, image: bodyImage } = await fetchFullPostBody(substackUser, entry.slug));
                 console.log(`   📝 body ${progress}: ${entry.slug} (${fullContent.length} chars)`);
             } catch (e: any) {
                 console.log(`   ⚠️  body ${progress}: couldn't fetch ${entry.slug}: ${e.message}`);
@@ -391,7 +393,7 @@ async function getAllSubstackPosts(substackUser: string, allExistingIds: Set<str
             fullContent,
             link: entry.canonical_url,
             date: (entry.post_date || '').split('T')[0] || new Date().toISOString().split('T')[0]!,
-            image: entry.cover_image || '',
+            image: entry.cover_image || bodyImage,
             ...(entry.wordcount ? { words: entry.wordcount } : {}),
         });
     }
@@ -637,7 +639,7 @@ async function fetchPost(sub: string, slug: string): Promise<ImportItem> {
         fullContent,
         link: post.canonical_url,
         date: (post.post_date || '').split('T')[0] || new Date().toISOString().split('T')[0]!,
-        image: post.cover_image || '',
+        image: post.cover_image || firstBodyImage(post.body_html),
         ...(post.wordcount ? { words: post.wordcount } : {}),
     };
 }

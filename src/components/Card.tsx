@@ -1,9 +1,11 @@
 import './Card.css';
+import '../styles/text-cover.css';
+import type { CSSProperties } from 'react';
 import BookmarkButton from './BookmarkButton';
 import { isRecentlyAdded } from '../utils/dates';
-import { getPlaceholderImage } from '../utils/placeholderImage';
 import authorNames from '../data/author-names.json';
 import { CARD_SIZES, CARD_WIDTHS, isImageUrl, responsiveImage } from '../lib/images';
+import { textCoverVars } from '../lib/text-cover';
 import { minutesLabel } from '../lib/reading-time';
 import { NATIVE_BADGE, HOUSE_LABEL } from '../lib/native';
 
@@ -58,13 +60,28 @@ export default function Card({
     //const linkUrl = internalHref || (slug ? `/articles/${slug}` : href);
     const linkUrl = internalHref || (slug ? `/articles/${encodeURIComponent(slug)}/` : href);
     const isNew = isRecentlyAdded(dateAdded, 30);
-    const cover = responsiveImage(isImageUrl(image) ? image : getPlaceholderImage(), CARD_WIDTHS);
+    const cover = isImageUrl(image) ? responsiveImage(image, CARD_WIDTHS) : undefined;
+    const link = (
+        <a
+            href={linkUrl}
+            aria-label={`Read article: ${title}`}
+            onClick={() => {
+                window.dispatchEvent(new CustomEvent('articles:save-state'));
+            }}
+        >
+            <strong className={cover ? 'nu-c-helper-text nu-u-mt-1 nu-u-mb-1' : 'text-cover-title'}>{title}</strong>
+        </a>
+    );
 
     return (
-        <li className="link-card">
+        <li className={cover ? 'link-card' : 'link-card link-card-text'}>
             {typeof rank === 'number' && <span className="card-rank">{rank}</span>}
-            <div className="card-cover">
-                <img
+            {/* Without a picture the title itself is the cover (text-cover.css). */}
+            <div
+                className={cover ? 'card-cover' : 'card-cover text-cover'}
+                style={cover ? undefined : (textCoverVars(category || '', slug || title) as CSSProperties)}
+            >
+                {cover ? <img
                     src={cover.src}
                     srcSet={cover.srcset}
                     sizes={cover.srcset ? CARD_SIZES : undefined}
@@ -74,7 +91,7 @@ export default function Card({
                     fetchPriority={priority ? 'high' : eager ? 'auto' : 'low'}
                     width={640}
                     height={360}
-                />
+                /> : link}
                 <p className="distribution">
                     {native && (
                         <span className="tag tag-native" title={ai ? HOUSE_LABEL : NATIVE_BADGE}>
@@ -96,15 +113,7 @@ export default function Card({
                     )}
                 </p>
             </div>
-            <a
-                href={linkUrl}
-                aria-label={`Read article: ${title}`}
-                onClick={() => {
-                    window.dispatchEvent(new CustomEvent('articles:save-state'));
-                }}
-            >
-                <strong className="nu-c-helper-text nu-u-mt-1 nu-u-mb-1">{title}</strong>
-            </a>
+            {cover && link}
             {screen_name && (
                 <a href={authorHref || `/authors/${encodeURIComponent(screen_name)}/`} className="card-author">
                     {authorLabel || (authorNames as Record<string, string>)[screen_name] || `@${screen_name}`}

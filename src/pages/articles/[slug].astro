@@ -8,7 +8,8 @@ import AdUnit from "../../components/AdUnit.astro";
 import { getCollection } from "astro:content";
 import { PERSONAS, type PersonalBlogPerson } from "../../data/personal-blogs";
 import { getPersonPosts } from "../../utils/personPosts";
-import { getPlaceholderImage } from "../../utils/placeholderImage";
+import { textCoverStyle } from "../../lib/text-cover";
+import "../../styles/text-cover.css";
 import { ARTICLE_SHELL_SLUG } from "../../lib/article-page";
 import { clampTitle } from "../../lib/seo-text";
 import { shellMarkers } from "../../lib/shell-template";
@@ -45,7 +46,8 @@ const isShell = slug === ARTICLE_SHELL_SLUG;
 const { open, close, eachOpen, eachClose } = shellMarkers(isShell);
 const T = (name: string) => `{{${name}}}`;
 
-interface RelatedCard { href: string; image: string; title: string; author: string; category: string }
+/** image is empty when the article has no picture; coverStyle then colours its text cover */
+interface RelatedCard { href: string; image: string; coverStyle: string; title: string; author: string; category: string }
 
 interface ArticleView {
   seoTitle: string;
@@ -145,7 +147,7 @@ if (isShell) {
     xShareUrl: T("xShareUrl"),
     linkedinShareUrl: T("linkedinShareUrl"),
     redditShareUrl: T("redditShareUrl"),
-    related: [{ href: T(".href"), image: T(".image"), title: T(".title"), author: T(".author"), category: T(".category") }],
+    related: [{ href: T(".href"), image: T(".image"), coverStyle: T(".coverStyle"), title: T(".title"), author: T(".author"), category: T(".category") }],
     relatedHeading: "مقالات ذات صلة",
     sister: [],
     robots: T("robots"),
@@ -208,7 +210,7 @@ if (isShell) {
         redditShareUrl: `https://www.reddit.com/submit?url=${encodedCanonicalUrl}&title=${encodedShareText}`,
         related: otherPosts.map((p) => ({
           href: `/articles/${encodeURIComponent(p.slug)}/`,
-          image: resizeImage(p.data.large || p.data.thumb || getPlaceholderImage(), RELATED_WIDTH),
+          image: resizeImage(p.data.large || p.data.thumb || "", RELATED_WIDTH),
           title: p.data.title,
           author: person!.nameAr,
           category: person!.nameAr,
@@ -280,7 +282,7 @@ if (isShell) {
         redditShareUrl: `https://www.reddit.com/submit?url=${encodedCanonicalUrl}&title=${encodedShareText}`,
         related: sameCategory.map((p) => ({
           href: `/articles/${encodeURIComponent(p.slug)}/`,
-          image: resizeImage(p.data.large || p.data.thumb || getPlaceholderImage(), RELATED_WIDTH),
+          image: resizeImage(p.data.large || p.data.thumb || "", RELATED_WIDTH),
           title: p.data.title,
           author: p.data.author,
           category: categoryTitle(p.data.category),
@@ -742,7 +744,10 @@ import InstallCard from "../../components/InstallCard.astro";
             <Fragment set:html={eachOpen("related")} />
             {v.related.map((t) => (
               <a href={t.href} class="related-card">
-                <div class="related-cover">
+                {(isShell || t.image) && (
+                <Fragment>
+                <Fragment set:html={open(".image")} />
+                <div class="related-cover" style={t.coverStyle}>
                   <img
                     src={t.image}
                     alt={t.title}
@@ -751,12 +756,31 @@ import InstallCard from "../../components/InstallCard.astro";
                     height="225"
                     loading="lazy"
                     decoding="async"
-                    onerror="this.onerror=null;this.removeAttribute('srcset');this.src='/thumbs/placeholder.webp'"
+                    onerror="this.parentElement.classList.add('cover-art')"
                   />
                   <span class="related-tag">{t.category}</span>
                 </div>
+                <Fragment set:html={close(".image")} />
+                </Fragment>
+                )}
+                {(isShell || !t.image) && (
+                <Fragment>
+                <Fragment set:html={open("!.image")} />
+                <div class="related-cover text-cover" style={t.coverStyle}>
+                  <strong class="text-cover-title">{t.title}</strong>
+                  <span class="related-tag">{t.category}</span>
+                </div>
+                <Fragment set:html={close("!.image")} />
+                </Fragment>
+                )}
                 <div class="related-body">
+                  {(isShell || t.image) && (
+                  <Fragment>
+                  <Fragment set:html={open(".image")} />
                   <strong class="related-title">{t.title}</strong>
+                  <Fragment set:html={close(".image")} />
+                  </Fragment>
+                  )}
                   {t.author && (
                     <Fragment>
                       <Fragment set:html={open(".author")} />
@@ -1373,6 +1397,23 @@ import InstallCard from "../../components/InstallCard.astro";
       aspect-ratio: 16/9;
       overflow: hidden;
       background: #1a1a1a;
+    }
+    /* No picture: the title is the cover */
+    .related-cover.text-cover {
+      flex: 1;
+      aspect-ratio: auto;
+      min-height: 124px;
+      display: flex;
+      align-items: center;
+      padding: 14px 14px 36px;
+    }
+    .related-cover .text-cover-title {
+      font-size: 21px;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 5;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
     .related-img {
       width: 100%;

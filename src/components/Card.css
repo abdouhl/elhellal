@@ -106,6 +106,33 @@ span.tag-native {
     display: block;
 }
 
+/* No picture: the title is the cover, and the card is as tall as it needs */
+.card-cover.text-cover {
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.text-cover > a {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    min-height: 92px;
+    padding: 42px 18px 44px;
+    text-decoration: none;
+}
+
+.link-card .text-cover-title {
+    font-size: 25px;
+    line-height: 1.25;
+    font-weight: 700;
+    color: #f6f1e8;
+}
+
+.link-card-text .card-author {
+    padding-top: 10px;
+}
+
 /* Author name at bottom of card */
 .card-author {
     display: block;

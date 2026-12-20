@@ -32,7 +32,7 @@ export type SlugMap = Record<string, string[]>;*/}
 export interface Article {
     title: string;
     preview_text: string;
-    original_img_url?: string;
+    original_img_url?: string | undefined;
     profile_image_url_https?: string;
     id_str: string;
     screen_name: string;

@@ -1,0 +1,54 @@
+/* Covers for articles without a picture (src/lib/text-cover.ts). .text-cover
+   holds the title; .cover-art is the same backdrop with no text, for small
+   tiles whose title sits right below and for pictures that fail to load. */
+
+/* Markazi Text Bold, Arabic subset (Google Fonts, OFL). Only downloaded by
+   pages that show a text cover. */
+@font-face {
+    font-family: "Markazi Text";
+    src: url("/fonts/markazi-bold-arabic.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+.text-cover,
+.cover-art {
+    --tc-accent: hsl(var(--tc-hue, 32) 55% 62%);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse 90% 110% at 0% 0%, hsl(var(--tc-hue, 32) 50% 38% / 0.55), transparent 70%),
+        linear-gradient(150deg, hsl(var(--tc-hue, 32) 28% 15%), hsl(var(--tc-hue, 32) 22% 8%)) !important;
+}
+
+/* The crescent */
+.text-cover::before,
+.cover-art::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: var(--tc-x, 12%);
+    top: var(--tc-y, 8%);
+    height: 120%;
+    max-height: 240px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    box-shadow: inset -26px 6px 0 0 var(--tc-accent);
+    opacity: 0.16;
+    transform: rotate(var(--tc-turn, 20deg));
+}
+
+.cover-art > img {
+    visibility: hidden;
+}
+
+.text-cover-title {
+    font-family: "Markazi Text", "Geeza Pro", "Noto Naskh Arabic", "Times New Roman", serif;
+    font-weight: 700;
+    color: #f6f1e8;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
