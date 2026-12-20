@@ -2979,8 +2979,9 @@ async function quizPacks() {
 const JOURNEY_DIR = path.join(QUIZ_IOS, 'journey');
 const JOURNEY_LANGS = ['en', 'ar', 'fr', 'es', 'ja', 'zh', 'de', 'pt', 'ko', 'it', 'ru', 'tr', 'nl', 'pl'];
 const JOURNEY_CATS = ['geo', 'sci', 'hist', 'gen', 'lit', 'lang', 'flag', 'face', 'place', 'year'];
-interface JourneyOwn { c: string; q: string; a: string; w: string[] }
-/** A match, order, sort, odd-one-out or tap-all puzzle (the Puzzle type of the app repo's build-journey.ts, which checks it). */
+/** `img`, `credit`, `url`: the photo it's about, in the app. `photo`: in a draft, the Wikimedia Commons file to download when it's accepted. */
+interface JourneyOwn { c: string; q: string; a: string; w: string[]; img?: string; credit?: string; url?: string; photo?: string }
+/** A match, order, sort, odd-one-out, tap-all, word search or pick-the-flag puzzle (the Puzzle type of the app repo's build-journey.ts, which checks it). */
 type JourneyPuzzle = { k: string; q: string } & Record<string, unknown>;
 interface JourneyUnit { id: string; title: string; icon: string; cat: string; hidden?: boolean; q: string[]; p?: string[] }
 interface JourneyChapter { id: string; title: string; icon: string; color: string; home?: boolean; hidden?: boolean; cats?: string[]; units: JourneyUnit[] }
@@ -3002,6 +3003,12 @@ interface JourneyTools {
 }
 /** The app repo's own checks and file format, so the admin and the build never disagree. */
 const journeyTools = () => import(path.join(QUIZ_IOS, 'scripts/build-journey.ts')) as Promise<JourneyTools>;
+
+/** Photos of accepted questions: checks their licences on Wikimedia Commons and downloads them into the app. */
+const journeyPhotos = () => import(path.join(QUIZ_IOS, 'scripts/journey-photo.ts')) as Promise<{
+    fileName(s: string): string;
+    download(files: string[]): Promise<Map<string, { img: string; credit: string; url: string }>>;
+}>;
 
 function journeyLang(v: unknown): string {
     const lang = str(v);
@@ -3048,7 +3055,7 @@ function journeyChanged(p: JourneyPath, built: JourneyPath | null): boolean {
     const shown = (x: JourneyPath) => {
         const chapters = x.chapters.filter((c) => !c.hidden).map((c) => [c.id, c.title, c.icon, c.color, !!c.home, c.cats ?? [],
             c.units.filter((u) => !u.hidden).map((u) => [u.id, u.title, u.icon, u.cat, u.q, (u.p ?? []).map((z) => x.puzzles?.[z])])] as const).filter((c) => c[6].length);
-        return JSON.stringify([chapters, chapters.flatMap((c) => c[6].flatMap((u) => u[4] as string[])).filter((q) => q.startsWith('j')).map((q) => { const o = x.questions[q]; return o && [o.c, o.q, o.a, o.w]; })]);
+        return JSON.stringify([chapters, chapters.flatMap((c) => c[6].flatMap((u) => u[4] as string[])).filter((q) => q.startsWith('j')).map((q) => { const o = x.questions[q]; return o && [o.c, o.q, o.a, o.w, o.img, o.credit]; })]);
     };
     return shown(p) !== shown(built);
 }
@@ -3079,7 +3086,7 @@ async function quizJourney(params: URLSearchParams) {
     });
     const shipped = new Set((built?.chapters ?? []).flatMap((c) => [c.id, ...c.units.map((u) => u.id)]));
     return {
-        langs, lang, path: p, drafts, ideas: journeyIdeas(lang), puzzles: true, cats: JOURNEY_CATS,
+        langs, lang, path: p, drafts, ideas: journeyIdeas(lang), puzzles: true, photos: true, cats: JOURNEY_CATS,
         report: tools.check(p, lang),
         texts: Object.fromEntries([...used].flatMap((q) => { const x = texts.get(q); return x ? [[q, { c: x.c, q: x.q, a: x.a }]] : []; })),
         shipped: [...shipped],
@@ -3127,15 +3134,30 @@ async function saveJourney(body: Body) {
             (u.p ??= []).push(id);
         }
         const picked = new Set((Array.isArray(pick.questions) ? pick.questions : []).map(Number));
-        for (const [i, q] of (d.questions ?? []).entries()) if (picked.has(i)) own(u, q);
+        for (const [i, q] of (d.questions ?? []).entries()) if (picked.has(i)) own(u, q, q.photo ? photos.get(q.photo) : undefined);
         const placed = new Set(p.chapters.flatMap((c) => c.units.flatMap((x) => x.q)));
         place(u, (Array.isArray(pick.bank) ? pick.bank : []).map(str).filter((q) => d.bank?.includes(q) && !placed.has(q)));
     };
-    const own = (u: JourneyUnit, raw: { c?: unknown; q?: unknown; a?: unknown; w?: unknown }) => {
+    /** The ticked questions' photos, by the name the draft gives; downloaded before anything changes. */
+    const photos = new Map<string, { img: string; credit: string; url: string }>();
+    const getPhotos = async (parts: { questions?: JourneyOwn[] | undefined; pick: { questions?: unknown } }[]) => {
+        const files = parts.flatMap(({ questions, pick }) => {
+            const picked = new Set((Array.isArray(pick.questions) ? pick.questions : []).map(Number));
+            return (questions ?? []).flatMap((q, i) => (picked.has(i) && typeof q.photo === 'string' && q.photo ? [q.photo] : []));
+        });
+        if (!files.length) return;
+        const tool = await journeyPhotos();
+        try {
+            const got = await tool.download(files);
+            for (const f of files) photos.set(f, got.get(tool.fileName(f))!);
+        } catch (e) { throw new HttpError(400, (e as Error).message); }
+    };
+    const own = (u: JourneyUnit, raw: { c?: unknown; q?: unknown; a?: unknown; w?: unknown }, photo?: { img: string; credit: string; url: string }) => {
         const [q, a, w] = checkAnswers('Question', raw.q, raw.a, raw.w);
-        if (Object.values(p.questions).some((x) => x.q === q)) throw new HttpError(409, `The path already asks: ${q}`);
+        // “Who is this?” is asked about many photos.
+        if (Object.values(p.questions).some((x) => x.q === q && x.img === photo?.img)) throw new HttpError(409, `The path already asks: ${q}`);
         const id = `j${tools.nextOwn(p)}`;
-        p.questions[id] = { c: raw.c ? topic(raw.c) : u.cat, q, a, w };
+        p.questions[id] = { c: raw.c ? topic(raw.c) : u.cat, q, a, w, ...photo };
         p.next = tools.nextOwn(p);
         u.q.push(id);
         return id;
@@ -3215,6 +3237,9 @@ async function saveJourney(body: Body) {
         if (body.accept) {
             if ('error' in draft) throw new HttpError(400, 'This draft file is not valid');
             let u: JourneyUnit | undefined;
+            await getPhotos(draft.units
+                ? ((Array.isArray(body.units) ? body.units : []) as Body[]).map((pick) => ({ questions: draft.units![Number(pick.i)]?.questions, pick }))
+                : [{ questions: draft.questions, pick: body }]);
             if (draft.units && !draft.chapter) {
                 // Puzzles for several units already on the path.
                 for (const pick of (Array.isArray(body.units) ? body.units : []) as Body[]) {
