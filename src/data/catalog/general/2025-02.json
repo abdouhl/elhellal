@@ -20,7 +20,8 @@
       "استراتيجية_كرة_القدم",
       "football_tactics"
     ],
-    "minutes": 14
+    "minutes": 14,
+    "slug": "إنضباط-تكتيكي-أمام-حرس-الحدود"
   },
   {
     "id_str": "7904574843671983406",
@@ -41,7 +42,8 @@
     "created_at": "2025-02-21",
     "url": "https://raafat.substack.com/p/a97",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!bl63!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F3ea730c4-a8b9-4f30-977a-26184489ddf2_319x437.png",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "المثقفون-والسلطة-في-مصر-غالي-شكري"
   },
   {
     "id_str": "4865617386772673959",
@@ -83,7 +85,8 @@
     "created_at": "2025-02-09",
     "url": "https://raafat.substack.com/p/a57",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!cszZ!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Ff749b299-b322-4363-a6f9-9a32ae043074_551x793.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "رأي-الشيخ-الشعراوي-في-ثورة-يوليو"
   },
   {
     "id_str": "1027722159306364988",
@@ -141,7 +144,8 @@
     "created_at": "2025-02-10",
     "url": "https://basem3li.substack.com/p/778",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!rIRl!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F49ef406a-ae52-4fe9-955f-afd512aba3fd_600x600.gif",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "عروض-الحمام-المغربي-والمساج-للنساء-في-السعودية-دلال-واسترخاء-بأسعار-مميزة"
   },
   {
     "id_str": "3230261718716767970",
@@ -171,7 +175,8 @@
     "created_at": "2025-02-10",
     "url": "https://basem3li.substack.com/p/fe1",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!tHB5!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F44435400-bd16-4344-bdd7-6e93a900e06e_666x1000.jpeg",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "فساتين-السن-المحير-كيف-تختارين-إطلالة-أنثوية-مميزة-في-هذه-المرحلة"
   },
   {
     "id_str": "5978012583295277870",
@@ -212,7 +217,8 @@
     "created_at": "2025-02-27",
     "url": "https://sawtelbalush.substack.com/p/b17",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!qHWu!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F2170c1a4-b597-4447-ba37-eb1cc7c7081d_3459x1384.png",
-    "minutes": 6
+    "minutes": 6,
+    "slug": "لا-ركاب-ولا-طائرات-ولا-فوائد-مطار-جوادر-الجديد-الممول-بالكامل-من-قبل-الصين-يحيطه-ا"
   },
   {
     "id_str": "4959533720919814348",
@@ -232,7 +238,8 @@
     "created_at": "2025-02-18",
     "url": "https://basem3li.substack.com/p/c86",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!ckQ3!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F76e984df-b6b0-4159-be20-ffb3931701cd_800x1000.jpeg",
-    "minutes": 3
+    "minutes": 3,
+    "slug": "متجر-فساتين-سهرة-فخمة-تألقي-بإطلالة-مميزة-تناسب-ذوقك"
   },
   {
     "id_str": "6214841889069212466",
@@ -242,7 +249,8 @@
     "created_at": "2025-02-25",
     "url": "https://raafat.substack.com/p/635",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!ZY2r!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F5155c601-814c-47cc-b5e7-54e512dc8241_318x447.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "محاكمات-الدجوي-محمد-شوكت-التوني"
   },
   {
     "id_str": "2708449115322878797",

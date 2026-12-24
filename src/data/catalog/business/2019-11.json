@@ -44,7 +44,8 @@
       "Airbnb"
     ],
     "minutes": 5,
-    "original_img_url": "https://bucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com/public/images/06dd8b89-0da3-4d11-a007-58708132ca53_640x360.png"
+    "original_img_url": "https://bucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com/public/images/06dd8b89-0da3-4d11-a007-58708132ca53_640x360.png",
+    "slug": "نشرة-سعود-الهواوي-البريدية-العدد-16"
   },
   {
     "id_str": "3705775746769723462",
@@ -66,6 +67,7 @@
       "استثمار",
       "تحليل_السوق"
     ],
-    "minutes": 4
+    "minutes": 4,
+    "slug": "نشرة-سعود-الهواوي-البريدية-العدد-17"
   }
 ]

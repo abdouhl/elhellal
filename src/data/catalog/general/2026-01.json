@@ -7,7 +7,8 @@
     "created_at": "2026-01-05",
     "url": "https://drahmedrabea2010.substack.com/p/shibuya-scramble-crossing",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!Nbyb!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F7295a144-2313-47a6-9ce9-b5140f0c85bf_1920x1440.heic",
-    "minutes": 3
+    "minutes": 3,
+    "slug": "تقاطع-شيبويا-في-طوكيو-shibuya-scramble-crossing"
   },
   {
     "id_str": "4043635922565010805",
@@ -134,7 +135,8 @@
     "screen_name": "arabicpoetry",
     "created_at": "2026-01-09",
     "url": "https://arabicpoetry.substack.com/p/b6e",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "شذرات-اليخاندرا-بيثارنيك-من-مجموعة-شجرة-ديانا"
   },
   {
     "id_str": "3246660728229704537",
@@ -242,7 +244,8 @@
     "created_at": "2026-01-04",
     "url": "https://albidayawanihaya.substack.com/p/e59",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!Ec_S!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F841b38a6-f815-4701-9395-d249d5aa04cf_720x522.jpeg",
-    "minutes": 5
+    "minutes": 5,
+    "slug": "أطلال-البيت-القديم"
   },
   {
     "id_str": "3176278292059789512",
@@ -340,7 +343,8 @@
     "created_at": "2026-01-23",
     "url": "https://albidayawanihaya.substack.com/p/3ba",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!BoWT!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F04af918d-4ab2-477c-b990-823e34af929e_1200x498.jpeg",
-    "minutes": 7
+    "minutes": 7,
+    "slug": "إعادة-ملكية-اللحظة-الزمن-المعاش-مقابل-الزمن-المقاس"
   },
   {
     "id_str": "6746845797552152975",
@@ -684,7 +688,8 @@
     "screen_name": "harmonyofletters",
     "created_at": "2026-01-03",
     "url": "https://harmonyofletters.substack.com/p/blog-post",
-    "minutes": 5
+    "minutes": 5,
+    "slug": "الجنة-الموعودة-طارق-بوعزاتي"
   },
   {
     "id_str": "6583105922412130875",
@@ -705,7 +710,8 @@
     "created_at": "2026-01-29",
     "url": "https://albidayawanihaya.substack.com/p/832",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/9584dc15-fcf7-4c7c-9382-59592886ce5f_735x490.jpeg",
-    "minutes": 10
+    "minutes": 10,
+    "slug": "الخيال-كأرض-مستعمرة"
   },
   {
     "id_str": "2412003563932820001",
@@ -891,7 +897,8 @@
     "created_at": "2026-01-26",
     "url": "https://albidayawanihaya.substack.com/p/47d",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!89b2!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F56e1082a-fbba-4573-98f7-001571c54598_735x536.jpeg",
-    "minutes": 26
+    "minutes": 26,
+    "slug": "الفرق-بين-حب-الملك-والفارس"
   },
   {
     "id_str": "8752939509115839202",
@@ -1091,7 +1098,8 @@
     "created_at": "2026-01-26",
     "url": "https://albidayawanihaya.substack.com/p/af5",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/5cdeb230-d1a2-49bd-b67d-cbc822c1ff97_1200x630.png",
-    "minutes": 7
+    "minutes": 7,
+    "slug": "الوجود-والعدم"
   },
   {
     "id_str": "6376350473874671093",
@@ -1280,7 +1288,8 @@
     "created_at": "2026-01-05",
     "url": "https://drahmedrabea2010.substack.com/p/f15",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!sYZ6!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Faa3a8823-c51f-4b29-b2ef-e4b6684993c4_1440x1920.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "بوابات-الخيال-كيوتو-اليابان"
   },
   {
     "id_str": "7203410279732361961",
@@ -1367,7 +1376,8 @@
     "created_at": "2026-01-05",
     "url": "https://imenlahmamsi.substack.com/p/373",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/4e277f7c-c1a4-449e-98eb-ab137b12e793_1920x1280.jpeg",
-    "minutes": 4
+    "minutes": 4,
+    "slug": "تأمل-الجوع-ما-بين-الرؤيا-والتجسد"
   },
   {
     "id_str": "3990133426837252260",
@@ -2069,7 +2079,8 @@
     "screen_name": "spionza1",
     "created_at": "2026-01-08",
     "url": "https://spionza1.substack.com/p/dea",
-    "minutes": 5
+    "minutes": 5,
+    "slug": "سوسيولوجيا-العيب-من-العرف-إلى-القيد"
   },
   {
     "id_str": "4067843934612921505",
@@ -2167,7 +2178,8 @@
     "created_at": "2026-01-22",
     "url": "https://livingpath.substack.com/p/2fe",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!2YsE!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fd9491ba2-5ab7-4825-9624-96db39a8f3ad_1024x823.png",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "طبول-الفرح-الصامتة"
   },
   {
     "id_str": "7606864175636311423",
@@ -2299,7 +2311,8 @@
     "created_at": "2026-01-01",
     "url": "https://albidayawanihaya.substack.com/p/42a",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/4ffb65ac-6175-4d63-8b42-309c79ba7c91_736x262.jpeg",
-    "minutes": 11
+    "minutes": 11,
+    "slug": "غريزة-القطيع-الأخلاقي-لماذا-نقتل-المختلف-لنشعر-بالأمان"
   },
   {
     "id_str": "2836550327086843171",
@@ -2342,7 +2355,8 @@
     "created_at": "2026-01-11",
     "url": "https://albidayawanihaya.substack.com/p/10d",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!wdFx!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F1fe45fb3-fcbd-4aeb-a687-aa5229e63c1a_540x375.jpeg",
-    "minutes": 4
+    "minutes": 4,
+    "slug": "فن-التحديق-المستعاد"
   },
   {
     "id_str": "4226936261306023534",
@@ -2394,7 +2408,8 @@
     "created_at": "2026-01-01",
     "url": "https://albidayawanihaya.substack.com/p/a71",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!TqAq!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F5b725a60-db3a-4fca-925e-b5554666bcfc_736x482.jpeg",
-    "minutes": 4
+    "minutes": 4,
+    "slug": "في-مقام-الآن"
   },
   {
     "id_str": "8215535756929062009",
@@ -2543,7 +2558,8 @@
     "created_at": "2026-01-05",
     "url": "https://raafat.substack.com/p/315",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!W96P!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F4032c405-4fa2-4ca8-af30-a9ff53b778a9_880x550.jpeg",
-    "minutes": 3
+    "minutes": 3,
+    "slug": "كيف-نشأت-فكرة-المكتبة-العامة"
   },
   {
     "id_str": "2284510548359327430",
@@ -2878,7 +2894,8 @@
     "created_at": "2026-01-31",
     "url": "https://arabicpoetry.substack.com/p/1e7",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!OfSJ!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F34eef626-317b-4a19-a79a-1486a4aad87c_408x412.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "محمد-بنيس-شذرات"
   },
   {
     "id_str": "7470395168031637580",

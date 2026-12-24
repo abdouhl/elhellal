@@ -220,7 +220,8 @@
     "created_at": "2026-03-18",
     "url": "https://ledossierabudhabi.substack.com/p/684",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/da25f93b-6401-4656-ab6d-49caa5fcfd6f_1200x900.jpeg",
-    "minutes": 5
+    "minutes": 5,
+    "slug": "الأثر-1"
   },
   {
     "id_str": "9998320794146132333",
@@ -252,7 +253,8 @@
     "created_at": "2026-03-31",
     "url": "https://q4f2.substack.com/p/d86",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!5qcy!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fc8c4192f-0961-4f5c-a99b-26194fd04c1f_1200x919.jpeg",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "التعلق-تحت-الرفض-المتكرر"
   },
   {
     "id_str": "1444111340997395273",
@@ -365,7 +367,8 @@
     "created_at": "2026-03-12",
     "url": "https://nohashawqi.substack.com/p/ed7",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!016t!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F11636673-ebd5-45fe-996a-06f140c6ee0e_1500x500.png",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "الذين-لا-ننطقهم"
   },
   {
     "id_str": "4551929593801445298",
@@ -542,7 +545,8 @@
     "created_at": "2026-03-04",
     "url": "https://byndaesth.substack.com/p/384",
     "original_img_url": "https://substack-post-media.s3.amazonaws.com/public/images/a47e385e-5929-49ea-a265-0514c40989cb_1920x1080.png",
-    "minutes": 3
+    "minutes": 3,
+    "slug": "تعديل-توقيت-الصلاة-في-رمضان-حل-عملي-أم-خطأ-في-تجربة-المستخدم"
   },
   {
     "id_str": "3718753045071047439",
@@ -594,7 +598,8 @@
     "screen_name": "1234718051",
     "created_at": "2026-03-06",
     "url": "https://1234718051.substack.com/p/9c5",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "حين-يتحول-السكن-إلى-سجن-مؤبد"
   },
   {
     "id_str": "3189394290724448089",
@@ -749,7 +754,8 @@
     "created_at": "2026-03-27",
     "url": "https://sararua.substack.com/p/82b",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!8U0r!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F61d25041-9700-4efd-afa4-784506a788f7_1080x720.jpeg",
-    "minutes": 4
+    "minutes": 4,
+    "slug": "رثاء-اللحظات"
   },
   {
     "id_str": "7835708409741991268",
@@ -887,7 +893,8 @@
     "created_at": "2026-03-05",
     "url": "https://nohashawqi.substack.com/p/e0f",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!f5Nw!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F30707315-dd94-4d97-bbdc-6b699410d03d_736x736.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "في-جسد-يأبى-الموت"
   },
   {
     "id_str": "5503497078339117795",
@@ -897,7 +904,8 @@
     "created_at": "2026-03-11",
     "url": "https://mnoura.substack.com/p/282",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!du_m!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F093e79f8-656c-4a50-8330-1e9fb9b8f554_700x874.jpeg",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "قرأت-الفلسفة-لسنوات-ثم-سألت-أين-أنا-من-كل-هذا"
   },
   {
     "id_str": "8654646563125358481",
@@ -1277,7 +1285,8 @@
     "created_at": "2026-03-31",
     "url": "https://nashatektsadi.substack.com/p/2c7",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!Zteu!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F97f9d319-12a5-40c4-9828-231fe7c7e6c1_1639x1164.png",
-    "minutes": 2
+    "minutes": 2,
+    "slug": "هل-تتخلى-مصر-أخيرا-عن-نهجها-الاقتصادي-القديم"
   },
   {
     "id_str": "3289919130494491102",
@@ -1286,7 +1295,8 @@
     "screen_name": "q4f2",
     "created_at": "2026-03-12",
     "url": "https://q4f2.substack.com/p/11b",
-    "minutes": 6
+    "minutes": 6,
+    "slug": "هوية-الإنسان-والمسافة"
   },
   {
     "id_str": "2406626666342473985",
@@ -1306,7 +1316,8 @@
     "created_at": "2026-03-19",
     "url": "https://nohashawqi.substack.com/p/125",
     "original_img_url": "https://substackcdn.com/image/fetch/$s_!KdR5!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F8fd6e0d4-ac66-4183-af3a-adc5c005de37_521x617.jpeg",
-    "minutes": 1
+    "minutes": 1,
+    "slug": "وحدي-دونهن"
   },
   {
     "id_str": "9320400161127827219",

@@ -1,14 +1,16 @@
 ---
-// Local-only design preview: recreates the Tumblr "For You" dashboard layout,
-// wired to real elhellal content and real site features (bookmarks, ads,
-// navigation). No "Follow"/social affordances — this site has no accounts.
+// Local-only preview of the planned community version of the site: one feed of
+// articles, quotes, book summaries and biographies, reader profiles, and
+// books/biographies as pages of elhellal.com. Real content from the catalog and
+// the sibling repos (../elhellal-books, ../elhellal-biographies); the readers,
+// their posts and all counts are samples. Nothing is saved or sent: likes,
+// follows and new posts last until the page is reloaded.
 // Never built/served in production.
+import fs from "node:fs";
+import path from "node:path";
 import { loadArticles } from "../lib/articles-data";
-import BookmarkButton from "../components/BookmarkButton";
-import AdUnit from "../components/AdUnit.astro";
-import type { Category, Article } from "../types";
-
-const data = loadArticles();
+import { isImageUrl, resizeImage } from "../lib/images";
+import "../styles/text-cover.css";
 
 export const prerender = true;
 
@@ -16,566 +18,508 @@ if (!import.meta.env.DEV) {
     return Astro.redirect("/", 302);
 }
 
-const CF_IMAGE_BASE = "https://img.xarticl.es/cdn-cgi/image";
-const CF_R2_BASE = "https://img.xarticl.es";
-
-function cfImage(src: string, opts: Record<string, string | number>): string {
-    const params = Object.entries(opts)
-        .map(([k, v]) => `${k}=${v}`)
-        .join(",");
-    const path = src.startsWith(CF_R2_BASE) ? src.slice(CF_R2_BASE.length) : src;
-    return `${CF_IMAGE_BASE}/${params}${path}`;
-}
-
-function cover(src: string | undefined, w: number, h: number): string {
-    if (!src) return "/thumbs/placeholder.webp";
-    return src.startsWith(CF_R2_BASE) ? cfImage(src, { width: w, height: h, fit: "cover", format: "auto", quality: 80 }) : src;
-}
-
-const allArticles: (Article & { category: string })[] = (data.articles as Category[]).flatMap((cat) =>
-    cat.content.map((a) => ({ ...a, category: cat.category }))
-);
-const withImages = allArticles.filter((a) => a.original_img_url);
-
-const articleFeed = [...withImages]
-    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
-    .slice(0, 16);
-
-const seenAuthors = new Set<string>();
-const suggestedBlogs: (Article & { category: string })[] = [];
-for (const a of withImages) {
-    if (a.screen_name && a.profile_image_url_https && !seenAuthors.has(a.screen_name)) {
-        seenAuthors.add(a.screen_name);
-        suggestedBlogs.push(a);
-        if (suggestedBlogs.length >= 4) break;
+const read = (file: string): string | null => {
+    try {
+        return fs.readFileSync(path.join(process.cwd(), file), "utf8");
+    } catch {
+        return null;
     }
-}
+};
+const json = (file: string): any[] => JSON.parse(read(file) ?? "[]");
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).replace(/\s+\S*$/, "")}…` : s);
 
-const radar = articleFeed.find((a) => !suggestedBlogs.includes(a)) || articleFeed[0];
+const books = json("../elhellal-books/src/data/books.json").map((b) => ({
+    slug: b.slug,
+    title: b.title,
+    author: b.author,
+    authorSlug: b.authorSlug,
+    cover: b.cover,
+    year: b.year,
+    genre: b.genre,
+    summary: b.summary,
+    ideas: b.keyIdeas ?? [],
+    md: clip(read(`../elhellal-books/src/content/summaries/${b.slug}.md`) ?? "", 3000),
+}));
 
-const quickLinks = [
-    { label: "الكتّاب", href: "/authors/", icon: "👤" },
-    { label: "الوسوم", href: "/tags/", icon: "🏷️" },
-    { label: "المحفوظات", href: "/saved/", icon: "🔖" },
-    { label: "عن الموقع", href: "/about/", icon: "ℹ️" },
-];
+const people = json("../elhellal-biographies/src/data/authors.json").map((a) => ({
+    slug: a.slug,
+    name: a.name,
+    image: a.image,
+    tagline: a.tagline,
+    years: a.born ? `${a.born.year}${a.died ? ` – ${a.died.year}` : ""}` : "",
+    nationality: a.nationality,
+    summary: a.summary,
+    sections: (a.sections ?? []).slice(0, 4),
+}));
 
-const navItems = [
-    { label: "الرئيسية", href: "/", icon: "🏠" },
-    { label: "الاقتباسات", href: "https://quotes.elhellal.com/", icon: "❝" },
-    { label: "الكتّاب", href: "/authors/", icon: "👤" },
-    { label: "الوسوم", href: "/tags/", icon: "🏷️" },
-    { label: "المحفوظات", href: "/saved/", icon: "🔖" },
-];
+const quotes = (JSON.parse(read("src/data/sister-sites.json") ?? "{}").quotes ?? []).map((q: any) => ({
+    text: q.text,
+    author: q.title,
+    image: q.image,
+}));
+
+// The newest article with a cover from each of a few categories, one per writer.
+const writers = new Set<string>();
+const articles = ["literature", "psychology", "history", "culture", "science", "writing", "art", "philosophy", "productivity", "travel"].flatMap((key) => {
+    const cat = loadArticles().articles.find((c) => c.category === key);
+    const pick = [...(cat?.content ?? [])]
+        .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
+        .find((a) => isImageUrl(a.original_img_url) && a.tldr && a.preview_text && !writers.has(a.screen_name));
+    if (!cat || !pick) return [];
+    writers.add(pick.screen_name);
+    return [{
+        slug: pick.slug,
+        title: pick.title,
+        text: pick.preview_text,
+        tldr: pick.tldr,
+        why: pick.whyThisMatters ?? "",
+        image: resizeImage(pick.original_img_url!, 800),
+        avatar: pick.profile_image_url_https ? resizeImage(pick.profile_image_url_https, 96) : "",
+        writer: pick.screen_name,
+        category: cat.title,
+    }];
+});
+
+const data = JSON.stringify({ books, people, quotes, articles }).replace(/</g, "\\u003c");
 ---
 
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
-    <meta name="robots" content="noindex, nofollow" />
-    <title>الهلال — معاينة تصميم Tumblr (محلي فقط)</title>
-    <link rel="icon" type="image/svg+xml" href="/xarticles.svg" />
-</head>
-<body>
-    <div class="tumblr-shell">
-        <header class="topbar">
-            <div class="topbar-tabs">
-                <span class="tab active">لك</span>
-                <a class="tab" href="/">المقالات</a>
-                <a class="tab" href="https://quotes.elhellal.com/">الاقتباسات</a>
-            </div>
-            <div class="topbar-search">
-                <span class="search-icon">🔍</span>
-                <input type="text" placeholder="ابحث في الهلال" disabled />
-            </div>
-        </header>
-
-        <div class="tumblr-grid">
-            <nav class="sidebar-nav">
-                <a class="brand" href="/">الهلال</a>
-                <ul>
-                    {navItems.map((item) => (
-                        <li>
-                            <a href={item.href}>
-                                <span class="nav-icon" aria-hidden="true">{item.icon}</span>
-                                <span>{item.label}</span>
-                            </a>
-                        </li>
-                    ))}
-                </ul>
-            </nav>
-
-            <main class="feed">
-                <div class="quicklinks">
-                    {quickLinks.map((item) => (
-                        <a class="quicklink-item" href={item.href}>
-                            <span class="quicklink-icon" aria-hidden="true">{item.icon}</span>
-                            {item.label}
-                        </a>
-                    ))}
-                </div>
-
-                {articleFeed.map((article) => (
-                        <article class="post">
-                            <header class="post-header">
-                                <img
-                                    class="avatar"
-                                    src={cover(article.profile_image_url_https, 40, 40)}
-                                    alt=""
-                                    loading="lazy"
-                                />
-                                <a class="post-author" href={`/authors/${encodeURIComponent(article.screen_name)}/`}>
-                                    {article.screen_name}
-                                </a>
-                                <div class="post-header-actions">
-                                    <BookmarkButton
-                                        client:load
-                                        slug={article.slug || ""}
-                                        title={article.title}
-                                        variant="small"
-                                    />
-                                </div>
-                            </header>
-                            <a class="post-image-link" href={`/articles/${encodeURIComponent(article.slug || "")}/`}>
-                                <img
-                                    class="post-image"
-                                    src={cover(article.original_img_url, 960, 720)}
-                                    alt={article.title}
-                                    loading="lazy"
-                                />
-                            </a>
-                            <div class="post-body">
-                                <a class="post-title" href={`/articles/${encodeURIComponent(article.slug || "")}/`}>
-                                    {article.title}
-                                </a>
-                                <p class="post-preview">{article.preview_text}</p>
-                            </div>
-                        </article>
-                ))}
-            </main>
-
-            <aside class="sidebar-widgets">
-                <div class="widget ad-widget">
-                    <AdUnit slot="2951250905" />
-                </div>
-
-                <div class="widget">
-                    <h3>مدوّنات نرشحها لك</h3>
-                    <ul class="blog-suggestions">
-                        {suggestedBlogs.map((a) => (
-                            <li>
-                                <img class="avatar" src={cover(a.profile_image_url_https, 36, 36)} alt="" loading="lazy" />
-                                <a href={`/authors/${encodeURIComponent(a.screen_name)}/`}>{a.screen_name}</a>
-                                <a class="view-link" href={`/authors/${encodeURIComponent(a.screen_name)}/`}>عرض ←</a>
-                            </li>
-                        ))}
-                    </ul>
-                    <a class="explore-link" href="/authors/">استكشف كل الكتّاب</a>
-                </div>
-
-                {radar && (
-                    <div class="widget">
-                        <h3>الرادار</h3>
-                        <div class="radar-card">
-                            <header class="post-header">
-                                <img class="avatar" src={cover(radar.profile_image_url_https, 32, 32)} alt="" loading="lazy" />
-                                <a class="post-author" href={`/authors/${encodeURIComponent(radar.screen_name)}/`}>
-                                    {radar.screen_name}
-                                </a>
-                            </header>
-                            <a href={`/articles/${encodeURIComponent(radar.slug || "")}/`}>
-                                <img class="radar-image" src={cover(radar.original_img_url, 480, 480)} alt={radar.title} loading="lazy" />
-                            </a>
-                        </div>
-                    </div>
-                )}
-            </aside>
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex, nofollow" />
+        <meta name="referrer" content="no-referrer" />
+        <title>الهلال: معاينة محلية</title>
+        <link rel="icon" type="image/svg+xml" href="/xarticles.svg" />
+    </head>
+    <body>
+        <p class="notice">معاينة محلية. القرّاء ومنشوراتهم والأرقام تجريبية، ولا يُحفظ شيء.</p>
+        <div class="shell">
+            <nav class="side" id="nav" aria-label="القائمة"></nav>
+            <main id="view"></main>
+            <aside class="rail" id="rail"></aside>
         </div>
-    </div>
-
-    <style>
-        :root {
-            color-scheme: dark;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            background: #000000;
-            color: #ffffff;
-            font-family: "Segoe UI", Tahoma, Arial, sans-serif;
-        }
-
-        .tumblr-shell {
-            max-width: 1400px;
-            margin: 0 auto;
-            padding: 0 24px;
-        }
-
-        .topbar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 24px 0 16px;
-            gap: 24px;
-        }
-
-        .topbar-tabs {
-            display: flex;
-            gap: 24px;
-            font-weight: 600;
-            font-size: 18px;
-        }
-
-        .tab {
-            color: rgba(255, 255, 255, 0.5);
-            padding-bottom: 8px;
-            cursor: pointer;
-            text-decoration: none;
-        }
-
-        .tab.active {
-            color: #ffffff;
-            border-bottom: 2px solid #4bc3f8;
-        }
-
-        .topbar-search {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            background: #1b1b1b;
-            border-radius: 24px;
-            padding: 10px 16px;
-            min-width: 260px;
-        }
-
-        .topbar-search input {
-            background: transparent;
-            border: none;
-            color: #fff;
-            outline: none;
-            width: 100%;
-            font-size: 14px;
-        }
-
-        .tumblr-grid {
-            display: flex;
-            flex-direction: row-reverse;
-            align-items: flex-start;
-            gap: 32px;
-        }
-
-        .sidebar-nav {
-            flex: 0 0 220px;
-            position: sticky;
-            top: 24px;
-            display: flex;
-            flex-direction: column;
-            gap: 24px;
-        }
-
-        .brand {
-            font-size: 22px;
-            font-weight: 800;
-            color: #fff;
-            text-decoration: none;
-        }
-
-        .sidebar-nav ul {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .sidebar-nav a {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 12px;
-            border-radius: 8px;
-            color: #eaeaea;
-            text-decoration: none;
-            font-size: 15px;
-        }
-
-        .sidebar-nav a:hover {
-            background: #1b1b1b;
-        }
-
-        .nav-icon {
-            font-size: 16px;
-            width: 20px;
-            text-align: center;
-        }
-
-        .feed {
-            flex: 1 1 auto;
-            min-width: 0;
-            max-width: 640px;
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-
-        .quicklinks {
-            display: flex;
-            justify-content: space-between;
-            background: #131313;
-            border: 1px solid #222;
-            border-radius: 12px;
-            padding: 14px 8px;
-        }
-
-        .quicklink-item {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-            font-size: 12px;
-            color: #ddd;
-            text-decoration: none;
-            padding: 4px 8px;
-            border-radius: 8px;
-        }
-
-        .quicklink-item:hover {
-            background: #1b1b1b;
-            color: #fff;
-        }
-
-        .quicklink-icon {
-            font-size: 18px;
-        }
-
-        .post {
-            background: #0e0e0e;
-            border: 1px solid #1f1f1f;
-            border-radius: 4px;
-            overflow: hidden;
-        }
-
-        .post-header {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 12px 14px;
-        }
-
-        .avatar {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            object-fit: cover;
-            background: #333;
-            flex: 0 0 auto;
-        }
-
-        .avatar-fallback {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            color: #ccc;
-        }
-
-        .post-author {
-            font-weight: 700;
-            color: #fff;
-            text-decoration: none;
-            font-size: 14px;
-        }
-
-        .post-header-actions {
-            margin-inline-start: auto;
-        }
-
-        .post-type-pill {
-            margin-inline-start: auto;
-            font-size: 11px;
-            color: #9fd6ff;
-            background: #0b1b24;
-            border: 1px solid #133345;
-            padding: 3px 10px;
-            border-radius: 12px;
-        }
-
-        .post-image-link {
-            display: block;
-        }
-
-        .post-image {
-            width: 100%;
-            display: block;
-            object-fit: cover;
-            max-height: 640px;
-            background: #fff;
-        }
-
-        .post-body {
-            padding: 14px 16px 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .post-title {
-            color: #fff;
-            font-weight: 700;
-            font-size: 15px;
-            text-decoration: none;
-        }
-
-        .post-preview {
-            margin: 0;
-            color: #b7b7b7;
-            font-size: 14px;
-            line-height: 1.6;
-            display: -webkit-box;
-            -webkit-line-clamp: 3;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-
-        .post-quote-body {
-            display: block;
-            text-decoration: none;
-            padding: 8px 24px 26px;
-            text-align: center;
-        }
-
-        .post-quote-mark {
-            display: block;
-            font-family: Georgia, "Times New Roman", serif;
-            font-size: 48px;
-            line-height: 1;
-            color: #4bc3f8;
-            margin-bottom: 4px;
-        }
-
-        .post-quote-text {
-            margin: 0;
-            font-family: Georgia, "Times New Roman", serif;
-            color: #fff;
-            line-height: 1.5;
-        }
-
-        .post-quote-text-xl {
-            font-size: 28px;
-        }
-
-        .post-quote-text-lg {
-            font-size: 22px;
-        }
-
-        .post-quote-text-md {
-            font-size: 18px;
-        }
-
-        .post-quote-text-sm {
-            font-size: 15px;
-        }
-
-        .post-quote-book {
-            display: block;
-            margin-top: 16px;
-            font-size: 13px;
-            color: #888;
-        }
-
-        .sidebar-widgets {
-            flex: 0 0 300px;
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-            position: sticky;
-            top: 24px;
-        }
-
-        .widget {
-            background: #0e0e0e;
-            border: 1px solid #1f1f1f;
-            border-radius: 12px;
-            padding: 16px;
-        }
-
-        .ad-widget {
-            padding: 12px;
-        }
-
-        .widget h3 {
-            margin: 0 0 12px;
-            font-size: 15px;
-        }
-
-        .blog-suggestions {
-            list-style: none;
-            margin: 0 0 12px;
-            padding: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .blog-suggestions li {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .blog-suggestions a {
-            color: #fff;
-            text-decoration: none;
-            font-weight: 600;
-            font-size: 14px;
-        }
-
-        .view-link {
-            margin-inline-start: auto;
-            color: #4bc3f8 !important;
-            font-weight: 400 !important;
-            font-size: 12px !important;
-        }
-
-        .explore-link {
-            color: #4bc3f8;
-            font-size: 13px;
-            text-decoration: none;
-        }
-
-        .radar-card .post-header {
-            padding: 0 0 10px;
-        }
-
-        .radar-image {
-            width: 100%;
-            border-radius: 8px;
-            display: block;
-            object-fit: cover;
-            aspect-ratio: 1 / 1;
-        }
-
-        @media (max-width: 1100px) {
-            .sidebar-widgets {
-                display: none;
-            }
-        }
-
-        @media (max-width: 800px) {
-            .sidebar-nav {
-                display: none;
-            }
-            .feed {
-                max-width: none;
-            }
-        }
-    </style>
-</body>
+        <nav class="tabs" id="tabs" aria-label="التنقل"></nav>
+        <dialog id="composer" aria-label="منشور جديد"></dialog>
+        <div id="toast" role="status"></div>
+        <script type="application/json" id="data" is:inline set:html={data} />
+    </body>
 </html>
+
+<script>
+    type Any = any;
+    const D: Any = JSON.parse(document.getElementById("data")!.textContent!);
+    const $ = (id: string) => document.getElementById(id)!;
+    const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const book = (slug: string) => D.books.find((b: Any) => b.slug === slug);
+    const person = (slug: string) => D.people.find((p: Any) => p.slug === slug);
+
+    const paths: Record<string, string> = {
+        home: '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>',
+        quote: '<path d="M10 6H4v7h5c0 3-2 4-4 4M20 6h-6v7h5c0 3-2 4-4 4"/>',
+        book: '<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"/>',
+        person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/>',
+        article: '<path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/>',
+        save: '<path d="M6 3h12v18l-6-5-6 5z"/>',
+        like: '<path d="M12 21C5 15 3 12 3 8.500a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1C21 12 19 15 12 21z"/>',
+        reblog: '<path d="M17 2l4 4-4 4M3 12V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 12v3a3 3 0 0 1-3 3H3"/>',
+        plus: '<path d="M12 5v14M5 12h14"/>',
+        close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    };
+    const icon = (n: string) =>
+        `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[n]}</svg>`;
+
+    const TYPES: Record<string, string> = { article: "مقال", quote: "اقتباس", book: "ملخص كتاب", person: "سيرة" };
+
+    // ---------- sample readers and posts ----------
+    const users: Record<string, Any> = {
+        hilal: { name: "الهلال", bio: "ملخصات وسير يكتبها فريق الهلال.", hue: 30 },
+        hind: { name: "هند منصور", bio: "أقرأ الرواية العربية وأكتب عنها.", hue: 340 },
+        yaser: { name: "ياسر عمّار", bio: "أجمع الجمل التي تبقى بعد إغلاق الكتاب.", hue: 200 },
+        maryam: { name: "مريم الصالح", bio: "كتاب كل أسبوع، وملخص قصير بعده.", hue: 150 },
+        me: { name: "أنت", bio: "هكذا ستبدو صفحتك.", hue: 265 },
+    };
+    const following = new Set(["hilal", "hind"]);
+    const liked = new Set<string>();
+    const saved = new Set<string>();
+    let posts: Any[] = [
+        {
+            id: "a1", type: "article", by: "hind", notes: 48, tags: ["رواية", "الجزائر"],
+            title: "المدينة التي تتذكر: قسنطينة في «ذاكرة الجسد»",
+            body: [
+                "هناك روايات تدور في مدينة، وروايات تكون المدينة إحدى شخصياتها. حين قرأت [[b:ذاكرة-الجسد|«ذاكرة الجسد»]] أول مرة شعرت أن قسنطينة هي من يتكلم، وأن الراوي يصغي إليها فقط.",
+                "صدرت الرواية عام 1993، وكانت أول رواية تكتبها [[p:أحلام-مستغانمي|أحلام مستغانمي]]. جاءت الكاتبة من الشعر، ويظهر ذلك في كل صفحة: الجملة تُبنى على إيقاعها قبل معناها.",
+                "الجسور في الرواية أكثر من خلفية. البطل يرسمها مرة بعد مرة، كأنه يحاول العبور إلى مكان لم يعد موجوداً إلا في اللوحة. الحنين هنا فعل يومي يتعب صاحبه.",
+            ],
+        },
+        { id: "q1", type: "quote", by: "yaser", notes: 126, q: D.quotes[0], tags: ["اقتباسات"] },
+        { id: "b1", type: "book", by: "maryam", notes: 73, slug: "ساق-البامبو", text: "أكثر ما بقي معي هو سؤال الاسم: كيف يكون للإنسان اسمان ولا يناديه أحد بالاسم الذي يريده؟ رواية سهلة القراءة وصعبة النسيان.", tags: ["كتب", "الهوية"] },
+        { id: "p1", type: "person", by: "hilal", notes: 91, slug: "محمود-درويش", tags: ["شعر", "سير"] },
+        { id: "q2", type: "quote", by: "hind", notes: 57, q: D.quotes[4], tags: ["اقتباسات"] },
+        { id: "b2", type: "book", by: "hilal", notes: 64, slug: "ذاكرة-الجسد", tags: ["كتب", "رواية"] },
+        { id: "p2", type: "person", by: "hilal", notes: 112, slug: "فيودور-دوستويفسكي", tags: ["رواية", "سير"] },
+        { id: "q3", type: "quote", by: "yaser", notes: 39, q: D.quotes[9], tags: ["اقتباسات"] },
+    ].filter((p: Any) => (p.type === "quote" ? p.q : p.type === "book" ? book(p.slug) : p.type === "person" ? person(p.slug) : true));
+    // Curated articles go between the readers' posts.
+    posts = posts.flatMap((p, i) => {
+        const a = D.articles[i];
+        return a ? [p, { id: `c${i}`, type: "article", curated: a, notes: 12 + i * 7, tags: [a.category] }] : [p];
+    }).concat(D.articles.slice(posts.length).map((a: Any, i: number) => ({ id: `d${i}`, type: "article", curated: a, notes: 9 + i, tags: [a.category] })));
+
+    // ---------- pieces ----------
+    const avatar = (u: Any, size = "") =>
+        u.image
+            ? `<img class="avatar ${size}" src="${esc(u.image)}" alt="" loading="lazy">`
+            : `<span class="avatar ${size}" style="--h:${u.hue ?? 30}">${esc(u.name.trim()[0])}</span>`;
+    const byline = (p: Any) => (p.curated ? { name: p.curated.writer, image: p.curated.avatar, hue: 30 } : users[p.by]);
+    const followBtn = (id: string) =>
+        id === "me" ? "" : `<button class="follow" data-follow="${id}" aria-pressed="${following.has(id)}">${following.has(id) ? "تتابعه" : "متابعة"}</button>`;
+    /** Text with [[b:slug|label]] / [[p:slug|label]] links to books and people. */
+    const linked = (s: string) =>
+        esc(s).replace(/\[\[([bp]):([^|]+)\|([^\]]+)\]\]/g, (_, k, slug, label) => `<a class="mention" href="#/${k === "b" ? "book" : "person"}/${slug}">${label}</a>`);
+    const plain = (s: string) => s.replace(/\[\[[^|]+\|([^\]]+)\]\]/g, "$1");
+    const md = (s: string) =>
+        s.split(/\n{2,}/).map((b) => {
+            const t = b.trim().replace(/\*\*?|\[([^\]]+)\]\([^)]+\)/g, "$1");
+            return t.startsWith("#") ? `<h2>${esc(t.replace(/^#+\s*/, ""))}</h2>` : t ? `<p>${esc(t.replace(/^>\s*/gm, ""))}</p>` : "";
+        }).join("");
+
+    function content(p: Any): string {
+        if (p.type === "article") {
+            const a = p.curated;
+            const img = a ? `<img class="shot" src="${esc(a.image)}" alt="" loading="lazy">` : "";
+            const text = a ? a.text : plain(p.body[0]);
+            return `<a class="art" href="#/post/${p.id}">${img}<h2>${esc(a ? a.title : p.title)}</h2><p>${esc(text)}</p></a>`;
+        }
+        if (p.type === "quote")
+            return `<a class="field quote" href="#/post/${p.id}"><blockquote>${esc(p.q.text)}</blockquote><cite>${esc(p.q.author)}</cite></a>`;
+        if (p.type === "book") {
+            const b = book(p.slug);
+            return `<a class="field book" href="#/book/${esc(b.slug)}"><img src="${esc(b.cover)}" alt="" loading="lazy"><div><h2>${esc(b.title)}</h2><p class="who">${esc(b.author)}</p><p class="clip">${esc(b.summary)}</p></div></a>${p.text ? `<p class="note">${esc(p.text)}</p>` : ""}`;
+        }
+        const s = person(p.slug);
+        return `<a class="field person" href="#/person/${esc(s.slug)}"><img src="${esc(s.image)}" alt="" loading="lazy"><div><h2>${esc(s.name)}</h2><p class="who">${esc(s.years)}</p><p class="clip">${esc(s.summary)}</p></div></a>${p.text ? `<p class="note">${esc(p.text)}</p>` : ""}`;
+    }
+
+    function card(p: Any): string {
+        const u = byline(p);
+        const name = p.curated ? `<b>${esc(u.name)}</b>` : `<a href="#/u/${p.by}"><b>${esc(u.name)}</b></a>`;
+        const from = p.curated ? "من Substack" : TYPES[p.type];
+        const orig = p.reblog && posts.find((x) => x.id === p.reblog);
+        const inner = orig
+            ? `${p.text ? `<p class="note">${esc(p.text)}</p>` : ""}<div class="nested"><p class="from">${icon("reblog")} ${esc(byline(orig).name)}</p>${content(orig)}</div>`
+            : content(p);
+        return `<article class="post">
+            <header>${avatar(u)}<div>${name}<small>${orig ? "أعاد النشر" : from}</small></div>${p.curated ? "" : followBtn(p.by)}</header>
+            ${inner}
+            <div class="tags">${p.tags.map((t: string) => `<span>#${esc(t.replace(/\s+/g, "_"))}</span>`).join("")}</div>
+            <footer><span class="notes">${p.notes + (liked.has(p.id) ? 1 : 0)} تفاعل</span>
+                <button data-reblog="${p.id}" aria-label="إعادة نشر">${icon("reblog")}</button>
+                <button data-save="${p.id}" aria-pressed="${saved.has(p.id)}" aria-label="حفظ">${icon("save")}</button>
+                <button data-like="${p.id}" aria-pressed="${liked.has(p.id)}" aria-label="إعجاب">${icon("like")}</button>
+            </footer></article>`;
+    }
+    const feed = (list: Any[], empty: string) => (list.length ? list.map(card).join("") : `<p class="empty">${empty}</p>`);
+    const cover = (b: Any) => `<a class="tile" href="#/book/${esc(b.slug)}"><img src="${esc(b.cover)}" alt="" loading="lazy"><b>${esc(b.title)}</b><small>${esc(b.author)}</small></a>`;
+    const face = (s: Any) => `<a class="tile face" href="#/person/${esc(s.slug)}"><img src="${esc(s.image)}" alt="" loading="lazy"><b>${esc(s.name)}</b><small>${esc(s.years)}</small></a>`;
+    const mentions = (kind: string, slug: string) => {
+        const list = posts.filter((p) => p.body?.some((t: string) => t.includes(`[[${kind}:${slug}|`)));
+        return list.length ? `<h2>مقالات ذات صلة</h2>${list.map(card).join("")}` : "";
+    };
+
+    // ---------- views ----------
+    let tab = "all";
+    let filter = "all";
+    const creators = () =>
+        `<div class="create">${Object.entries(TYPES).map(([k, v]) => `<button data-new="${k}" class="t-${k}">${icon(k)}<span>${v}</span></button>`).join("")}</div>`;
+
+    const views: Record<string, (arg: string) => string> = {
+        home: () => {
+            const list = posts.filter((p) => (tab === "all" || following.has(p.by) || p.by === "me") && (filter === "all" || p.type === filter));
+            const chips = [["all", "الكل"], ["article", "مقالات"], ["quote", "اقتباسات"], ["book", "ملخصات كتب"], ["person", "سير"]];
+            return `<div class="switch"><button data-tab="all" aria-pressed="${tab === "all"}">لك</button><button data-tab="following" aria-pressed="${tab === "following"}">من تتابعهم</button></div>
+                ${creators()}
+                <div class="chips">${chips.map(([k, v]) => `<button data-filter="${k}" aria-pressed="${filter === k}">${v}</button>`).join("")}</div>
+                ${feed(list, "لا منشورات من هذا النوع بعد.")}`;
+        },
+        books: () => `<h1>ملخصات الكتب</h1><input class="find" type="search" placeholder="ابحث في ${D.books.length} كتاباً" aria-label="بحث في الكتب"><div class="grid">${D.books.map(cover).join("")}</div>`,
+        people: () => `<h1>السير</h1><input class="find" type="search" placeholder="ابحث في ${D.people.length} سيرة" aria-label="بحث في السير"><div class="grid">${D.people.map(face).join("")}</div>`,
+        saved: () => `<h1>المحفوظات</h1>${feed(posts.filter((p) => saved.has(p.id)), "احفظ منشوراً ليظهر هنا.")}`,
+        book: (slug) => {
+            const b = book(slug);
+            if (!b) return `<p class="empty">لا يوجد كتاب بهذا العنوان.</p>`;
+            const s = person(b.authorSlug);
+            const readers = posts.filter((p) => p.type === "book" && p.slug === slug && p.by !== "hilal" && p.text);
+            return `<article class="page"><header class="hero book"><img src="${esc(b.cover)}" alt=""><div><h1>${esc(b.title)}</h1><p>${s ? `<a href="#/person/${esc(s.slug)}">${esc(b.author)}</a>` : esc(b.author)}</p><p class="who">${esc([b.genre, b.year].filter(Boolean).join("، "))}</p><button class="main" data-new="book" data-slug="${esc(slug)}">اكتب ملخصك</button></div></header>
+                <p class="lead">${esc(b.summary)}</p>
+                ${b.ideas.length ? `<h2>أهم الأفكار</h2><ul>${b.ideas.map((i: string) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}
+                ${md(b.md)}</article>
+                ${readers.length ? `<h2>ملخصات القرّاء</h2>${readers.map(card).join("")}` : ""}${mentions("b", slug)}`;
+        },
+        person: (slug) => {
+            const s = person(slug);
+            if (!s) return `<p class="empty">لا توجد سيرة بهذا الاسم.</p>`;
+            const works = D.books.filter((b: Any) => b.authorSlug === slug);
+            return `<article class="page"><header class="hero person"><img src="${esc(s.image)}" alt=""><div><h1>${esc(s.name)}</h1><p>${esc(s.tagline)}</p><p class="who">${esc([s.years, s.nationality].filter(Boolean).join("، "))}</p></div></header>
+                <p class="lead">${esc(s.summary)}</p>
+                ${works.length ? `<h2>من الأعمال الملخّصة على الهلال</h2><div class="grid">${works.map(cover).join("")}</div>` : ""}
+                ${s.sections.map((x: Any) => `<h2>${esc(x.title)}</h2>${x.text.split("\n\n").map((t: string) => `<p>${esc(t)}</p>`).join("")}`).join("")}</article>${mentions("p", slug)}`;
+        },
+        post: (id) => {
+            const p = posts.find((x) => x.id === id);
+            if (!p) return `<p class="empty">هذا المنشور غير موجود.</p>`;
+            if (p.type !== "article" || p.reblog) return card(p);
+            const u = byline(p);
+            const a = p.curated;
+            const refs = a ? [] : [...p.body.join(" ").matchAll(/\[\[([bp]):([^|]+)\|/g)].map(([, k, slug]: Any) => (k === "b" ? book(slug) && cover(book(slug)) : person(slug) && face(person(slug)))).filter(Boolean);
+            return `<article class="page read">${a ? `<img class="shot" src="${esc(a.image)}" alt="">` : ""}<h1>${esc(a ? a.title : p.title)}</h1>
+                <div class="by">${avatar(u)}${a ? `<b>${esc(u.name)}</b>` : `<a href="#/u/${p.by}"><b>${esc(u.name)}</b></a>${followBtn(p.by)}`}</div>
+                ${a ? `<p class="lead">${esc(a.tldr)}</p>${a.why ? `<h2>لماذا يهمك</h2><p>${esc(a.why)}</p>` : ""}<a class="main" href="/articles/${encodeURIComponent(a.slug)}/">صفحة المقال الحالية</a>` : p.body.map((t: string) => `<p>${linked(t)}</p>`).join("")}
+                ${refs.length ? `<h2>كتب وشخصيات في هذا المقال</h2><div class="grid">${refs.join("")}</div>` : ""}</article>`;
+        },
+        u: (id) => {
+            const u = users[id];
+            if (!u) return `<p class="empty">هذه الصفحة غير موجودة.</p>`;
+            const list = posts.filter((p) => p.by === id);
+            return `<header class="profile" style="--h:${u.hue}">${avatar(u, "big")}<h1>${esc(u.name)}</h1><p class="handle" dir="ltr">elhellal.com/@${id}</p><p>${esc(u.bio)}</p>${followBtn(id)}</header>${feed(list, "لا منشورات بعد. اكتب أول منشور لك.")}`;
+        },
+    };
+
+    const NAV = [["", "home", "الرئيسية"], ["books", "book", "الكتب"], ["people", "person", "السير"], ["saved", "save", "المحفوظات"], ["u/me", "person", "صفحتي"]];
+
+    function route() {
+        const [name = "", ...rest] = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
+        return { name: name in views ? name : "home", arg: rest.join("/"), path: [name, ...rest].join("/") };
+    }
+    function render() {
+        const r = route();
+        const link = ([to, ic, label]: string[]) => `<a href="#/${to}" ${r.path === to ? 'aria-current="page"' : ""}>${icon(ic!)}<span>${label}</span></a>`;
+        $("nav").innerHTML = `<a class="brand" href="#/"><img src="/xarticles.svg" alt="" width="34" height="34">الهلال</a>${NAV.map(link).join("")}<button class="main" data-new="article">منشور جديد</button>`;
+        $("tabs").innerHTML = `${NAV.slice(0, 2).map(link).join("")}<button class="main" data-new="article" aria-label="منشور جديد">${icon("plus")}</button>${[NAV[2]!, NAV[4]!].map(link).join("")}`;
+        $("view").innerHTML = views[r.name]!(r.arg);
+        const picks = D.books.slice(6, 9);
+        $("rail").innerHTML = `<h2>كتّاب نرشّحهم لك</h2><ul>${["hind", "yaser", "maryam"].map((id) => `<li>${avatar(users[id])}<a href="#/u/${id}"><b>${users[id].name}</b></a>${followBtn(id)}</li>`).join("")}</ul>
+            <h2>من ملخصات الكتب</h2><ul>${picks.map((b: Any) => `<li><img class="mini" src="${esc(b.cover)}" alt="" loading="lazy"><a href="#/book/${esc(b.slug)}"><b>${esc(b.title)}</b><small>${esc(b.author)}</small></a></li>`).join("")}</ul>`;
+    }
+
+    // ---------- composer ----------
+    const dialog = $("composer") as HTMLDialogElement;
+    let kind = "article";
+    let reblogOf = "";
+    const options = (list: Any[], label: string, picked = "") => list.map((x) => `<option value="${esc(x.slug)}" ${x.slug === picked ? "selected" : ""}>${esc(x[label])}</option>`).join("");
+    function compose(type: string, slug = "") {
+        kind = type;
+        const fields: Record<string, string> = {
+            article: `<input name="title" required placeholder="العنوان" aria-label="العنوان"><textarea name="text" rows="7" required placeholder="اكتب مقالك…" aria-label="نص المقال"></textarea>
+                <label>أضف رابطاً لكتاب أو شخصية<select name="ref"><option value="">بدون</option><optgroup label="كتب">${D.books.map((b: Any) => `<option value="b:${esc(b.slug)}">${esc(b.title)}</option>`).join("")}</optgroup><optgroup label="سير">${D.people.map((p: Any) => `<option value="p:${esc(p.slug)}">${esc(p.name)}</option>`).join("")}</optgroup></select></label>`,
+            quote: `<textarea name="text" rows="4" required placeholder="نص الاقتباس" aria-label="نص الاقتباس"></textarea><input name="author" required placeholder="القائل" aria-label="القائل"><input name="source" required placeholder="المصدر: كتاب أو مقال" aria-label="المصدر">`,
+            book: `<label>الكتاب<select name="slug">${options(D.books, "title", slug)}</select></label><textarea name="text" rows="6" required placeholder="ملخصك بكلماتك" aria-label="الملخص"></textarea>`,
+            person: `<label>الشخصية<select name="slug">${options(D.people, "name", slug)}</select></label><textarea name="text" rows="6" required placeholder="ما الذي يستحق أن يُعرف عنه؟" aria-label="السيرة"></textarea>`,
+            reblog: `<textarea name="text" rows="4" placeholder="أضف تعليقاً (اختياري)" aria-label="تعليق"></textarea>`,
+        };
+        const picker = type === "reblog" ? "<h2>إعادة نشر</h2>" : `<div class="chips">${Object.entries(TYPES).map(([k, v]) => `<button type="button" data-new="${k}" aria-pressed="${k === type}">${v}</button>`).join("")}</div>`;
+        dialog.innerHTML = `<form><div class="top">${picker}<button type="button" class="x" data-close aria-label="إغلاق">${icon("close")}</button></div>${fields[type]}<button class="main">نشر</button></form>`;
+        if (!dialog.open) dialog.showModal();
+    }
+    dialog.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.target as HTMLFormElement)) as Record<string, string>;
+        const p: Any = { id: `n${Date.now()}`, by: "me", notes: 0, type: kind, tags: [], text: f.text };
+        if (kind === "article") {
+            const ref = f.ref ?? "";
+            const item = ref && (ref[0] === "b" ? book(ref.slice(2)) : person(ref.slice(2)));
+            p.title = f.title;
+            p.body = f.text!.split(/\n{2,}/);
+            if (item) p.body.push(`اقرأ أيضاً: [[${ref}|${item.title ?? item.name}]]`);
+        } else if (kind === "quote") p.q = { text: f.text, author: `${f.author}، ${f.source}` };
+        else if (kind === "reblog") {
+            p.reblog = reblogOf;
+            p.type = posts.find((x) => x.id === reblogOf).type;
+        } else p.slug = f.slug;
+        posts.unshift(p);
+        dialog.close();
+        tab = filter = "all";
+        if (route().name === "home") render();
+        else location.hash = "#/";
+        scrollTo(0, 0);
+        toast("نُشر في هذه المعاينة فقط");
+    });
+
+    let timer = 0;
+    function toast(text: string) {
+        $("toast").textContent = text;
+        $("toast").className = "on";
+        clearTimeout(timer);
+        timer = window.setTimeout(() => ($("toast").className = ""), 2500);
+    }
+    const toggle = (set: Set<string>, id: string) => (set.has(id) ? set.delete(id) : set.add(id));
+
+    document.addEventListener("click", (e) => {
+        const b = (e.target as Element).closest("button");
+        if (!b) return;
+        const d = b.dataset;
+        if (d.new) return compose(d.new, d.slug);
+        if ("close" in d) return dialog.close();
+        if (d.reblog) {
+            // Reposting a repost shares the original.
+            reblogOf = posts.find((p) => p.id === d.reblog)?.reblog ?? d.reblog;
+            return compose("reblog");
+        }
+        if (d.like) toggle(liked, d.like);
+        else if (d.save) {
+            toggle(saved, d.save);
+            toast(saved.has(d.save) ? "حُفظ" : "أُزيل من المحفوظات");
+        } else if (d.follow) toggle(following, d.follow);
+        else if (d.tab) tab = d.tab;
+        else if (d.filter) filter = d.filter;
+        else return;
+        render();
+    });
+    document.addEventListener("input", (e) => {
+        const el = e.target as HTMLInputElement;
+        if (!el.matches(".find")) return;
+        document.querySelectorAll<HTMLElement>("#view .tile").forEach((t) => (t.hidden = !t.textContent!.includes(el.value.trim())));
+    });
+    addEventListener("hashchange", () => {
+        render();
+        scrollTo(0, 0);
+    });
+    render();
+</script>
+
+<style is:global>
+    :root {
+        color-scheme: dark;
+        --bg: #0b0b0c;
+        --card: #18181a;
+        --line: #2b2b2f;
+        --ink: #f5f2ec;
+        --soft: #aaa6a0;
+        --accent: #ff8c00;
+        --display: "Markazi Text", "Geeza Pro", "Noto Naskh Arabic", serif;
+    }
+    * { box-sizing: border-box; min-width: 0; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.75 system-ui, "Geeza Pro", "Segoe UI", Tahoma, sans-serif; overflow-x: clip; }
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+    h1, h2 { font-family: var(--display); line-height: 1.2; margin: 0; text-wrap: balance; }
+    h1 { font-size: 42px; }
+    p { margin: 0; }
+    small { display: block; color: var(--soft); font-size: 13px; }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; background: none; border: 0; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .notice { background: #26221b; color: #e8d9bf; text-align: center; font-size: 13px; padding: 6px 16px; }
+
+    .shell { display: grid; grid-template-columns: 210px minmax(0, 580px) 270px; justify-content: center; gap: 36px; padding: 24px 20px 80px; }
+    .side, .rail { position: sticky; top: 24px; align-self: start; }
+    .side { display: grid; gap: 4px; }
+    .side a { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 10px; color: var(--soft); }
+    .side a:hover, .side a[aria-current] { background: var(--card); color: var(--ink); }
+    .side .brand { font: 700 34px/1 var(--display); color: var(--ink); background: none; margin-bottom: 10px; }
+    .main { display: inline-grid; place-items: center; min-height: 46px; padding: 0 22px; border-radius: 99px; background: var(--accent); color: #1c0f00; font-weight: 700; }
+    .side .main { margin-top: 14px; }
+    #view { display: grid; gap: 18px; align-content: start; }
+
+    .switch { display: flex; gap: 24px; border-bottom: 1px solid var(--line); }
+    .switch button { padding: 8px 2px; font-weight: 700; color: var(--soft); border-bottom: 3px solid transparent; }
+    .switch [aria-pressed="true"] { color: var(--ink); border-color: var(--accent); }
+    .create { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: var(--card); border-radius: 14px; padding: 12px 8px; }
+    .create button { display: grid; justify-items: center; gap: 6px; font-size: 14px; padding: 4px 0; }
+    .create svg { width: 48px; height: 48px; padding: 12px; border-radius: 50%; background: var(--t); color: #fff; }
+    .t-article { --t: #d9480f; } .t-quote { --t: #b7791f; } .t-book { --t: #2563eb; } .t-person { --t: #0b7a55; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+    .chips button { flex: none; min-height: 38px; padding: 0 16px; border-radius: 99px; background: var(--card); color: var(--soft); font-size: 14px; }
+    .chips [aria-pressed="true"] { background: var(--ink); color: #111; }
+
+    .post { background: var(--card); border-radius: 14px; overflow: hidden; }
+    .post > header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; line-height: 1.4; }
+    .avatar { flex: none; width: 42px; height: 42px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font: 700 24px/1 var(--display); background: hsl(var(--h, 30) 55% 38%); }
+    .avatar.big { width: 104px; height: 104px; font-size: 56px; border: 5px solid var(--bg); margin: 0 auto; }
+    .follow { margin-inline-start: auto; color: var(--accent); font-weight: 700; font-size: 14px; min-height: 40px; }
+    .follow[aria-pressed="true"] { color: var(--soft); font-weight: 400; }
+    .shot { width: 100%; max-height: 460px; object-fit: cover; background: #222; }
+    .art h2 { font-size: 31px; padding: 16px 18px 6px; }
+    .art p { padding: 0 18px; color: #cbc7c0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .field { display: block; padding: 32px 26px; }
+    .quote { background: #ff9b21; color: #241300; }
+    .quote blockquote { margin: 0 0 18px; font: 700 clamp(26px, 5vw, 36px)/1.35 var(--display); text-wrap: balance; }
+    .quote cite { font-style: normal; font-weight: 600; }
+    .field.book, .field.person { display: grid; grid-template-columns: 150px 1fr; gap: 22px; align-items: center; }
+    .book { background: #1d3f91; } .person { background: #0d5a42; }
+    .field.book img { width: 150px; aspect-ratio: 2/3; object-fit: cover; border-radius: 4px; box-shadow: 0 10px 24px #0007; }
+    .field.person img { width: 150px; height: 190px; object-fit: cover; border-radius: 75px; }
+    .field h2 { font-size: 34px; }
+    .who { opacity: .8; font-size: 15px; }
+    .clip { margin-top: 8px; font-size: 15px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .note { padding: 16px 18px 0; white-space: pre-line; }
+    .nested { margin: 14px 16px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; padding-bottom: 12px; }
+    .nested:has(.field) { padding-bottom: 0; }
+    .from { display: flex; align-items: center; gap: 8px; padding: 10px 14px; color: var(--soft); font-size: 14px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 12px 18px 0; color: var(--soft); font-size: 14px; }
+    .post footer { display: flex; align-items: center; padding: 6px 10px 8px 6px; }
+    .notes { margin-inline-end: auto; padding-inline-start: 8px; font-size: 14px; color: var(--soft); }
+    .post footer button { display: grid; place-items: center; width: 44px; height: 44px; color: var(--soft); }
+    .post footer [aria-pressed="true"] { color: var(--accent); }
+    .post footer [aria-pressed="true"] svg { fill: currentColor; }
+    .empty { padding: 48px 20px; text-align: center; color: var(--soft); background: var(--card); border-radius: 14px; }
+
+    .rail { display: grid; gap: 14px; }
+    .rail h2, #view > h2 { font-size: 26px; }
+    .rail ul { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 14px; }
+    .rail li { display: flex; align-items: center; gap: 12px; line-height: 1.4; font-size: 15px; }
+    .mini { width: 46px; aspect-ratio: 2/3; object-fit: cover; border-radius: 3px; }
+
+    .find, dialog input, dialog textarea, dialog select { width: 100%; min-height: 48px; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 20px 14px; }
+    .tile { font-size: 15px; line-height: 1.4; }
+    .tile img { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 6px; margin-bottom: 8px; background: #222; }
+    .face { text-align: center; } .face img { aspect-ratio: 1; border-radius: 50%; }
+
+    .page { display: grid; gap: 16px; font-size: 17px; }
+    .page h2 { font-size: 30px; margin-top: 12px; }
+    .page ul { margin: 0; padding-inline-start: 22px; }
+    .lead { font-size: 19px; }
+    .hero { display: grid; grid-template-columns: 180px 1fr; gap: 26px; align-items: center; padding: 30px 26px; border-radius: 14px; }
+    .hero > img { width: 180px; aspect-ratio: 2/3; object-fit: cover; border-radius: 5px; box-shadow: 0 12px 28px #0008; }
+    .hero.person > img { aspect-ratio: 4/5; border-radius: 90px; }
+    .hero .main { margin-top: 14px; }
+    .hero a { text-decoration: underline; text-underline-offset: 4px; }
+    .read .shot { border-radius: 14px; }
+    .read .main { justify-self: start; }
+    .by { display: flex; align-items: center; gap: 12px; }
+    .mention { color: #ffb558; text-decoration: underline; text-underline-offset: 4px; }
+    .profile { text-align: center; padding-bottom: 12px; }
+    .profile::before { content: ""; display: block; height: 170px; margin-bottom: -56px; border-radius: 14px; background: radial-gradient(circle at 24% 50%, hsl(var(--h) 60% 62%) 0 62px, transparent 63px), hsl(var(--h) 48% 32%); }
+    .profile .avatar { position: relative; }
+    .profile .follow { margin: 8px auto 0; }
+    .handle { color: var(--soft); font-size: 14px; }
+
+    dialog { width: min(560px, calc(100vw - 24px)); border: 0; border-radius: 16px; background: #1f1f22; color: var(--ink); padding: 20px; }
+    dialog::backdrop { background: #000a; }
+    dialog form { display: grid; gap: 14px; }
+    dialog .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    dialog .x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; }
+    dialog label { display: grid; gap: 6px; font-size: 14px; }
+    #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #111; padding: 10px 20px; border-radius: 99px; opacity: 0; pointer-events: none; }
+    #toast.on { opacity: 1; }
+    .tabs { display: none; }
+
+    @media (max-width: 1130px) { .shell { grid-template-columns: 190px minmax(0, 580px); } .rail { display: none; } }
+    @media (max-width: 780px) {
+        .shell { display: block; padding: 14px 12px 100px; }
+        .side { display: none; }
+        .tabs { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: #151517; border-top: 1px solid var(--line); padding: 6px 4px max(6px, env(safe-area-inset-bottom)); }
+        .tabs a { display: grid; justify-items: center; font-size: 13px; line-height: 1.5; color: var(--soft); }
+        .tabs [aria-current] { color: var(--accent); }
+        .tabs .main { width: 50px; padding: 0; justify-self: center; }
+        .field.book, .field.person { grid-template-columns: 110px 1fr; gap: 16px; padding: 22px 16px; }
+        .field.book img { width: 110px; } .field.person img { width: 110px; height: 140px; }
+        .hero { grid-template-columns: 120px 1fr; gap: 16px; padding: 20px 16px; }
+        .hero > img { width: 120px; }
+        h1 { font-size: 34px; } .field h2 { font-size: 28px; }
+        .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+</style>
