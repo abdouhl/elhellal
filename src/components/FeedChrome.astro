@@ -5,6 +5,7 @@
 //  - a floating "back to top" pill that appears once you scroll
 //  - a fixed footer bar that shows on load and slides away when you scroll
 import AdUnit from "./AdUnit.astro";
+import { EZOIC, EZOIC_PLACEMENTS } from "../lib/ads";
 
 interface Props {
   /** Render the top banner ad (the default slot is the site's display unit). */
@@ -14,9 +15,9 @@ interface Props {
 const { adSlot = "2951250905" } = Astro.props;
 ---
 
-<div class="top-ad">
-  <AdUnit slot={adSlot} format="horizontal" minHeight={90} mobileMinHeight={100} />
-</div>
+{(!EZOIC || EZOIC_PLACEMENTS.top > 0) && <div class="top-ad">
+  <AdUnit placement="top" slot={adSlot} format="horizontal" minHeight={90} mobileMinHeight={100} />
+</div>}
 
 <button type="button" class="to-top" aria-label="العودة إلى الأعلى">
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">

@@ -1,0 +1,22 @@
+---
+// Ezoic's header scripts, rendered first in <head> when AD_PROVIDER is 'ezoic'
+// (src/lib/ads.ts). Order matters: consent first, never delayed.
+// https://docs.ezoic.com/docs/ezoicads/integration/
+---
+
+<script is:inline data-cfasync="false" src="https://cmp.gatekeeperconsent.com/min.js"></script>
+<script is:inline data-cfasync="false" src="https://the.gatekeeperconsent.com/cmp.min.js"></script>
+<script is:inline async src="https://www.ezojs.com/ezoic/sa.min.js"></script>
+<script is:inline>
+    window.ezstandalone = window.ezstandalone || {};
+    ezstandalone.cmd = ezstandalone.cmd || [];
+</script>
+<script is:inline async src="https://ezoicanalytics.com/analytics.js"></script>
+<script>
+    import "../scripts/ezoic.ts";
+</script>
+<style is:global>
+    [data-ad-unfilled] {
+        display: none !important;
+    }
+</style>

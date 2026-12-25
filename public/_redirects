@@ -1,3 +1,8 @@
 # Quotes moved to their own site (repo elhellal-quotes). Handled at the edge, no Worker CPU.
 /quotes              https://quotes.elhellal.com/          301
 /quotes/*            https://quotes.elhellal.com/:splat    301
+
+# Ezoic hosts ads.txt and adds its sellers to it (the AdSense line is entered in
+# its dashboard). Redirects win over files: to roll back to public/ads.txt,
+# delete this line.
+/ads.txt             https://srv.adstxtmanager.com/19390/elhellal.com    301

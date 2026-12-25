@@ -3,6 +3,8 @@ import { ViewTransitions } from "astro:transitions";
 import WebSiteSchema from "../components/schema/WebSiteSchema.astro";
 import SearchInput from "../components/SearchInput";
 import NewsTicker from "../components/NewsTicker.astro";
+import EzoicHead from "../components/EzoicHead.astro";
+import { EZOIC } from "../lib/ads";
 import "@new-ui/foundations";
 
 const headerDate = new Date().toLocaleDateString('ar-SA', {
@@ -74,10 +76,11 @@ const CLARITY_ID: string = import.meta.env.PUBLIC_CLARITY_ID ?? "";
 <html lang="ar" dir="rtl" data-new-ui-theme="dark">
     
     <head>
+        {EZOIC && <EzoicHead />}
         <!-- Google Funding Choices (consent / ad-blocking recovery) and AdSense are
              loaded by the ad loader below, after the first interaction or once the
              page is idle. This inline signal stays here, unprocessed and unbundled. -->
-        <script is:inline>
+        {!EZOIC && <script is:inline>
             (function () {
                 function signalGooglefcPresent() {
                     if (!window.frames["googlefcPresent"]) {
@@ -99,7 +102,7 @@ const CLARITY_ID: string = import.meta.env.PUBLIC_CLARITY_ID ?? "";
                 }
                 signalGooglefcPresent();
             })();
-        </script>
+        </script>}
 
         <meta charset="UTF-8" />
         <!-- The installed app gets its own shell (tab bar, compact header; see
@@ -251,7 +254,7 @@ const CLARITY_ID: string = import.meta.env.PUBLIC_CLARITY_ID ?? "";
                 } catch (e) {}
             })();
         </script>
-        <script is:inline>
+        {!EZOIC && <script is:inline>
             (function () {
                 // Noindex pages (thin tag/author listings, /saved, /me, 404…) are
                 // low-value content for AdSense: flag them before first paint so
@@ -299,7 +302,7 @@ const CLARITY_ID: string = import.meta.env.PUBLIC_CLARITY_ID ?? "";
                 if (document.readyState === "complete") whenIdle();
                 else window.addEventListener("load", whenIdle);
             })();
-        </script>
+        </script>}
 
         <ViewTransitions />
         <WebSiteSchema />
@@ -1353,6 +1356,8 @@ const CLARITY_ID: string = import.meta.env.PUBLIC_CLARITY_ID ?? "";
 
         let adObserver = null;
         const loadAds = () => {
+            // Ezoic runs instead of AdSense (src/lib/ads.ts, src/scripts/ezoic.ts).
+            if (window.__elhellalEzoic) return window.__elhellalEzoic();
             try {
                 // View transitions swap <html>'s attributes, so re-flag each page.
                 if (window.__elhellalAdsBlocked) {

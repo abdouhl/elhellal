@@ -5,6 +5,7 @@ import { HOUSE_LABEL, HOUSE_NOTE } from "../../lib/native";
 import BreadcrumbSchema from "../../components/schema/BreadcrumbSchema.astro";
 import BookmarkButton from "../../components/BookmarkButton";
 import AdUnit from "../../components/AdUnit.astro";
+import { EZOIC, EZOIC_PLACEMENTS } from "../../lib/ads";
 import { getCollection } from "astro:content";
 import { PERSONAS, type PersonalBlogPerson } from "../../data/personal-blogs";
 import { getPersonPosts } from "../../utils/personPosts";
@@ -588,7 +589,7 @@ import InstallCard from "../../components/InstallCard.astro";
           )}
 
           <!-- In-article ad — sits at a natural reading break, after the summary/before the CTA -->
-          <AdUnit slot="8525183818" format="fluid" layout="in-article" className="article-ad" />
+          <AdUnit placement="inArticle" slot="8525183818" format="fluid" layout="in-article" className="article-ad" />
 
           <!-- CTA -->
           <div class="article-cta">
@@ -725,9 +726,9 @@ import InstallCard from "../../components/InstallCard.astro";
         </div>
 
         <!-- Sidebar ad (elhellal square) -->
-        <div class="adsense-slot" aria-label="Advertisement">
-          <AdUnit slot="2951250905" minHeight={250} />
-        </div>
+        {(!EZOIC || EZOIC_PLACEMENTS.sidebar > 0) && <div class="adsense-slot" aria-label="Advertisement">
+          <AdUnit placement="sidebar" slot="2951250905" minHeight={250} />
+        </div>}
 
       </aside>
     </div>

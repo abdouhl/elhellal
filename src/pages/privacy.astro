@@ -1,4 +1,5 @@
 ---
+import { EZOIC } from "../lib/ads";
 import Layout from "../layouts/Layout.astro";
 import BreadcrumbSchema from "../components/schema/BreadcrumbSchema.astro";
 const breadcrumbs = [
@@ -74,12 +75,14 @@ const breadcrumbs = [
 
                 <h2 class="nu-c-h6 nu-u-text--primary">٥. الإعلانات</h2>
                 <p>
-                    قد يعرض الهلال إعلانات عبر Google AdSense أو شبكات مماثلة لدعم المشروع.
+                    قد يعرض الهلال إعلانات عبر {EZOIC ? "Ezoic وشركائها، ومنهم Google،" : "Google AdSense"} أو شبكات مماثلة لدعم المشروع.
                     قد تستخدم هذه الشبكات ملفات الارتباط لعرض إعلانات ذات صلة بناءً على سجل تصفحك.
                     يمكنك إدارة تخصيص الإعلانات من خلال
                     <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" class="nu-u-link--subtle">إعدادات إعلانات Google</a>.
                     لا نبيع بياناتك الشخصية للمعلنين.
                 </p>
+                {/* Ezoic injects its required partner and cookie disclosures here. */}
+                {EZOIC && <span id="ezoic-privacy-policy-embed"></span>}
 
                 <h2 class="nu-c-h6 nu-u-text--primary">٦. روابط الطرف الثالث</h2>
                 <p>

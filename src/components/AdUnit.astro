@@ -1,5 +1,9 @@
 ---
+import { EZOIC, EZOIC_PLACEMENTS, ezoicPlaceholderId } from "../lib/ads";
+
 export interface Props {
+    /** Which Ezoic placeholder fills this spot (src/lib/ads.ts) */
+    placement: keyof typeof EZOIC_PLACEMENTS;
     /** Ad unit slot ID from the AdSense dashboard */
     slot: string;
     format?: string;
@@ -14,15 +18,17 @@ export interface Props {
     mobileMinHeight?: number;
 }
 
-const { slot, format = "auto", layout, layoutKey, className = "", minHeight, mobileMinHeight } = Astro.props;
+const { placement, slot, format = "auto", layout, layoutKey, className = "", minHeight, mobileMinHeight } = Astro.props;
 const reserved = minHeight ?? (layout === "in-article" ? 250 : 90);
 const reservedMobile = mobileMinHeight ?? reserved;
+const ezoicId = EZOIC_PLACEMENTS[placement];
 const insStyle = layout === "in-article" ? "display:block; text-align:center;" : "display:block";
 ---
 
+{(!EZOIC || ezoicId > 0) && (
 <div class={`ad-unit ${className}`} style={`--ad-reserve:${reserved}px; --ad-reserve-mobile:${reservedMobile}px`} aria-label="إعلان">
     <span class="ad-unit-label">إعلان</span>
-    <ins
+    {EZOIC ? <div id={ezoicPlaceholderId(ezoicId)}></div> : <ins
         class="adsbygoogle"
         style={insStyle}
         data-ad-client="ca-pub-3610150616518651"
@@ -30,8 +36,9 @@ const insStyle = layout === "in-article" ? "display:block; text-align:center;" :
         data-ad-format={format}
         data-ad-layout={layout}
         data-ad-layout-key={layoutKey}
-        data-full-width-responsive={layout ? undefined : "true"}></ins>
+        data-full-width-responsive={layout ? undefined : "true"}></ins>}
 </div>
+)}
 
 <style>
     .ad-unit {

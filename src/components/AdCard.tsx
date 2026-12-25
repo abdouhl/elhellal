@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { EZOIC, EZOIC_FEED_PLACEMENTS, ezoicPlaceholderId } from '../lib/ads';
 
 declare global {
     interface Window {
@@ -7,13 +8,42 @@ declare global {
     }
 }
 
-export default function AdCard() {
+// Layout.astro's global scanner fills any waiting slot; call it directly here
+// since infinite-scroll cards mount outside the astro:page-load cycle.
+const loadAds = () => window.__elhellalLoadAds?.();
+
+/** Feed placeholders held by a mounted card. */
+const taken = new Set<number>();
+
+function EzoicAdCard() {
+    const [id, setId] = useState<number | null>(null);
+
     useEffect(() => {
-        // Layout.astro's global scanner fills any waiting <ins>; call it directly
-        // here since infinite-scroll cards mount outside the astro:page-load cycle.
-        if (typeof window !== 'undefined' && window.__elhellalLoadAds) {
-            window.__elhellalLoadAds();
-        }
+        const free = EZOIC_FEED_PLACEMENTS.find((p) => !taken.has(p));
+        if (free === undefined) return;
+        taken.add(free);
+        setId(free);
+        return () => {
+            taken.delete(free);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (id !== null) loadAds();
+    }, [id]);
+
+    // Without a free placeholder the card stays hidden.
+    return (
+        <li className="link-card ad-card" aria-label="إعلان" hidden={id === null} style={id === null ? { display: 'none' } : undefined}>
+            <span className="ad-card-label">إعلان</span>
+            {id !== null && <div id={ezoicPlaceholderId(id)}></div>}
+        </li>
+    );
+}
+
+function AdSenseCard() {
+    useEffect(() => {
+        loadAds();
     }, []);
 
     return (
@@ -30,3 +60,5 @@ export default function AdCard() {
         </li>
     );
 }
+
+export default EZOIC ? EzoicAdCard : AdSenseCard;
