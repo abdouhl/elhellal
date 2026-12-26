@@ -78,3 +78,6 @@ src/data/articles.json
 
 # Daily trending keywords (admin Trending tab, bun run trends)
 .trends/
+
+# Posts and pictures published in the local /tumblr/ preview
+.community/

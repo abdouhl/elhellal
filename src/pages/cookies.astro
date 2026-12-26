@@ -1,6 +1,7 @@
 ---
 import { EZOIC } from "../lib/ads";
 import Layout from "../layouts/Layout.astro";
+import { COMMUNITY_LIVE, COMMUNITY_POLICY_DATE } from "../lib/community-live";
 import BreadcrumbSchema from "../components/schema/BreadcrumbSchema.astro";
 const breadcrumbs = [
     { name: "الرئيسية", url: "https://elhellal.com" },
@@ -27,7 +28,7 @@ const breadcrumbs = [
         <div class="legal-content-wrapper">
             <header class="legal-header">
                 <h1 class="nu-c-h5 nu-u-text--primary">سياسة ملفات الارتباط</h1>
-                <p class="last-updated">آخر تحديث: ٤ يناير ٢٠٢٦</p>
+                <p class="last-updated">آخر تحديث: {COMMUNITY_LIVE ? COMMUNITY_POLICY_DATE : "٤ يناير ٢٠٢٦"}</p>
             </header>
 
             <article class="nu-u-text--secondary">
@@ -52,6 +53,7 @@ const breadcrumbs = [
                     <li>
                         <strong class="nu-u-text--primary">ملفات الارتباط الأساسية</strong> — ضرورية
                         لعمل الموقع الأساسي (مثل تذكّر تفضيل السمة). لا يمكن تعطيلها دون التأثير على تجربة الموقع.
+                        {COMMUNITY_LIVE && "ومنها ملف يُبقيك مسجّل الدخول 180 يوماً (eh_session)، وملف يتيح لك تعديل ما نشرته بلا حساب لمدة سنة (eh_guest). لا يوضع الأول إلا عند الدخول، ولا الثاني إلا عند النشر بلا حساب. وحين نجرّب صفحة رئيسية جديدة، يتذكّر ملف (eh_home) أي نسخة تراها لمدة 180 يوماً."}
                     </li>
                     <li>
                         <strong class="nu-u-text--primary">ملفات ارتباط التحليلات</strong> — يضعها
@@ -98,8 +100,7 @@ const breadcrumbs = [
                 <h2 class="nu-c-h6 nu-u-text--primary">٥. التخزين المحلي</h2>
                 <p>
                     بالإضافة إلى ملفات الارتباط، نستخدم <strong class="nu-u-text--primary">localStorage</strong>
-                    في متصفحك لحفظ المقالات التي تضعها في المفضلة. هذا ليس ملف ارتباط — يبقى على جهازك
-                    ولا يُرسل إلينا. يمكنك مسحه في أي وقت من إعدادات المتصفح.
+                    في متصفحك لحفظ المقالات التي تضعها في المفضلة. هذا ليس ملف ارتباط — {COMMUNITY_LIVE ? "يبقى على جهازك، ولا يُرسل إلينا إلا إذا سجّلت الدخول." : "يبقى على جهازك ولا يُرسل إلينا."} يمكنك مسحه في أي وقت من إعدادات المتصفح.
                 </p>
 
                 <h2 class="nu-c-h6 nu-u-text--primary">٦. تحديثات هذه السياسة</h2>

@@ -1,0 +1,40 @@
+{
+	// Accounts, posts, pictures and the review queue of the community version of
+	// the site. See src/index.ts. Live since 2026-12-25; `astro dev` runs its own copy
+	// on local D1 and R2 (scripts/lib/community-dev.mjs).
+	// Deploy: bunx wrangler deploy --config workers/community/wrangler.jsonc
+	//   after a new migration, first: bunx wrangler d1 migrations apply elhellal-community --remote --config ...
+	// Secrets: ADMIN_KEY (also COMMUNITY_ADMIN_KEY in .env), SALT, TURNSTILE_SECRET (never PREVIEW).
+	//   Without TURNSTILE_SECRET, sign-in and anonymous posts answer "not ready".
+	// Email: onboarded for mail.elhellal.com only, NOT elhellal.com: that adds a DMARC
+	//   p=reject record, and elhellal.com also sends through Mailjet.
+	"name": "elhellal-community",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-02-21",
+	// More specific than the views Worker's elhellal.com/api/*, so it wins.
+	"routes": [{ "pattern": "elhellal.com/api/community/*", "zone_name": "elhellal.com" }],
+	"workers_dev": false,
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "elhellal-community",
+			"database_id": "92c7398e-4598-40a9-abc9-db8557a76429",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Private bucket: pictures are only served by the Worker, which knows which are approved.
+	"r2_buckets": [{ "binding": "IMAGES", "bucket_name": "elhellal-community" }],
+	// Sign-in codes, and nothing else, from this one address. Workers Paid includes
+	// 3,000 emails a month for the whole account, then $0.35 per 1,000.
+	"send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["login@mail.elhellal.com"] }],
+	"vars": {
+		// Turnstile widget for elhellal.com (its secret half: wrangler secret put TURNSTILE_SECRET)
+		"TURNSTILE_SITEKEY": "0x4AAAAAAHBJY95lvFw7KjoL",
+		"MAIL_FROM": "login@mail.elhellal.com",
+		// 95 a day can't pass the 3,000 included in a month. Raise it if sign-ins run out.
+		"MAILS_PER_DAY": "95"
+	},
+	// Daily cleanup of expired codes and sessions, and pictures nobody published.
+	"triggers": { "crons": ["20 3 * * *"] },
+	"observability": { "enabled": true }
+}

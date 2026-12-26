@@ -4,10 +4,12 @@ import cloudflare from "@astrojs/cloudflare";
 import partytown from "@astrojs/partytown";
 import sitemap from "@astrojs/sitemap";
 import rehypeUgcLinks from "./src/lib/rehype-ugc-links.mjs";
+import communityDev from "./scripts/lib/community-dev.mjs";
 
 export default defineConfig({
   site: 'https://elhellal.com',
-  integrations: [react(), partytown(
+  // communityDev: the local /tumblr/ preview's API; only does anything under `astro dev`.
+  integrations: [react(), communityDev(), partytown(
     {
       config: {
         forward: ["dataLayer.push"],
@@ -16,7 +18,7 @@ export default defineConfig({
   ), sitemap({
     // /articles/__shell__/ is the Worker's template, not a page; real article
     // URLs go in sitemap-articles-*.xml (scripts/build-worker-data.ts).
-    filter: (page) => !page.includes('/saved') && !page.includes('/offline') && !page.includes('/notifications') && !page.includes('/404') && !page.includes('/__shell__'),
+    filter: (page) => !page.includes('/saved') && !page.includes('/offline') && !page.includes('/notifications') && !page.includes('/404') && !page.includes('/__shell__') && !page.includes('/tumblr'),
   })],
   redirects: {
     '/layla': '/authors/layla/',

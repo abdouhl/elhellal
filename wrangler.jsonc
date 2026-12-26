@@ -18,6 +18,8 @@
 		// URLs must go to the Worker first. It hands the few static pages there
 		// (personal-blog posts and writers) back to the asset layer.
 		"run_worker_first": [
+			// Home page test: uncomment to start it (see HOME_TEST_SHARE below).
+			"/",
 			"/articles/*",
 			"/tags/*",
 			"/authors/*",
@@ -41,6 +43,15 @@
 			"fallthrough": true
 		}
 	],
+	// Home page A/B test (src/lib/home-test.ts): percent of visitors who get the
+	// community version, 0 to 50. To start, once workers/community/ is live:
+	//   1. uncomment "/" in run_worker_first above, and put 10 here
+	//   2. COMMUNITY_DATA=1 bun run build, then wrangler deploy
+	// More people: a bigger number. Stop: 0 (everyone gets the current page at
+	// their next visit), deploy, and comment "/" out again when convenient.
+	// EVERY build needs COMMUNITY_DATA=1 meanwhile, or the new version is missing
+	// and its readers are sent back to the current one.
+	"vars": { "HOME_TEST_SHARE": "10" },
 	"observability": {
 		"enabled": true
 	},

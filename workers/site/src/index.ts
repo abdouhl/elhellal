@@ -16,6 +16,8 @@
  *                           (≤ LISTING_INITIAL cards)
  *   names not in the data → the asset layer (prerendered personal-blog posts
  *                           and writers, the tag/author indexes, else 404)
+ *   /                     → only while the home page test runs: the current page
+ *                           or the community version (src/lib/home-test.ts)
  *   anything else         → the asset layer
  *
  * The shells and shard data are produced by `bun run build`
@@ -38,11 +40,14 @@ import {
     type ListingKind,
     type ListingShard,
 } from '../../../src/lib/listing-page';
+import { NEW_HOME, readSeat, seatCookie, seatFor, shareOf } from '../../../src/lib/home-test';
 import { serializeIslandProps } from '../../../src/lib/island-props';
 import { escapeHtml, fillTemplate } from '../../../src/lib/shell-template';
 
 interface Env {
     ASSETS: Fetcher;
+    /** Percent of visitors who get the new home page (wrangler.jsonc). */
+    HOME_TEST_SHARE?: string;
 }
 
 const PAGE_PATH = /^\/(articles|tags|authors)\/([^/]+)(\/?)$/;
@@ -96,9 +101,46 @@ async function renderListing(request: Request, env: Env, kind: ListingKind, name
     );
 }
 
+/**
+ * The home page while it is being tested. Anything that goes wrong here ends in
+ * the current page: a share of 0, a build without the new version, no cookies.
+ */
+async function home(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const old = () => env.ASSETS.fetch(request);
+    const fresh = async () => {
+        const res = await env.ASSETS.fetch(new Request(new URL(NEW_HOME, url), request));
+        return res.ok || res.status === 304 ? res : null;
+    };
+    const was = readSeat(request.headers.get('cookie'));
+    const share = shareOf(env.HOME_TEST_SHARE);
+    // Someone opening the page, not a script or a prefetch reading it (the service
+    // worker, Astro's router): those get what the person has now, and change nothing.
+    const mode = request.headers.get('sec-fetch-mode');
+    const opening = !request.headers.has('sec-purpose') && (mode ? mode === 'navigate' : (request.headers.get('accept') ?? '').includes('text/html'));
+    if (!opening) return (share && was?.side === 'new' && !was.left && (await fresh())) || old();
+    if (!share) {
+        const res = await old();
+        if (!was) return res;
+        const out = new Response(res.body, res);
+        out.headers.append('Set-Cookie', seatCookie(null, url.protocol === 'https:'));
+        return out;
+    }
+    const { show, seat } = seatFor(was, share);
+    let res = show === 'new' ? await fresh() : null;
+    if (show === 'new' && !res) seat.side = null;
+    res ??= await old();
+    const out = new Response(res.body, res);
+    out.headers.set('Cache-Control', 'private, no-cache');
+    out.headers.append('Vary', 'Cookie');
+    out.headers.append('Set-Cookie', seatCookie(seat, url.protocol === 'https:'));
+    return out;
+}
+
 export default {
     async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
         const url = new URL(request.url);
+        if (url.pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) return home(request, env);
         // Search-engine verification files (listed in wrangler.jsonc
         // run_worker_first): the asset layer 307s `x.html` → `x`, and some
         // verifiers (Petal) don't follow redirects. Serve the file as-is.

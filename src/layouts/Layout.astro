@@ -204,6 +204,9 @@ const CLARITY_ID: string = import.meta.env.PUBLIC_CLARITY_ID ?? "";
                 window.dataLayer.push(arguments);
             }
             gtag("js", new Date());
+            // Which home page this visitor is testing, if any (src/lib/home-test.ts).
+            const side = /(?:^|; )eh_home=\d+\.(old|new)/.exec(document.cookie);
+            if (side) gtag("set", "user_properties", { home_version: side[1] });
 
             gtag("config", "G-MLVB12BM2C");
         </script>

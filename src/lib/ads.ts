@@ -31,3 +31,11 @@ export const EZOIC_PLACEMENTS = {
 export const EZOIC_FEED_PLACEMENTS: number[] = [];
 
 export const ezoicPlaceholderId = (id: number) => `ezoic-pub-ad-placeholder-${id}`;
+
+/**
+ * AdSense display unit for the community version (src/pages/tumblr.astro),
+ * "elhellal new home": a unit of its own, so the home page
+ * test can compare what each version earns. Empty: it shows our own sites'
+ * banners instead. It has no Ezoic placeholders yet, so the same goes for Ezoic.
+ */
+export const COMMUNITY_AD_SLOT: string = '4155655701';

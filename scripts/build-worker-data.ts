@@ -22,12 +22,16 @@
  *     page (src/lib/sister-sites.ts), for those sites to link back here.
  *  9. Writes dist/_data/random.json, the pool /random/ draws "مقال عشوائي"
  *     from: summarised articles, a fresh sample each build.
+ * 10. With COMMUNITY_DATA=1, writes dist/community-data/, the catalog the
+ *     community version browses and searches (scripts/lib/community-data.ts),
+ *     and moves the page itself from /tumblr/ to /new/.
  */
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Article } from '../src/types/index.ts';
+import { NEW_HOME } from '../src/lib/home-test.ts';
 import {
     ARTICLE_SHELL_SLUG,
     SHARD_COUNT,
@@ -67,6 +71,7 @@ import { categoryTiles, tagTiles } from '../src/utils/exploreTiles.ts';
 import { buildAuthorIndex } from '../src/utils/author-index.ts';
 import { personalBlogs } from '../src/data/personal-blogs.ts';
 import { buildPushDigest } from '../src/lib/push-digest.ts';
+import { writeCommunityData } from './lib/community-data.ts';
 import {
     buildSisterIndex,
     matchSisterLinks,
@@ -181,7 +186,7 @@ function writeShards(dir: string, shards: object[]): number {
     return largest;
 }
 
-function loadSisterIndex() {
+export function loadSisterIndex() {
     const file = path.join(ROOT, 'src', 'data', 'sister-sites.json');
     const snapshot = JSON.parse(fs.readFileSync(file, 'utf-8')) as SisterSnapshot;
     return buildSisterIndex(snapshot);
@@ -209,7 +214,8 @@ function buildRandomPool(shards: ArticleShard[], buildId: string): Array<[string
         .map(({ r }) => [r.slug, r.category, r.minutes ?? 0]);
 }
 
-function buildArticleShards(categoryTitles: Record<string, string>, sisters: ReturnType<typeof loadSisterIndex>) {
+/** `only`: the one shard wanted in full (the dev server); the others hold just what the chronology needs. */
+export function buildArticleShards(categoryTitles: Record<string, string>, sisters: ReturnType<typeof loadSisterIndex>, only?: number) {
     const data = loadArticles();
     // A tag gets a page once it has MIN_TAG_ARTICLES keyword occurrences.
     const tagPages = getQualifyingTagSlugSet();
@@ -231,6 +237,10 @@ function buildArticleShards(categoryTitles: Record<string, string>, sisters: Ret
                 continue;
             }
             seen.add(a.slug);
+            if (only !== undefined && shardOf(a.slug) !== only) {
+                shards[shardOf(a.slug)]![a.slug] = { ...a, category: cat.category } as unknown as ArticleRecord;
+                continue;
+            }
 
             const record: ArticleRecord = {
                 slug: a.slug,
@@ -480,7 +490,7 @@ function moveShells() {
     }
 }
 
-function main() {
+async function main() {
     for (const shell of SHELLS) {
         if (!fs.existsSync(shell.src)) {
             throw new Error(`Shell not found at ${shell.src} — run \`astro build\` first.`);
@@ -509,6 +519,13 @@ function main() {
     stampServiceWorker(buildId);
     fs.writeFileSync(path.join(DIST, 'sister-links.json'), JSON.stringify({ v: 1, pages: articles.backlinks }));
     fs.writeFileSync(path.join(DATA_DIR, 'random.json'), JSON.stringify(buildRandomPool(articles.shards, buildId)));
+
+    if (process.env.COMMUNITY_DATA === '1') {
+        fs.rmSync(path.join(DIST, NEW_HOME), { recursive: true, force: true });
+        fs.renameSync(path.join(DIST, 'tumblr'), path.join(DIST, NEW_HOME));
+        const { files, bytes } = await writeCommunityData(path.join(DIST, 'community-data'));
+        console.log(`✅ Community data: ${files} files, ${(bytes / 1e6).toFixed(0)} MB`);
+    }
 
     // Thin articles are noindex (isThinArticle), so they're left out too.
     const articlePaths = articles.shards
@@ -596,4 +613,5 @@ function writeSitemaps(name: string, pages: Array<{ path: string; lastmod?: stri
     return files.length;
 }
 
-main();
+// The dev server imports this file for its article records (scripts/lib/community-dev.mjs).
+if (import.meta.main) await main();

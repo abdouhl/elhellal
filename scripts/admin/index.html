@@ -240,6 +240,7 @@ const TABS = [
   ['Add content', [
     ['import', '⇣', 'Import', 'Find Substack authors and import their articles, or import external blogs.'],
     ['submissions', '✍', 'Submissions', 'Articles readers wrote on /write/ — edit, approve into src/content/community/, or reject. Approved ones ship with the next Publish.'],
+    ['community', '☷', 'Community', 'Posts, pictures and profiles readers sent from the new version (/tumblr/). Nobody else sees any of it until you approve it here.'],
     ['personas', '☺', 'Personas', 'AI house writers: create characters, generate drafts in their voice (headless Claude, researched and cited), review and approve them. Approved articles ship with the next Publish.'],
   ]],
   ['Share', [
@@ -301,7 +302,7 @@ function render() {
   document.getElementById('pagetitle').textContent = info.label;
   document.getElementById('pagedesc').textContent = info.desc;
   document.title = `${info.label} · elhellal admin`;
-  ({ articles: renderArticles, authors: renderAuthors, review: renderReview, blocked: renderBlocked, pins: renderPins, import: renderImport, health: renderHealth, publish: renderPublish, social: renderSocial, stats: renderStats, sites: renderSites, leads: renderLeads, push: renderPush, submissions: renderSubmissions, personas: renderPersonas, roadmap: renderRoadmap, trending: renderTrending })[state.tab]();
+  ({ articles: renderArticles, authors: renderAuthors, review: renderReview, blocked: renderBlocked, pins: renderPins, import: renderImport, health: renderHealth, publish: renderPublish, social: renderSocial, stats: renderStats, sites: renderSites, leads: renderLeads, push: renderPush, submissions: renderSubmissions, community: renderCommunity, personas: renderPersonas, roadmap: renderRoadmap, trending: renderTrending })[state.tab]();
 }
 const view = () => document.getElementById('view');
 /** Fills the page for `tab` — unless the user has switched tabs while it was loading. */
@@ -1932,6 +1933,101 @@ async function renderSubmissions() {
           h('button', { class: 'btn', onclick: () => { if (confirm('Reject this submission?')) act(async () => { await api('/api/submissions/reject', { id: x.id }); subs.data = null; subs.open = null; }, 'Rejected'); } }, 'Reject'))
           : null));
     })) : h('div', { class: 'empty' }, `No ${subs.status} submissions`));
+}
+
+// ─── Community (review queue of workers/community/) ───
+const com = { state: 'pending', data: null, error: null, rejecting: null, note: '' };
+const COM_STATES = { pending: 'Waiting', reported: 'Reported', live: 'Approved', rejected: 'Sent back', blocked: 'Blocked people' };
+const COM_NOTES = ['الصورة غير مناسبة', 'النص منسوخ من موقع آخر', 'فيه إعلان أو رابط تجاري', 'فيه إساءة إلى شخص', 'غير مفهوم أو ناقص'];
+
+const COM_REASONS = { spam: 'Ad or spam', abuse: 'Insults or hate', copied: 'Copied from someone else', adult: 'Sexual or violent', false: 'False or harmful information', privacy: 'Private information or impersonation', other: 'Something else' };
+
+async function loadCommunity() {
+  try { com.data = await api(`/api/community/queue?state=${com.state}`); com.error = null; }
+  catch (e) { com.error = e.message; }
+}
+
+/** A post or profile as text and pictures. What readers wrote is never put in this page as HTML. */
+function communityContent(x, c) {
+  const src = (url) => '/api/community/image?file=' + encodeURIComponent(url.split('/').pop());
+  const pic = (url, style = 'height:200px') => h('a', { href: src(url), target: '_blank', rel: 'noopener' }, h('img', { src: src(url), alt: '', style: style + ';max-width:100%;object-fit:contain;border-radius:8px;background:#0002' }));
+  const p = (t, style = '') => t ? h('p', { dir: 'auto', style: 'margin:0;white-space:pre-line;overflow-wrap:anywhere;' + style }, t) : null;
+  const link = (url) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer nofollow', dir: 'ltr', style: 'overflow-wrap:anywhere;color:#7aa2ff' }, url);
+  const out = [];
+  if (x.kind === 'profile') {
+    out.push(c.cover ? pic(c.cover, 'width:100%;max-height:180px') : null, c.image ? pic(c.image, 'height:120px') : null,
+      p(c.name, 'font-weight:700;font-size:17px'), h('div', { class: 'meta', dir: 'ltr' }, '@' + c.handle), p(c.bio), c.link ? link(c.link) : null);
+    return out;
+  }
+  if (c.reblog) out.push(h('div', { class: 'meta' }, 'Reposts ', h('code', { dir: 'auto' }, c.reblog)));
+  if (c.cover) out.push(pic(c.cover));
+  if (c.entry) out.push(c.entry.cover || c.entry.image ? pic(c.entry.cover || c.entry.image) : null, h('div', { class: 'meta', dir: 'auto' }, 'Adds a new page: ' + [c.entry.title || c.entry.name, c.entry.author, c.entry.tagline, c.entry.genre, c.entry.year, c.entry.years, c.entry.nationality].filter(Boolean).join(' · ')));
+  else if (c.slug) out.push(h('div', { class: 'meta', dir: 'auto' }, 'About: ' + c.slug));
+  out.push(p(c.title, 'font-weight:700;font-size:17px'));
+  if (c.photos) out.push(h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' }, c.photos.map((u) => pic(u))));
+  if (c.q) out.push(p('«' + c.q.text + '»', 'font-size:17px'), p(c.q.author));
+  else out.push(p(c.text));
+  if (c.url) out.push(link(c.url));
+  if (c.lines) out.push(...c.lines.map((l) => p(`${c.speakers[l.s]}: ${l.t}`)));
+  if (c.html) {
+    // Parsed apart from this page: no script runs and no picture loads from it.
+    const doc = new DOMParser().parseFromString(c.html, 'text/html');
+    const links = [...new Set([...doc.querySelectorAll('a[href^="http"]')].map((a) => a.getAttribute('href')))];
+    if (links.length) out.push(h('div', { class: 'meta', style: 'display:grid' }, `${links.length} link(s) out:`, links.map(link)));
+    const words = doc.body.textContent.trim().split(/\s+/).length;
+    out.push(h('div', { class: 'meta' }, `${words} words`), h('div', { style: 'display:grid;gap:10px;max-height:520px;overflow:auto;line-height:1.9;padding-inline-end:10px' }, [...doc.body.children].flatMap((el) =>
+      el.querySelector('img') ? [...el.querySelectorAll('img')].map((i) => pic(i.getAttribute('src')))
+        : /^[UO]L$/.test(el.tagName) ? [...el.children].map((li) => p('• ' + li.textContent))
+        : p(el.textContent, /^H/.test(el.tagName) ? 'font-weight:700;font-size:17px' : el.tagName === 'BLOCKQUOTE' ? 'border-inline-start:3px solid darkorange;padding-inline-start:12px' : ''))));
+  }
+  if (c.tags?.length) out.push(h('div', { class: 'meta', dir: 'auto' }, c.tags.map((t) => '#' + t).join('  ')));
+  return out;
+}
+
+async function renderCommunity() {
+  if (!com.data && !com.error) { paint('community', h('div', { class: 'empty' }, 'Reading the queue…')); await loadCommunity(); if (state.tab !== 'community') return; }
+  const reload = () => { com.data = null; com.error = null; com.rejecting = null; com.note = ''; renderCommunity(); };
+  const counts = com.data?.counts ?? {};
+  const toolbar = h('div', { class: 'toolbar' },
+    Object.entries(COM_STATES).map(([k, label]) => h('button', { class: 'btn' + (com.state === k ? ' primary' : ''), onclick: () => { com.state = k; reload(); } }, `${label} (${counts[k] ?? 0})`)),
+    h('button', { class: 'btn', onclick: reload }, 'Refresh'));
+  if (com.error) return paint('community', toolbar, h('div', { class: 'card bad' }, com.error));
+  const run = (fn, done) => act(async () => { try { await fn(); } finally { com.data = null; com.rejecting = null; com.note = ''; } }, done).then(() => { if (state.tab === 'community' && !com.data) renderCommunity(); });
+  const decide = (x, action, done, note = '') => run(() => api('/api/community/decide', { kind: x.kind, id: x.id, rev: x.rev, action, note }), done);
+  const card = (x) => {
+    const c = x.content, a = x.author, key = x.kind + x.id;
+    const kind = x.kind === 'profile' ? 'profile' : c.reblog ? 'repost' : c.type;
+    const who = a ? [a.name || '(no name yet)', ' @' + a.handle, ` · ${a.approved} approved, ${a.rejected} sent back`] : ['No account'];
+    const reported = x.state === 'reported';
+    const isLive = reported || x.state === 'live' || !!x.live;
+    const askNote = (action) => { com.rejecting = { key, action }; com.note = x.note || ''; renderCommunity(); };
+    const asking = com.rejecting?.key === key;
+    return h('div', { class: 'card', style: 'display:grid;gap:12px;margin-bottom:14px' },
+      h('div', { class: 'meta', style: 'flex-wrap:wrap', dir: 'auto' }, h('span', { class: 'pill' }, kind), x.live ? h('span', { class: 'pill' }, 'edit of something public') : null, a?.blocked ? h('span', { class: 'pill bad' }, 'blocked') : null, h('span', {}, who), x.hidden && a ? h('span', {}, 'name hidden from readers') : null, h('span', {}, new Date(x.sent).toLocaleString())),
+      x.reports ? h('div', { style: 'display:grid;gap:4px;padding:10px 12px;border-inline-start:3px solid #ef4444' }, h('b', {}, `${x.reports.length} report${x.reports.length === 1 ? '' : 's'}`),
+        x.reports.map((r) => h('div', { class: 'meta' }, h('span', {}, COM_REASONS[r.reason] ?? r.reason), r.note ? h('bdi', { style: 'overflow-wrap:anywhere;color:inherit' }, r.note) : null, h('span', {}, new Date(r.created).toLocaleString())))) : null,
+      communityContent(x, c),
+      x.live ? h('details', {}, h('summary', { style: 'cursor:pointer' }, 'What readers see now'), h('div', { style: 'display:grid;gap:10px;padding:12px;opacity:.75' }, communityContent(x, x.live))) : null,
+      x.note ? h('div', { class: 'meta', dir: 'auto' }, 'Your note: ' + x.note) : null,
+      asking ? h('div', { style: 'display:grid;gap:8px' },
+        h('textarea', { rows: 2, dir: 'rtl', maxlength: 300, placeholder: 'Why? The writer sees this. (optional)', style: 'width:100%;box-sizing:border-box;font-family:inherit', oninput: (e) => { com.note = e.target.value; } }, com.note),
+        h('div', { class: 'toolbar', dir: 'rtl' }, COM_NOTES.map((t) => h('button', { class: 'btn', style: 'font-size:12px;padding:3px 10px', onclick: () => { com.note = t; renderCommunity(); } }, t))),
+        h('div', { class: 'toolbar' },
+          h('button', { class: 'btn primary', onclick: () => decide(x, com.rejecting.action, com.rejecting.action === 'reject' ? 'Sent back to the writer' : 'Taken down', com.note) }, com.rejecting.action === 'reject' ? 'Send back' : 'Take down'),
+          h('button', { class: 'btn', onclick: () => { com.rejecting = null; renderCommunity(); } }, 'Cancel')))
+      : h('div', { class: 'toolbar' },
+        com.state === 'blocked' ? h('button', { class: 'btn primary', onclick: () => run(() => api('/api/community/block', { account: a.id, blocked: false }), 'Unblocked') }, 'Unblock') : [
+          reported ? h('button', { class: 'btn primary', onclick: () => decide(x, 'dismiss', 'Kept: the reports are gone') }, 'Keep it') : null,
+          x.state !== 'live' && !reported ? h('button', { class: 'btn primary', onclick: () => decide(x, 'approve', 'Approved: readers can see it') }, 'Approve') : null,
+          x.state === 'pending' ? h('button', { class: 'btn', onclick: () => askNote('reject') }, 'Send back…') : null,
+          isLive ? h('button', { class: 'btn', onclick: () => askNote('takedown') }, 'Take down…') : null,
+          x.kind === 'post' ? h('button', { class: 'btn', onclick: () => { if (confirm('Delete this post for good? Its pictures go too.')) decide(x, 'remove', 'Deleted'); } }, 'Delete') : null,
+          a ? h('button', { class: 'btn', onclick: () => { if (confirm(`Block @${a.handle}? They are signed out and everything they published is hidden. You can unblock them later.`)) run(() => api('/api/community/block', { account: a.id, blocked: true }), 'Blocked'); } }, 'Block person') : null]));
+  };
+  paint('community', toolbar,
+    com.state === 'pending' ? h('p', { class: 'meta' }, 'Oldest first. Look at the pictures and links as well as the text: ads run next to them. A name shows on posts only after its profile is approved.')
+      : com.state === 'reported' ? h('p', { class: 'meta' }, 'Readers still see all of this. Keep it, or take it down with a note to the writer.') : '',
+    com.data.items.length ? h('div', { style: 'max-width:820px' }, com.data.items.map(card)) : h('div', { class: 'empty' }, com.state === 'pending' ? 'Nothing is waiting' : com.state === 'reported' ? 'No reports' : 'Nothing here'));
 }
 
 // ─── Personas (AI house writers) ───

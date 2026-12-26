@@ -4296,6 +4296,44 @@ async function rejectSubmission(body: Body) {
     return { ok: true };
 }
 
+// ─── Community (accounts, posts and pictures readers send) ───────────────────
+// The review queue of workers/community/. It isn't deployed: this talks to the
+// copy inside `astro dev` (scripts/lib/community-dev.mjs) unless COMMUNITY_URL
+// and COMMUNITY_ADMIN_KEY point somewhere else.
+
+const COMMUNITY_URL = (process.env.COMMUNITY_URL || 'http://localhost:4321/api/community').replace(/\/$/, '');
+
+function communityKey(): string {
+    if (process.env.COMMUNITY_URL) return process.env.COMMUNITY_ADMIN_KEY ?? '';
+    // The local key, made by the dev server on its first request.
+    const file = path.join(ROOT, 'workers', 'community', '.dev.vars');
+    return fs.existsSync(file) ? (fs.readFileSync(file, 'utf8').match(/^ADMIN_KEY=(.+)$/m)?.[1] ?? '') : '';
+}
+
+async function community(at: string, body?: Body): Promise<Response> {
+    let res: Response;
+    try {
+        res = await fetch(`${COMMUNITY_URL}/admin/${at}`, {
+            method: body ? 'POST' : 'GET',
+            headers: { authorization: `Bearer ${communityKey()}` },
+            ...(body ? { body: JSON.stringify(body) } : {}),
+        });
+    } catch {
+        throw new HttpError(502, `Nothing answers at ${COMMUNITY_URL}. Start the site with \`bun run start\`, then refresh.`);
+    }
+    if (res.ok) return res;
+    const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new HttpError(res.status, error || `Community Worker answered ${res.status}`);
+}
+
+const communityQueue = async (params: URLSearchParams) => (await community(`queue?state=${encodeURIComponent(params.get('state') || 'pending')}`)).json();
+const communityDecide = async (body: Body) => (await community('decide', body)).json();
+const communityBlock = async (body: Body) => (await community('block', body)).json();
+async function communityImage(params: URLSearchParams) {
+    const res = await community(`image/${encodeURIComponent(params.get('file') ?? '')}`);
+    return new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') ?? '', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' } });
+}
+
 // ─── Personas (AI house writers) ─────────────────────────────────────────────
 // src/data/personas.json defines them (the site reads it at build). Generate runs a
 // headless Claude Code session (scripts/lib/claude-run.ts) that researches and writes
@@ -4986,6 +5024,8 @@ const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/push/clear': pushClearOutbox,
     '/api/submissions/approve': approveSubmission,
     '/api/submissions/reject': rejectSubmission,
+    '/api/community/decide': communityDecide,
+    '/api/community/block': communityBlock,
 };
 
 const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown>> = {
@@ -5042,6 +5082,8 @@ const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown
     '/api/push/stats': pushStats,
     '/api/push/audience': pushAudience,
     '/api/submissions': listSubmissions,
+    '/api/community/queue': communityQueue,
+    '/api/community/image': communityImage,
     '/api/personas': personasOverview,
     '/api/personas/draft/header': draftHeader,
     '/api/personas/job': (params) => ({ job: personaSlot.job ? publicJob(personaSlot.job, Number(params.get('from')) || 0) : null }),

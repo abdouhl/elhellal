@@ -1,6 +1,7 @@
 ---
 import { EZOIC } from "../lib/ads";
 import Layout from "../layouts/Layout.astro";
+import { COMMUNITY_LIVE, COMMUNITY_POLICY_DATE } from "../lib/community-live";
 import BreadcrumbSchema from "../components/schema/BreadcrumbSchema.astro";
 const breadcrumbs = [
     { name: "الرئيسية", url: "https://elhellal.com" },
@@ -27,7 +28,7 @@ const breadcrumbs = [
         <div class="legal-content-wrapper">
             <header class="legal-header">
                 <h1 class="nu-c-h5 nu-u-text--primary">سياسة الخصوصية</h1>
-                <p class="last-updated">آخر تحديث: ٤ يناير ٢٠٢٦</p>
+                <p class="last-updated">آخر تحديث: {COMMUNITY_LIVE ? COMMUNITY_POLICY_DATE : "٤ يناير ٢٠٢٦"}</p>
             </header>
 
             <article class="nu-u-text--secondary" itemscope itemtype="https://schema.org/WebPage">
@@ -40,8 +41,9 @@ const breadcrumbs = [
 
                 <h2 class="nu-c-h6 nu-u-text--primary">١. المعلومات التي نجمعها</h2>
                 <p>
-                    الهلال موقع ثابت. لا يتطلب تسجيل حساب ولا يجمع معلومات تعريف شخصية مباشرةً.
-                    البيانات الوحيدة التي نعالجها تأتي من:
+                    {COMMUNITY_LIVE
+                        ? "لا تحتاج إلى حساب لتقرأ الهلال. نعالج البيانات التالية، وبعضها لا نجمعه إلا إذا أنشأت حساباً أو نشرت:"
+                        : "الهلال موقع ثابت. لا يتطلب تسجيل حساب ولا يجمع معلومات تعريف شخصية مباشرةً. البيانات الوحيدة التي نعالجها تأتي من:"}
                 </p>
                 <ul>
                     <li><strong class="nu-u-text--primary">بيانات التحليلات</strong> — إحصائيات مجهولة الهوية عبر Google Analytics (الصفحات المزارة، مدة الجلسة، نوع المتصفح، الموقع العام).</li>
@@ -50,11 +52,32 @@ const breadcrumbs = [
                     <li><strong class="nu-u-text--primary">المقالات المُرسلة</strong> — حين ترسل مقالاً عبر صفحة "اكتب مقالاً" نحفظ ما كتبته واسمك، وبريدك إن أدخلته (للتواصل معك بشأن المقال فقط، ولا يُنشر ولا يُشارك)، وبصمة مُشفّرة لعنوان IP تُستعمل للحدّ من الرسائل المزعجة ولا يمكن استرجاع العنوان منها.</li>
                 </ul>
 
+                {COMMUNITY_LIVE && (
+                    <Fragment>
+                        <h2 class="nu-c-h6 nu-u-text--primary">الحسابات والنشر</h2>
+                        <ul>
+                            <li><strong class="nu-u-text--primary">بريدك</strong> — نستعمله لإرسال رمز الدخول فقط. لا يراه القرّاء ولا نشاركه مع المعلنين. لا نستعمل كلمات مرور.</li>
+                            <li><strong class="nu-u-text--primary">صفحتك</strong> — الاسم واسم المستخدم والنبذة والرابط والصور التي تضيفها. تظهر للجميع بعد مراجعتها.</li>
+                            <li><strong class="nu-u-text--primary">ما تنشره</strong> — النصوص والصور تظهر للجميع بعد مراجعتها. إن اخترت إخفاء اسمك فلن يظهر للقرّاء، لكننا نعرف الحساب الذي نُشر منه. نحذف من الصور بيانات الموقع التي يضيفها الهاتف.</li>
+                            <li><strong class="nu-u-text--primary">النشر بلا حساب</strong> — نحفظ النص، وعلامة في متصفحك تتيح لك تعديله.</li>
+                            <li><strong class="nu-u-text--primary">المحفوظات والإعجابات والمتابعات</strong> — تبقى في متصفحك، وتُحفظ في حسابك أيضاً إن سجّلت الدخول. لا يراها غيرك، ويظهر للقرّاء عدد متابعي كل كاتب فقط.</li>
+                            <li><strong class="nu-u-text--primary">البلاغات</strong> — نحفظ سبب البلاغ وما كتبته فيه. لا يعرف الكاتب من أرسله.</li>
+                            <li><strong class="nu-u-text--primary">منع الإساءة</strong> — نحفظ بصمة مشفّرة لعنوان IP نحو يوم واحد لتحديد عدد الرموز والمنشورات والبلاغات، ثم نحذفها. وقبل إرسال الرمز أو النشر بلا حساب نستعمل Cloudflare Turnstile للتأكد من أنك لست روبوتاً، وتعالج Cloudflare لذلك بيانات تقنية عن متصفحك وفق <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer" class="nu-u-link--subtle">سياستها</a>.</li>
+                        </ul>
+                        <p>
+                            تُحفظ هذه البيانات لدى Cloudflare، وهي التي ترسل رسائل الدخول أيضاً. نحتفظ بها ما دام حسابك قائماً.
+                            يمكنك حذف حسابك في أي وقت من «صفحتي» ثم «الحساب»: تُحذف معه منشوراتك وصورك وبريدك فوراً من الموقع،
+                            وقد تبقى الصور في الذاكرة المؤقتة نحو يوم، والبيانات في النسخ الاحتياطية حتى 30 يوماً.
+                        </p>
+                    </Fragment>
+                )}
+
                 <h2 class="nu-c-h6 nu-u-text--primary">٢. التخزين المحلي والمقالات المحفوظة</h2>
                 <p>
                     تستخدم ميزة "المقالات المحفوظة" <strong class="nu-u-text--primary">localStorage</strong>
-                    في متصفحك لحفظ المقالات التي تضعها في المفضلة. تبقى هذه البيانات على جهازك تماماً
-                    ولا تُرسل إلى خوادمنا. يمكنك حذفها في أي وقت بمسح بيانات المتصفح أو الضغط على "حذف" في الواجهة.
+                    في متصفحك لحفظ المقالات التي تضعها في المفضلة. {COMMUNITY_LIVE
+                        ? "تبقى هذه البيانات على جهازك، ولا تُرسل إلى خوادمنا إلا إذا سجّلت الدخول، لتجدها على أجهزتك الأخرى."
+                        : "تبقى هذه البيانات على جهازك تماماً ولا تُرسل إلى خوادمنا."} يمكنك حذفها في أي وقت بمسح بيانات المتصفح أو الضغط على "حذف" في الواجهة.
                 </p>
 
                 <h2 class="nu-c-h6 nu-u-text--primary">٣. Google Analytics</h2>
@@ -99,8 +122,9 @@ const breadcrumbs = [
                 <h2 class="nu-c-h6 nu-u-text--primary">٨. حقوقك</h2>
                 <p>
                     وفقاً لموقعك، قد تتمتع بحقوق بموجب GDPR أو CCPA أو أنظمة أخرى،
-                    تشمل حق الوصول والتصحيح والحذف. نظراً لمحدودية البيانات التي نجمعها،
-                    الإجراء الرئيسي المتاح هو مسح localStorage في متصفحك.
+                    تشمل حق الوصول والتصحيح والحذف. {COMMUNITY_LIVE
+                        ? "يمكنك تعديل صفحتك ومنشوراتك وحذف حسابك بنفسك من «صفحتي»، ومسح localStorage في متصفحك."
+                        : "نظراً لمحدودية البيانات التي نجمعها، الإجراء الرئيسي المتاح هو مسح localStorage في متصفحك."}
                     للطلبات الأخرى، تواصل معنا أدناه.
                 </p>
 
