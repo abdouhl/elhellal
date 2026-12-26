@@ -12,7 +12,7 @@
  *     articles/by/<shard>.json         { writer: numbers }
  *     articles/tags/<shard>.json       { tag slug: [numbers, sister links] }, tags with a page only
  *     articles/native/<slug>.json      { html, sister } of an article written on elhellal
- *     books/<slug>.json, people/<slug>.json   what only their own page shows
+ *     books/<slug>.json, people/<slug>.json   what their own page shows
  *   /_data/articles/<shard>.json       everything about an article (the site Worker's own data)
  *
  * with <c> = articles | quotes. Lists of numbers are packed (pack / unpack).
@@ -55,7 +55,8 @@ export interface ArticleCard {
     v?: string | undefined;
     m?: number | undefined;
 }
-export type QuoteCard = [id: string, text: string, author: string];
+/** `page`: the author's address on the quotes site, where it isn't just the name (quotePage). `book`: the title it is from; `summary`: that book's slug, where its summary is here. `at`: the slug of its quotes, where it isn't just the title (quotedSlug). */
+export type QuoteCard = [id: string, text: string, author: string, page?: string, book?: string, summary?: string, at?: string];
 type Collection = 'articles' | 'quotes';
 export interface Writer {
     name: string;
@@ -110,7 +111,7 @@ export interface Post {
 }
 const picture = (url: string | undefined, width: number) => (isImageUrl(url) ? resizeImage(url, width) : '');
 const hostOf = (url: string | undefined) => (url && URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : '');
-const quotePost = ([id, text, author]: QuoteCard): Post => ({ id: `q:${id}`, type: 'quote', by: 'hilal', q: { text, author }, tags: [author] });
+const quotePost = ([id, text, author, page, book, summary, at]: QuoteCard): Post => ({ id: `q:${id}`, type: 'quote', by: 'hilal', q: { text, author, page, book: book ? { title: book, slug: summary ?? '', at } : undefined }, tags: [author] });
 
 export interface Feed {
     items: Post[];
@@ -240,7 +241,7 @@ export class Catalog {
     }
     writers = async (): Promise<Writer[]> => (await this.about()).writers.map((w) => ({ ...w, image: w.image && resizeImage(w.image, 96) }));
     /** The parts of a book summary or biography that only its page shows. */
-    entry = (kind: 'books' | 'people', slug: string) => this.on((file) => file<Record<string, unknown>>(`${kind}/${encodeURIComponent(slug)}.json`));
+    entry = <T = Record<string, unknown>>(kind: 'books' | 'people' | 'said', slug: string) => this.on((file) => file<T>(`${kind}/${encodeURIComponent(slug)}.json`));
 
     /** An article in full, and what surrounds it on its page. Null when there is none. */
     async full(slug: string) {

@@ -15,8 +15,8 @@ const inject = (src: string, cors: boolean, done: (ok: boolean) => void) => {
     document.head.append(s);
 };
 
-/** Fills every `[data-ad]` box that appears inside `root`; `asked` hears about each one filled, `empty` about each Google had no ad for. */
-export function runAds(root: Element, slot: string, asked: (key: string) => void, empty: (box: HTMLElement) => void) {
+/** Fills every `[data-ad]` box that appears inside `root`; `asked` hears about each one. A box Google has no ad for is hidden by the page's CSS (data-ad-status). */
+export function runAds(root: Element, slot: string, asked: (key: string) => void) {
     let near: IntersectionObserver | undefined;
     const fill = (box: HTMLElement) => {
         asked(box.dataset.ad!);
@@ -26,12 +26,6 @@ export function runAds(root: Element, slot: string, asked: (key: string) => void
         ins.dataset.adClient = CLIENT;
         ins.dataset.adSlot = slot;
         box.replaceChildren(ins);
-        const answer = new MutationObserver(() => {
-            if (!ins.dataset.adStatus) return;
-            answer.disconnect();
-            if (ins.dataset.adStatus === 'unfilled' && box.isConnected) empty(box);
-        });
-        answer.observe(ins, { attributeFilter: ['data-ad-status'] });
         const w = window as unknown as { adsbygoogle?: unknown[] };
         // Throws on a box without a size; one bad box must not stop the rest.
         try {
@@ -59,7 +53,7 @@ export function runAds(root: Element, slot: string, asked: (key: string) => void
                 // Blocked: no box can fill, so none keeps its space.
                 if (!ok) return document.documentElement.setAttribute('data-ads-blocked', '');
                 scan();
-                new MutationObserver(scan).observe(root, { childList: true, subtree: true });
+                new MutationObserver(scan).observe(root, { childList: true, subtree: true, attributeFilter: ['data-ad'] });
             })
         );
     };

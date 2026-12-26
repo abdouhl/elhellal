@@ -5,6 +5,8 @@
  * is held for them meanwhile.
  */
 import { foreignWord } from '../../../src/lib/arabic-only';
+import { isAvatar } from '../../../src/lib/avatars';
+import { NETWORKS, socialUrl } from '../../../src/lib/socials';
 import { checkFiles, fileOf, sweep } from './images';
 import { mailCode } from './mail';
 import { ACCOUNT, cookie, DAY, HOUR, HttpError, human, line, mineView, profileOf, same, secret, sha, signedIn, type AccountRow, type Env, type Profile, type Visitor } from './core';
@@ -126,6 +128,17 @@ function webLink(value: unknown): string {
     }
     throw new HttpError(400, 'bad url');
 }
+function socials(value: unknown): Record<string, string> {
+    if (!value || typeof value !== 'object') throw new HttpError(400, 'bad social');
+    const out: Record<string, string> = {};
+    // In our order, so the same accounts always make the same JSON.
+    for (const k of Object.keys(NETWORKS)) {
+        const url = socialUrl(k, (value as Body)[k] ?? '');
+        if (url === null) throw new HttpError(400, `bad social: ${k}`);
+        if (url) out[k] = url;
+    }
+    return out;
+}
 /** Name and handle always; the rest only when sent, so naming an account can't wipe it. */
 export async function updateProfile(env: Env, v: Visitor, body: Body) {
     const me = signedIn(v);
@@ -141,10 +154,10 @@ export async function updateProfile(env: Env, v: Visitor, body: Body) {
     const picture = (k: 'image' | 'cover') => {
         const x = body[k];
         if (x === undefined) return was[k];
-        if (x && !fileOf(String(x))) throw new HttpError(400, 'bad picture');
+        if (x && !fileOf(String(x)) && !(k === 'image' && isAvatar(String(x)))) throw new HttpError(400, 'bad picture');
         return String(x || '');
     };
-    const next: Profile = { name, bio: body.bio === undefined ? was.bio : line(body.bio, 160), link: body.link === undefined ? was.link : webLink(body.link), image: picture('image'), cover: picture('cover') };
+    const next: Profile = { name, bio: body.bio === undefined ? was.bio : line(body.bio, 160), link: body.link === undefined ? was.link : webLink(body.link), image: picture('image'), cover: picture('cover'), social: body.social === undefined ? was.social : socials(body.social) };
     const json = JSON.stringify(next);
     if (json === JSON.stringify(was) && handle === (me.next_handle ?? me.handle)) return { account: await own(env, me.id) };
     await checkFiles(env, me.id, json);

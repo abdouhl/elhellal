@@ -53,6 +53,10 @@ import { catalogTrends, googleTrends, matchPersona, type CatalogTrend, type Goog
 import { archivePages } from './lib/substack-archive.ts';
 import { annotatedDay, categorize, isStale, listDays, readDay, setCategory, snapshot, today as trendToday, uncategorized } from './lib/trend-history.ts';
 import { renderHeaders, type HeaderInput } from './lib/article-header.ts';
+import { newVersion, setShare } from './lib/new-version.ts';
+import { keepOff, mainPages, setMainCategory, syncMain } from './lib/community-main.ts';
+import { articleSlug, freeSlug } from './lib/article-slug.ts';
+import { isAvatar } from '../src/lib/avatars.ts';
 
 const portArg = process.argv.indexOf('--port');
 const PORT = portArg > -1 ? Number(process.argv[portArg + 1]) : 4322;
@@ -800,19 +804,23 @@ setInterval(dailyDiscover, 15 * 60_000);
 // git summary of the changes, a commit (data paths, or everything) and git push.
 
 /** What the admin and the importers change. Commits only ever include these. */
-const DATA_PATHS = ['src/content/community', 'src/content/house', 'src/content/omar', 'src/content/layla', 'src/content/youssef', 'src/content/yacine', 'public/thumbs', 'src/data/catalog', 'src/data/moderation', 'src/data/author-names.json', 'src/data/external-blogs.ts', 'public/llms.txt', 'scripts/admin/roadmap.json'];
+const DATA_PATHS = ['src/content/community', 'src/content/house', 'src/content/omar', 'src/content/layla', 'src/content/youssef', 'src/content/yacine', 'public/thumbs', 'src/data/catalog', 'src/data/moderation', 'src/data/community-main.json', 'src/data/author-names.json', 'src/data/external-blogs.ts', 'public/llms.txt', 'scripts/admin/roadmap.json'];
 const BUN = process.execPath;
+const publishSite = (...steps: string[]) => ({ cmd: [BUN, 'run', 'scripts/publish-site.ts', ...steps], display: `bun run scripts/publish-site.ts ${steps.join(' ')}` });
 const PUBLISH_STEPS: Record<string, { cmd: string[]; display: string }> = {
     check: { cmd: [BUN, 'run', 'check-data'], display: 'bun run check-data' },
     'add-slugs': { cmd: [BUN, 'run', 'add-slugs'], display: 'bun run add-slugs' },
     build: { cmd: [BUN, 'run', 'build'], display: 'bun run build' },
-    // indexnow pings search engines with the pages that are new since the last deploy.
-    deploy: { cmd: ['sh', '-c', `"${BUN}" x wrangler deploy && "${BUN}" run indexnow`], display: 'bunx wrangler deploy && bun run indexnow' },
-    'build+deploy': { cmd: ['sh', '-c', `"${BUN}" run build && "${BUN}" x wrangler deploy && "${BUN}" run indexnow`], display: 'bun run build && bunx wrangler deploy && bun run indexnow' },
+    // scripts/publish-site.ts retries broken uploads, and ends with indexnow: it pings
+    // search engines with the pages that are new since the last deploy.
+    deploy: publishSite('--site'),
+    'build+deploy': publishSite('--build', '--site'),
+    community: publishSite('--community'),
+    everything: publishSite('--build', '--community', '--site'),
     push: { cmd: ['git', 'push'], display: 'git push' },
 };
 /** Steps that rewrite the catalog (prepare-data runs add-slugs). */
-const WRITES_CATALOG = new Set(['add-slugs', 'build', 'build+deploy']);
+const WRITES_CATALOG = new Set(['add-slugs', 'build', 'build+deploy', 'everything']);
 const publishSlot: Slot = { job: null, proc: null, onExit: reload };
 
 function runPublish(body: Body) {
@@ -873,7 +881,16 @@ function catalogDelta(files: string[]) {
 }
 
 function publishState(params: URLSearchParams) {
-    return { job: publishSlot.job ? publicJob(publishSlot.job, Number(params.get('from')) || 0) : null };
+    return { job: publishSlot.job ? publicJob(publishSlot.job, Number(params.get('from')) || 0) : null, newVersion: newVersion() };
+}
+
+/** How many visitors get the new website as their home page. Live with the next deploy. */
+function publishShare(body: Body) {
+    if (publishSlot.proc) throw new HttpError(409, 'A publish step is running — change it when it has finished');
+    const share = Number(body.share);
+    if (typeof body.share !== 'number' || !Number.isInteger(share) || share < 0 || share > 100) throw new HttpError(400, 'Write a whole number from 0 to 100');
+    setShare(share);
+    return { ok: true, newVersion: newVersion() };
 }
 
 function gitState() {
@@ -2984,7 +3001,7 @@ interface JourneyOwn { c: string; q: string; a: string; w: string[]; img?: strin
 /** A match, order, sort, odd-one-out, tap-all, word search or pick-the-flag puzzle (the Puzzle type of the app repo's build-journey.ts, which checks it). */
 type JourneyPuzzle = { k: string; q: string } & Record<string, unknown>;
 interface JourneyUnit { id: string; title: string; icon: string; cat: string; hidden?: boolean; q: string[]; p?: string[] }
-interface JourneyChapter { id: string; title: string; icon: string; color: string; home?: boolean; hidden?: boolean; cats?: string[]; units: JourneyUnit[] }
+interface JourneyChapter { id: string; title: string; icon: string; color: string; home?: boolean; hidden?: boolean; cats?: string[]; event?: { from: string; to: string }; units: JourneyUnit[] }
 interface JourneyPath { lang: string; next?: number; chapters: JourneyChapter[]; questions: Record<string, JourneyOwn>; puzzles?: Record<string, JourneyPuzzle>; nextPuzzle?: number }
 interface JourneyDraftUnit { unit?: string; title: string; icon: string; cat: string; bank?: string[]; questions?: JourneyOwn[]; puzzles?: JourneyPuzzle[] }
 interface JourneyDraft {
@@ -3251,9 +3268,9 @@ async function saveJourney(body: Body) {
                 }
                 if (!id) throw new HttpError(400, 'Tick at least one unit');
             } else if (draft.chapter) {
-                const { title, icon, color, home, cats } = draft.chapter;
+                const { title, icon, color, home, cats, event } = draft.chapter;
                 if (!/^#[0-9a-f]{6}$/i.test(str(color))) throw new HttpError(400, 'The draft\'s colour must be #RRGGBB');
-                const c: JourneyChapter = { id: newId('c'), title: line(title, 'Title', 60), icon: line(icon, 'Icon', 12), color, home: !!home || undefined, cats: (cats ?? []).map(topic), units: [] };
+                const c: JourneyChapter = { id: newId('c'), title: line(title, 'Title', 60), icon: line(icon, 'Icon', 12), color, home: !!home || undefined, cats: (cats ?? []).map(topic), ...(event ? { event: { from: str(event.from), to: str(event.to) } } : {}), units: [] };
                 // Chapters about the language's own culture stay together, before the world's.
                 const last = p.chapters.findLastIndex((x) => x.home);
                 p.chapters.splice(c.home ? last + 1 : p.chapters.length, 0, c);
@@ -4190,40 +4207,6 @@ async function pushClearOutbox() {
 
 const COMMUNITY_DIR = path.join(ROOT, 'src', 'content', 'community');
 
-function communitySlug(title: string): string {
-    let slug = title
-        .replace(/[ً-ٟؐ-ؚۖ-ۜ]/g, '')
-        .toLowerCase()
-        .trim()
-        .replace(/\s+/g, '-')
-        .replace(/[^\wء-ي٠-٩-]+/g, '')
-        .replace(/--+/g, '-')
-        .replace(/^-+|-+$/g, '');
-    while (Buffer.byteLength(slug, 'utf-8') > 120) slug = slug.slice(0, -1);
-    slug = slug.replace(/-+$/, '') || `article-${Date.now()}`;
-    return freeSlug(slug);
-}
-
-/** True when /articles/<s>/ is already used: any content collection or the catalog. */
-function slugTaken(s: string): boolean {
-    for (const dir of fs.readdirSync(path.join(ROOT, 'src', 'content'), { withFileTypes: true })) {
-        if (dir.isDirectory() && fs.existsSync(path.join(ROOT, 'src', 'content', dir.name, `${s}.md`))) return true;
-    }
-    const map = path.join(ROOT, 'src', 'data', 'slug-map.json');
-    try {
-        return s in readJson<Record<string, unknown>>(map);
-    } catch {
-        return false;
-    }
-}
-
-/** `slug`, or `slug-2`, `slug-3`… — the first one no article uses yet. */
-function freeSlug(slug: string): string {
-    let out = slug;
-    for (let i = 2; slugTaken(out); i++) out = `${slug}-${i}`;
-    return out;
-}
-
 /** Markdown with no raw HTML (the build would render it) and tidy spacing. */
 function cleanMarkdown(md: string): string {
     return md
@@ -4269,7 +4252,7 @@ async function approveSubmission(body: Body) {
         if (v && !/^https:\/\/\S+$/.test(v)) throw new HttpError(400, `${k} must be an https URL`);
     }
 
-    const slug = communitySlug(title);
+    const slug = articleSlug(ROOT, title);
     const front = [
         '---',
         `title: ${yamlString(title)}`,
@@ -4326,10 +4309,49 @@ async function community(at: string, body?: Body): Promise<Response> {
     throw new HttpError(res.status, error || `Community Worker answered ${res.status}`);
 }
 
-const communityQueue = async (params: URLSearchParams) => (await community(`queue?state=${encodeURIComponent(params.get('state') || 'pending')}`)).json();
-const communityDecide = async (body: Body) => (await community('decide', body)).json();
-const communityBlock = async (body: Body) => (await community('block', body)).json();
+async function communityQueue(params: URLSearchParams) {
+    const queue = (await (await community(`queue?state=${encodeURIComponent(params.get('state') || 'pending')}`)).json()) as { items: Array<{ kind: string; id: string }> };
+    const pages = new Map(mainPages(COMMUNITY_DIR).map((p) => [p.id, { slug: p.slug, category: p.category }]));
+    return { ...queue, items: queue.items.map((x) => ({ ...x, main: (x.kind === 'post' && pages.get(x.id)) || null })) };
+}
+/** After a decision: the pages on the main site follow it. While something is being published they wait for the next build, which does the same. */
+async function followOnMain<T extends object>(done: T) {
+    if (publishSlot.proc) return done;
+    try {
+        return { ...done, main: await syncMain(ROOT, COMMUNITY_URL) };
+    } catch (e) {
+        console.error('main site pages:', e);
+        return done;
+    }
+}
+/** An approved article gets its page, /articles/<slug>/, right away (syncMain); `category` is the reviewer's choice for it. */
+async function communityDecide({ category, ...body }: Body) {
+    const chosen = String(category ?? '');
+    if (chosen && !readArticles().articles.some((c) => c.category === chosen)) throw new HttpError(400, 'Pick a category');
+    const done = (await (await community('decide', body)).json()) as object;
+    if (body.kind === 'post' && body.action === 'approve' && chosen) setMainCategory(ROOT, String(body.id), chosen);
+    return followOnMain(done);
+}
+const communityBlock = async (body: Body) => followOnMain((await (await community('block', body)).json()) as object);
+
+/** Takes an article's page off the main site for good (`off`), or gives it back / moves it to another category. */
+async function communityMain(body: Body) {
+    const id = String(body.id ?? '');
+    if (!/^n\d{10,25}$/.test(id)) throw new HttpError(400, 'Invalid id');
+    if (publishSlot.proc) throw new HttpError(409, 'A publish step is running. Try again when it has finished');
+    const category = String(body.category ?? '');
+    if (!body.off && !readArticles().articles.some((c) => c.category === category)) throw new HttpError(400, 'Pick a category');
+    keepOff(ROOT, id, !!body.off);
+    if (!body.off) setMainCategory(ROOT, id, category);
+    await syncMain(ROOT, COMMUNITY_URL).catch((e: Error) => { throw new HttpError(502, e.message); });
+    const page = mainPages(COMMUNITY_DIR).find((p) => p.id === id);
+    if (!body.off && !page) throw new HttpError(409, 'Readers can\'t see this article: approve it first');
+    return { ok: true, slug: page?.slug, url: page && `https://elhellal.com/articles/${encodeURIComponent(page.slug)}/` };
+}
 async function communityImage(params: URLSearchParams) {
+    // A ready-made picture (src/lib/avatars.ts), not an upload.
+    const ready = `/avatars/${params.get('file') ?? ''}`;
+    if (isAvatar(ready)) return new Response(Bun.file(path.join(ROOT, 'public', ready)));
     const res = await community(`image/${encodeURIComponent(params.get('file') ?? '')}`);
     return new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') ?? '', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' } });
 }
@@ -4813,7 +4835,7 @@ async function approveDraft(body: Body) {
     if (body.force !== true && ((week.per.get(p.slug) ?? 0) >= f.caps.perPersona || week.total >= f.caps.total)) {
         throw new HttpError(409, `Weekly cap reached (${week.per.get(p.slug) ?? 0}/${f.caps.perPersona} for ${p.slug}, ${week.total}/${f.caps.total} in all) — tick "ignore cap" to publish anyway`);
     }
-    const slug = freeSlug(DRAFT_RE.exec(path.basename(full))![2]!);
+    const slug = freeSlug(ROOT, DRAFT_RE.exec(path.basename(full))![2]!);
     // The header image: redrawn if the title changed since it was drawn (or it has none).
     const header = headerPath(full);
     if (!fs.existsSync(header) || fs.statSync(header).mtimeMs < fs.statSync(full).mtimeMs) await drawDraftHeaders([path.basename(full)], true);
@@ -4973,6 +4995,7 @@ const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/discover/stop': () => stopJob(discoverSlot),
     '/api/publish/run': runPublish,
     '/api/publish/stop': () => stopJob(publishSlot),
+    '/api/publish/share': publishShare,
     '/api/publish/commit': commitData,
     '/api/publish/commit-all': commitAllSites,
     '/api/health/rewrite': rewriteCatalog,
@@ -5026,6 +5049,7 @@ const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/submissions/reject': rejectSubmission,
     '/api/community/decide': communityDecide,
     '/api/community/block': communityBlock,
+    '/api/community/main': communityMain,
 };
 
 const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown>> = {
@@ -5092,8 +5116,7 @@ const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown
     '/api/trending': trendingDay,
 };
 
-Bun.serve({
-    hostname: '127.0.0.1',
+const server = {
     port: PORT,
     // Some handlers (Substack fetches, catalog-wide stats) outlast Bun's 10s default; 255 is the max.
     idleTimeout: 255,
@@ -5126,7 +5149,19 @@ Bun.serve({
             return json({ error: String(err) }, 500);
         }
     },
-});
+};
+Bun.serve({ ...server, hostname: '127.0.0.1' });
+// Browsers try ::1 first for "localhost". Left free, a second `bun run dev` lands there
+// and http://localhost:4322 shows the site instead of the admin.
+let address = `http://localhost:${PORT}`;
+try {
+    Bun.serve({ ...server, hostname: '::1' });
+} catch (e) {
+    if ((e as { code?: string }).code === 'EADDRINUSE') {
+        address = `http://127.0.0.1:${PORT}`;
+        console.log(`⚠️  Another program (probably a second \`bun run dev\`) already answers at http://localhost:${PORT}. Use the address below, or stop it and restart the admin.`);
+    }
+}
 
-console.log(`🛠️  Admin panel: http://localhost:${PORT}`);
+console.log(`🛠️  Admin panel: ${address}`);
 console.log('   Changes are written to src/data/ immediately — review with `git diff`.');

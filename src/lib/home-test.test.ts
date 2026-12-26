@@ -16,6 +16,15 @@ describe('home page test', () => {
         }
         expect(sides(0).every((s) => s === null)).toBe(true);
     });
+    it('goes on to everyone, except those who left and first visits', () => {
+        expect(sides(70).filter((s) => s === 'new')).toHaveLength(70);
+        expect(sides(70).filter((s) => s === 'old')).toHaveLength(30);
+        for (const n of all) {
+            expect(seatFor(seat(n, n > 89 ? 'old' : null), 100).show).toBe('new');
+            expect(seatFor(null, 100, () => n).show).toBe('old');
+        }
+        expect(seatFor(seat(3, 'new', true), 100).show).toBe('old');
+    });
     it('moves nobody to the other side when the share grows', () => {
         const [few, many] = [sides(10), sides(50)];
         few.forEach((s, n) => s && expect(many[n]).toBe(s));
@@ -29,6 +38,6 @@ describe('home page test', () => {
         expect(seatCookie(null, false)).toContain('Max-Age=0');
     });
     it('reads the share safely', () => {
-        expect([undefined, '', 'x', '-5', '10', '10.9', '100'].map(shareOf)).toEqual([0, 0, 0, 0, 10, 10, 50]);
+        expect([undefined, '', 'x', '-5', '10', '10.9', '100'].map(shareOf)).toEqual([0, 0, 0, 0, 10, 10, 100]);
     });
 });

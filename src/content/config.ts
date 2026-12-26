@@ -14,6 +14,8 @@ const communitySchema = personalBlogSchema.extend({
     author: z.string(),
     authorUrl: z.string().url().optional(),
     category: z.string(),
+    // Set when it comes from the community version (scripts/lib/community-main.ts).
+    communityId: z.string().optional(),
 });
 
 // Posts by house personas added since the first four (src/data/personas.json), drafted

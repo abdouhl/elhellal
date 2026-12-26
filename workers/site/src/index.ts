@@ -16,8 +16,13 @@
  *                           (≤ LISTING_INITIAL cards)
  *   names not in the data → the asset layer (prerendered personal-blog posts
  *                           and writers, the tag/author indexes, else 404)
- *   /                     → only while the home page test runs: the current page
- *                           or the community version (src/lib/home-test.ts)
+ *   /                     → the community version once HOME_TEST_SHARE is 100;
+ *                           below that, the test picks it or the old page
+ *                           (src/lib/home-test.ts)
+ *   /new/                 → at 100, a redirect to /; else the asset layer
+ *   /book/, /person/,
+ *   /post/, /u/, /books/,
+ *   /people/              → the community version's pages (community.ts)
  *   anything else         → the asset layer
  *
  * The shells and shard data are produced by `bun run build`
@@ -40,14 +45,17 @@ import {
     type ListingKind,
     type ListingShard,
 } from '../../../src/lib/listing-page';
-import { NEW_HOME, readSeat, seatCookie, seatFor, shareOf } from '../../../src/lib/home-test';
+import { MAIN_HOME, NEW_HOME, readSeat, seatCookie, seatFor, shareOf, testOver } from '../../../src/lib/home-test';
 import { serializeIslandProps } from '../../../src/lib/island-props';
 import { escapeHtml, fillTemplate } from '../../../src/lib/shell-template';
+import { communityPage, isCommunityPath } from './community';
 
 interface Env {
     ASSETS: Fetcher;
     /** Percent of visitors who get the new home page (wrangler.jsonc). */
     HOME_TEST_SHARE?: string;
+    /** workers/community/: readers' posts and profiles. */
+    COMMUNITY?: Fetcher;
 }
 
 const PAGE_PATH = /^\/(articles|tags|authors)\/([^/]+)(\/?)$/;
@@ -114,6 +122,14 @@ async function home(request: Request, env: Env): Promise<Response> {
     };
     const was = readSeat(request.headers.get('cookie'));
     const share = shareOf(env.HOME_TEST_SHARE);
+    if (testOver(share)) {
+        const res = await env.ASSETS.fetch(new Request(new URL(MAIN_HOME, url), request));
+        const page = res.ok || res.status === 304 ? res : await old();
+        if (!was) return page;
+        const out = new Response(page.body, page);
+        out.headers.append('Set-Cookie', seatCookie(null, url.protocol === 'https:'));
+        return out;
+    }
     // Someone opening the page, not a script or a prefetch reading it (the service
     // worker, Astro's router): those get what the person has now, and change nothing.
     const mode = request.headers.get('sec-fetch-mode');
@@ -141,6 +157,11 @@ export default {
     async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
         const url = new URL(request.url);
         if (url.pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) return home(request, env);
+        // The new version's address during the test, in links already shared. Browsers
+        // carry over what follows the #. Temporary, so the share can be lowered again.
+        if ((url.pathname === '/new' || url.pathname === '/new/') && testOver(shareOf(env.HOME_TEST_SHARE))) {
+            return new Response(null, { status: 302, headers: { Location: `/${url.search}`, 'Cache-Control': 'no-cache' } });
+        }
         // Search-engine verification files (listed in wrangler.jsonc
         // run_worker_first): the asset layer 307s `x.html` → `x`, and some
         // verifiers (Petal) don't follow redirects. Serve the file as-is.
@@ -155,8 +176,10 @@ export default {
             }
             return asset;
         }
+        const reading = request.method === 'GET' || request.method === 'HEAD';
+        if (reading && isCommunityPath(url.pathname)) return communityPage(request, env, ctx, () => notFound(request, env));
         const match = url.pathname.match(PAGE_PATH);
-        if (!match || (request.method !== 'GET' && request.method !== 'HEAD')) {
+        if (!match || !reading) {
             return env.ASSETS.fetch(request);
         }
         const [, section, encodedName, slash] = match;

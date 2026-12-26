@@ -91,8 +91,30 @@ async function handle(request: Request, env: Env, cookies: (list: string[]) => v
     throw new HttpError(404, 'not found');
 }
 
+/** DOM's CacheStorage type hides workerd's `default` cache. */
+const edge = () => (caches as unknown as { default: Cache }).default;
+const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+/** How late a signed-out reader may see a post approved, edited or taken down. */
+const SHARED_SECONDS = 60;
+/**
+ * Everyone without an account or a post of their own gets the same answers, so
+ * these are kept at the edge for a minute: most visits never reach the database.
+ * Null for a request that must be answered afresh.
+ */
+export function sharedKey(request: Request): Request | null {
+    // Not in tests and `astro dev`, which run outside workerd.
+    if (typeof caches === 'undefined' || !('default' in caches)) return null;
+    const url = new URL(request.url);
+    if (request.method !== 'GET' || !/^(me|posts|writer\/[^/]+)$/.test(url.pathname.slice(COMMUNITY_API.length))) return null;
+    if (/(?:^|;\s*)eh_(?:session|guest)=/.test(request.headers.get('cookie') ?? '')) return null;
+    return new Request(`https://cache.elhellal.internal${url.pathname}${url.search}`);
+}
+
 export default {
-    async fetch(request: Request, env: Env): Promise<Response> {
+    async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+        const shared = sharedKey(request);
+        const kept = shared && (await edge().match(shared));
+        if (kept) return new Response(kept.body, { headers: HEADERS });
         let cookies: string[] = [];
         let out: Response | object;
         let status = 200;
@@ -104,9 +126,11 @@ export default {
             out = { error: e instanceof HttpError ? e.message : status === 400 ? 'bad address' : 'server error' };
         }
         if (out instanceof Response) return out;
-        const headers = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        const headers = new Headers(HEADERS);
         for (const c of cookies) headers.append('set-cookie', c);
-        return new Response(JSON.stringify(out), { status, headers });
+        const text = JSON.stringify(out);
+        if (shared && status === 200 && !cookies.length) ctx?.waitUntil(edge().put(shared, new Response(text, { headers: { 'cache-control': `max-age=${SHARED_SECONDS}` } })));
+        return new Response(text, { status, headers });
     },
     async scheduled(_event: ScheduledController, env: Env) {
         await cleanUp(env);

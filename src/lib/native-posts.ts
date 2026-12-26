@@ -16,6 +16,8 @@ export interface NativePost {
     category?: string | undefined;
     author?: string | undefined;
     persona?: string | undefined;
+    /** The post of the community version this page comes from (scripts/lib/community-main.ts) */
+    communityId?: string | undefined;
 }
 
 /** Content collection → origin. Personal blogs are anything else under src/content. */
@@ -61,6 +63,7 @@ export function readNativePosts(root: string = process.cwd()): NativePost[] {
                 category: fm.category,
                 author: fm.author,
                 persona: fm.persona,
+                communityId: fm.communityId,
             });
         }
     }

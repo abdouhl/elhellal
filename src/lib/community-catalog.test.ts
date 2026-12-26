@@ -108,7 +108,8 @@ describe('the catalog', () => {
     });
     it('has what is written on elhellal, labelled, in full, under its category and writer', async () => {
         const c = open();
-        const native = readNativePosts();
+        // Approved articles of the community version are in the feed as their writer's posts.
+        const native = readNativePosts().filter((p) => !p.communityId);
         for (const p of native) {
             const got = (await c.full(p.slug))!;
             const a = got.item!.curated as any;

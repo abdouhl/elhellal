@@ -18,11 +18,22 @@
 		// URLs must go to the Worker first. It hands the few static pages there
 		// (personal-blog posts and writers) back to the asset layer.
 		"run_worker_first": [
-			// Home page test: uncomment to start it (see HOME_TEST_SHARE below).
+			// The home page and the new version's old address (see HOME_TEST_SHARE below).
 			"/",
+			"/new",
+			"/new/",
 			"/articles/*",
 			"/tags/*",
 			"/authors/*",
+			// Pages of the community version (workers/site/src/community.ts).
+			"/book/*",
+			"/person/*",
+			"/post/*",
+			"/u/*",
+			"/books",
+			"/books/",
+			"/people",
+			"/people/",
 			// Verification files must answer 200 at their .html URL.
 			"/5cd5bae248.html",
 			"/google2cc97a95918ebdaf.html",
@@ -44,17 +55,20 @@
 		}
 	],
 	// Home page A/B test (src/lib/home-test.ts): percent of visitors who get the
-	// community version, 0 to 50. To start, once workers/community/ is live:
+	// community version, 0 to 100, set in the admin's Publish tab. To start, once workers/community/ is live:
 	//   1. uncomment "/" in run_worker_first above, and put 10 here
 	//   2. COMMUNITY_DATA=1 bun run build, then wrangler deploy
+	// 100: no test, the new version is the home page for everyone and /new/ leads to it.
 	// More people: a bigger number. Stop: 0 (everyone gets the current page at
 	// their next visit), deploy, and comment "/" out again when convenient.
 	// EVERY build needs COMMUNITY_DATA=1 meanwhile, or the new version is missing
 	// and its readers are sent back to the current one.
-	"vars": { "HOME_TEST_SHARE": "10" },
+	"vars": { "HOME_TEST_SHARE": "100" },
 	"observability": {
 		"enabled": true
 	},
+	// Readers' posts and profiles, for their pages (/post/*, /u/*). Deploy workers/community first.
+	"services": [{ "binding": "COMMUNITY", "service": "elhellal-community" }],
 	"d1_databases": [
 		{
 			"binding": "elhellal_push",

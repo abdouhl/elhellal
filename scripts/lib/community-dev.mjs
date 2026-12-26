@@ -67,7 +67,7 @@ export default function communityDev() {
                     }));
                 };
                 const catalog = once(async () => (await server.ssrLoadModule("/scripts/lib/community-data.ts")).buildCommunityData());
-                const sisters = once(async () => (await server.ssrLoadModule("/scripts/build-worker-data.ts")).loadSisterIndex());
+                const sisters = once(async () => (await server.ssrLoadModule("/scripts/lib/sisters.ts")).loadSisterIndex());
                 /** One file of article records: all of them take half a minute. */
                 const shards = new Map();
                 async function articles(n) {
@@ -91,6 +91,12 @@ export default function communityDev() {
                     try {
                         at = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
                     } catch {
+                        return next();
+                    }
+                    // Live, the site Worker answers these with the same page, already drawn.
+                    // The home page too, now that the new version is it for everyone; `/?old` is src/pages/index.astro.
+                    if ((at === "/" && !/[?&]old\b/.test(req.url)) || /^\/((book|person|post|u)\/[^/]+|person\/[^/]+\/quotes(\/[^/]+)?|books|people)\/?$/.test(at)) {
+                        req.url = "/tumblr/";
                         return next();
                     }
                     const api = at.startsWith(COMMUNITY);

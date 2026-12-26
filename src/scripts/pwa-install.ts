@@ -11,7 +11,8 @@
  *  - Firefox on Android: the browser menu's "Install"
  *
  * Where it's offered: the header button (touch devices), the footer link,
- * [data-install-card] cards (home feed, end of articles), the /app/ page, and
+ * [data-install-card] cards (home feed, end of articles), the /app/ page, the
+ * community version (src/pages/tumblr.astro: header button and cards), and
  * a banner at moments with intent — the first article actually read (20s in
  * view, reading.ts), a second article opened, a third day back, a bookmark,
  * 3+ saved articles on /saved/, going offline or a slow network. In-app
@@ -393,7 +394,8 @@ const CARD_TEXT: Record<string, [title: string, text: string]> = {
     home: ['الهلال على شاشتك الرئيسية', 'أسرع من الموقع، يعمل دون إنترنت، ولا يحتاج متجر تطبيقات.'],
 };
 
-function updateInstallOffers() {
+/** Shows or hides every install button and card on the page. Call it again after drawing new ones. */
+export function updateInstallOffers() {
     const show = canInstall();
     const path = installPath();
     const leave = inAppBrowser(path);

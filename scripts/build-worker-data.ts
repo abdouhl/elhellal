@@ -24,14 +24,19 @@
  *     from: summarised articles, a fresh sample each build.
  * 10. With COMMUNITY_DATA=1, writes dist/community-data/, the catalog the
  *     community version browses and searches (scripts/lib/community-data.ts),
- *     and moves the page itself from /tumblr/ to /new/.
+ *     and moves the page itself from /tumblr/ to /new/, with a copy for when it
+ *     is the site's only home page (scripts/lib/main-home.ts). Its lists become
+ *     a hashed file, and the page also the frame of its other pages (/book/*,
+ *     /person/*, …), which the Worker fills: .worker-build/community-*.
  */
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Article } from '../src/types/index.ts';
-import { NEW_HOME } from '../src/lib/home-test.ts';
+import { MAIN_HOME, NEW_HOME } from '../src/lib/home-test.ts';
+import { communityShell, mainHome, splitData } from './lib/main-home.ts';
+import { booksPage, peoplePage } from '../src/lib/community-pages.ts';
 import {
     ARTICLE_SHELL_SLUG,
     SHARD_COUNT,
@@ -72,11 +77,10 @@ import { buildAuthorIndex } from '../src/utils/author-index.ts';
 import { personalBlogs } from '../src/data/personal-blogs.ts';
 import { buildPushDigest } from '../src/lib/push-digest.ts';
 import { writeCommunityData } from './lib/community-data.ts';
+import { loadSisterIndex } from './lib/sisters.ts';
 import {
-    buildSisterIndex,
     matchSisterLinks,
     sisterStrip,
-    type SisterSnapshot,
 } from '../src/lib/sister-sites.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -184,12 +188,6 @@ function writeShards(dir: string, shards: object[]): number {
         fs.writeFileSync(path.join(dir, `${i}.json`), json);
     });
     return largest;
-}
-
-export function loadSisterIndex() {
-    const file = path.join(ROOT, 'src', 'data', 'sister-sites.json');
-    const snapshot = JSON.parse(fs.readFileSync(file, 'utf-8')) as SisterSnapshot;
-    return buildSisterIndex(snapshot);
 }
 
 /** Sibling page URL → the articles that name it (dist/sister-links.json). */
@@ -512,7 +510,10 @@ async function main() {
 
     moveShells();
     const buildId = Date.now().toString(36);
-    fs.writeFileSync(path.join(WORKER_BUILD, 'meta.json'), JSON.stringify({ buildId, categoryTitles }));
+    /** Which version of dist/community-data/ the Worker reads, and readers' posts that have an article page. */
+    let community = { v: '', pages: {} as Record<string, string> };
+    // The Worker imports these, so they exist (empty) in a build without the community version too.
+    for (const name of ['shell', 'books', 'people']) fs.writeFileSync(path.join(WORKER_BUILD, `community-${name}.html`), '');
 
     const digest = buildPushDigest(articles.shards.flatMap((shard) => Object.values(shard)), categoryTitles);
     fs.writeFileSync(path.join(DATA_DIR, 'push-digest.json'), JSON.stringify(digest));
@@ -523,9 +524,22 @@ async function main() {
     if (process.env.COMMUNITY_DATA === '1') {
         fs.rmSync(path.join(DIST, NEW_HOME), { recursive: true, force: true });
         fs.renameSync(path.join(DIST, 'tumblr'), path.join(DIST, NEW_HOME));
-        const { files, bytes } = await writeCommunityData(path.join(DIST, 'community-data'));
+        const page = (dir: string) => path.join(DIST, dir, 'index.html');
+        fs.mkdirSync(path.dirname(page(MAIN_HOME)), { recursive: true });
+        const fresh = splitData(fs.readFileSync(page(NEW_HOME), 'utf8'));
+        fs.writeFileSync(path.join(DIST, fresh.file), fresh.script);
+        fs.writeFileSync(page(NEW_HOME), fresh.html);
+        const main = mainHome(fresh.html, fs.readFileSync(page('/'), 'utf8'));
+        fs.writeFileSync(page(MAIN_HOME), main);
+        const part = (name: string, html: string) => fs.writeFileSync(path.join(WORKER_BUILD, `community-${name}.html`), html);
+        part('shell', communityShell(main));
+        part('books', booksPage(fresh.data.books));
+        part('people', peoplePage(fresh.data.people, fresh.data.voices));
+        const { files, bytes, v } = await writeCommunityData(path.join(DIST, 'community-data'));
+        community = { v, pages: fresh.data.pages };
         console.log(`✅ Community data: ${files} files, ${(bytes / 1e6).toFixed(0)} MB`);
     }
+    fs.writeFileSync(path.join(WORKER_BUILD, 'meta.json'), JSON.stringify({ buildId, categoryTitles, community }));
 
     // Thin articles are noindex (isThinArticle), so they're left out too.
     const articlePaths = articles.shards

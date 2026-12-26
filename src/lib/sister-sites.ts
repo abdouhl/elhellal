@@ -83,12 +83,22 @@ function quizLink(item: QuizItem): SisterLink {
 export interface SisterIndex {
     /** matchKey(name) → links about that person or book, biography first */
     byName: Map<string, SisterLink[]>;
-    /** Multi-word names, longest first, worth looking for inside a title */
-    titleNames: string[];
+    /** Multi-word names worth looking for inside a title, and the most words one has */
+    titleNames: Set<string>;
+    longest: number;
     snapshot: SisterSnapshot;
 }
 
-export function buildSisterIndex(snapshot: SisterSnapshot): SisterIndex {
+/** Someone with a page of quotes (src/lib/community-pages.ts). `known`: quoted enough to be looked for in titles. */
+export interface Voice {
+    name: string;
+    meta: string;
+    image?: string;
+    url: string;
+    known: boolean;
+}
+
+export function buildSisterIndex(snapshot: SisterSnapshot, voices: Voice[] = []): SisterIndex {
     const byName = new Map<string, SisterLink[]>();
     const add = (name: string | undefined, link: SisterLink) => {
         const key = name ? matchKey(name) : '';
@@ -110,23 +120,40 @@ export function buildSisterIndex(snapshot: SisterSnapshot): SisterIndex {
         if (!byName.has(key)) add(quote.title, toLink('quotes', quote));
     }
 
+    const obscure = new Set<string>();
+    for (const v of voices) {
+        const key = matchKey(v.name);
+        if (byName.has(key)) continue;
+        add(v.name, ['quotes', v.name, v.meta, v.image, v.url]);
+        if (!v.known) obscure.add(key);
+    }
+
     const order: Record<SisterSiteKey, number> = { biographies: 0, books: 1, quotes: 2, quiz: 3 };
     for (const list of byName.values()) list.sort((a, b) => order[a[0]] - order[b[0]]);
 
     // Single words ("يوتوبيا", "الهول") hit unrelated titles; keywords still match them exactly.
-    const titleNames = [...byName.keys()].filter((k) => k.includes(' ') && k.length >= 8).sort((a, b) => b.length - a.length);
-    return { byName, titleNames, snapshot };
+    const titleNames = new Set([...byName.keys()].filter((k) => k.includes(' ') && k.length >= 8 && !obscure.has(k)));
+    const longest = Math.max(0, ...[...titleNames].map((k) => k.split(' ').length));
+    return { byName, titleNames, longest, snapshot };
+}
+
+/** The people and books an article's keywords (or title, the longest names first) name, as matchKeys. */
+export function matchNames(index: SisterIndex, keywords: string[] | undefined, title: string): string[] {
+    const found = new Set((keywords ?? []).map(matchKey).filter((k) => index.byName.has(k)));
+    const words = matchKey(title).split(' ');
+    for (let n = Math.min(index.longest, words.length); n > 1; n--)
+        for (let i = 0; i + n <= words.length; i++) {
+            const name = words.slice(i, i + n).join(' ');
+            if (index.titleNames.has(name)) found.add(name);
+        }
+    return [...found];
 }
 
 /** Sibling pages about the people and books an article's keywords (or title) name. */
 export function matchSisterLinks(index: SisterIndex, keywords: string[] | undefined, title: string): SisterLink[] {
     const result: SisterLink[] = [];
-    const push = (links: SisterLink[] | undefined) => {
-        for (const link of links ?? []) if (!result.some((l) => l[4] === link[4])) result.push(link);
-    };
-    for (const kw of keywords ?? []) push(index.byName.get(matchKey(kw)));
-    const titleKey = ` ${matchKey(title)} `;
-    for (const name of index.titleNames) if (titleKey.includes(` ${name} `)) push(index.byName.get(name));
+    for (const name of matchNames(index, keywords, title))
+        for (const link of index.byName.get(name)!) if (!result.some((l) => l[4] === link[4])) result.push(link);
     return result;
 }
 
@@ -155,6 +182,14 @@ function pick<T>(items: T[], slug: string, salt: string, map: (item: T) => Siste
     return map(items[fnv1a(`${salt}:${slug}`) % items.length]!);
 }
 
+/** The page about the same thing on this site (src/lib/community-routes.ts); the quiz has none. */
+export function ownPage(url: string): string {
+    const [, site, first, second] = url.match(/^https:\/\/(books|biographies|quotes)\.elhellal\.com\/([^/]+)\/(?:([^/]+)\/)?$/) ?? [];
+    if (!site) return url;
+    if (second) return `/post/q:${second}/`;
+    return `/${site === 'books' ? 'book' : 'person'}/${first}/`;
+}
+
 /** Template data for a strip of links (article shell and tag shell share the markup). */
 export function sisterTiles(links: SisterLink[] | undefined) {
     return (links ?? []).map(([site, title, meta, image, url]) => ({
@@ -163,6 +198,6 @@ export function sisterTiles(links: SisterLink[] | undefined) {
         title,
         meta,
         image: image ?? '',
-        url,
+        url: ownPage(url),
     }));
 }

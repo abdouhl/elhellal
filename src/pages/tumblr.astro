@@ -17,8 +17,11 @@ import path from "node:path";
 import { PERSONAS } from "../data/personal-blogs";
 import { loadArticles } from "../lib/articles-data";
 import { COMMUNITY_LIVE } from "../lib/community-live";
+import { getFeeds } from "../lib/feed-data";
+import { readNativePosts } from "../lib/native-posts";
 import "@new-ui/foundations";
 import "../styles/text-cover.css";
+import { bookCard, personCard, voiceCard } from "../lib/community-pages";
 import "../styles/reading.css";
 import "../components/BookmarkButton.css";
 
@@ -40,6 +43,9 @@ const read = (file: string): string | null => {
 // page can't drift from it. The layout itself isn't used: it loads Analytics and
 // ads, which have no business near drafts and private links.
 const siteCss = read("src/layouts/Layout.astro")?.match(/<style is:global>([\s\S]*?)<\/style>/)?.[1] ?? "";
+// The install banner, steps and cards (src/scripts/pwa-install.ts): the end of the layout's second block.
+const installCss = read("src/layouts/Layout.astro")?.match(/\n    (\.pwa-banner \{[\s\S]*\.install-card \{[\s\S]*?)<\/style>/)?.[1];
+if (!installCss) throw new Error("tumblr.astro: the install styles moved in Layout.astro");
 // The article page's own styles, the same way, so an article here looks like one there.
 const styleOf = (file: string) => (read(file)?.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "").replace(/:global\(([^()]*)\)/g, "$1");
 const articleCss = styleOf("src/pages/articles/[slug].astro") + styleOf("src/components/SisterStrip.astro");
@@ -47,32 +53,27 @@ const today = new Date().toLocaleDateString("ar-SA", { weekday: "long", year: "n
 const json = (file: string): any[] => JSON.parse(read(file) ?? "[]");
 
 // Enough for the lists; the rest of a page is fetched when it is opened (openEntry).
-const books = json("../elhellal-books/src/data/books.json").map((b) => ({
-    slug: b.slug,
-    title: b.title,
-    author: b.author,
-    authorSlug: b.authorSlug,
-    cover: b.cover,
-    year: b.year,
-    genre: b.genre,
-    summary: b.summary,
-}));
-
-const people = json("../elhellal-biographies/src/data/authors.json").map((a) => ({
-    slug: a.slug,
-    name: a.name,
-    image: a.image,
-    tagline: a.tagline,
-    years: a.born ? `${a.born.year}${a.died ? ` – ${a.died.year}` : ""}` : "",
-    nationality: a.nationality,
-    summary: a.summary,
-}));
+const books = json("../elhellal-books/src/data/books.json").map(bookCard);
+const people = json("../elhellal-biographies/src/data/authors.json").map(personCard);
+// The most quoted of those without a biography: they have a page of quotes.
+const lives = new Set(people.map((p) => p.slug));
+const voices = (read("../elhellal-quotes/src/data/quotes.json") ? json("../elhellal-quotes/src/data/quotes.json") as any : { authors: [] }).authors
+    .filter((a: any) => !lives.has(a.slug))
+    .map((a: any) => ({ a, n: a.quotes.length + a.books.reduce((n: number, b: any) => n + b.quotes.length, 0) }))
+    .sort((x: any, y: any) => y.n - x.n).slice(0, 96).map(({ a }: any) => voiceCard(a));
 
 const categories = loadArticles().articles.map((c) => ({ key: c.category, title: c.title }));
 
 const house = Object.fromEntries(PERSONAS.map((p) => [p.slug, { name: p.nameAr, bio: p.tagline }]));
 
-const data = JSON.stringify({ books, people, categories, house }).replace(/</g, "\\u003c");
+// Readers' articles that also have a page on the main site (scripts/lib/community-main.ts): post id → slug.
+const pages = Object.fromEntries(readNativePosts().flatMap((p) => (p.communityId ? [[p.communityId, p.slug]] : [])));
+
+// Under the feed: ways into the site that don't need this page's script. What
+// search engines find the articles through once this is the home page (scripts/lib/main-home.ts).
+const newest = (await getFeeds()).get("all")!.newest.filter((c) => c.slug).slice(0, 40);
+
+const data = JSON.stringify({ books, people, voices, categories, house, pages }).replace(/</g, "\\u003c");
 ---
 
 <!doctype html>
@@ -88,7 +89,11 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#000000" />
         <link rel="icon" type="image/svg+xml" href="/xarticles.svg" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="الهلال" />
         <style is:inline set:html={siteCss} />
+        <style is:inline set:html={installCss} />
         <style is:inline set:html={articleCss} />
     </head>
     <body>
@@ -100,18 +105,36 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
                 <div class="site-header-top">
                     <time class="header-date">{today}</time>
                     <div class="header-brand">
-                        <a href="#/" class="brand-link"><img src="/xarticles.svg" width="44" height="44" alt="" /><span class="brand-name">الهلال</span></a>
+                        <a href={dev ? "/tumblr/" : "/"} class="brand-link"><img src="/xarticles.svg" width="44" height="44" alt="" /><span class="brand-name">الهلال</span></a>
                         <p class="brand-tagline">اقرأ، واكتب، وشارك ما يستحق</p>
                     </div>
                     <div class="header-actions" id="actions"></div>
                 </div>
-                <nav class="sister-sites" id="nav" aria-label="القائمة"></nav>
+                <nav class="sister-sites" id="nav" aria-label="القائمة"><a class="sister-site" href="/">الرئيسية</a><a class="sister-site" href="/books/">الكتب</a><a class="sister-site" href="/people/">السير</a><a class="sister-site" href="/#/saved">المحفوظات</a><a class="sister-site" href="/#/u/me">صفحتي</a></nav>
             </div>
         </header>
         <div class="shell">
             <main id="view"></main>
             <aside class="rail" id="rail"></aside>
         </div>
+        <footer class="site-links">
+            <h2>أحدث المقالات</h2>
+            <ul>{newest.map((c) => <li><a href={`/articles/${encodeURIComponent(c.slug!)}/`}>{c.title}</a></li>)}</ul>
+            <h2>كل التصنيفات</h2>
+            <ul class="inline">{categories.map((c) => <li><a href={`/${c.key}/`}>{c.title}</a></li>)}</ul>
+            <ul class="inline">
+                <li><a href="/archive/">الأرشيف</a></li>
+                <li><a href="/today/">ورد اليوم</a></li>
+                <li><a href="https://quotes.elhellal.com/">الاقتباسات</a></li>
+                <li><a href="https://books.elhellal.com/">ملخصات الكتب</a></li>
+                <li><a href="https://biographies.elhellal.com/">السير</a></li>
+                <li><a href="https://quiz.elhellal.com/">الأسئلة</a></li>
+                <li><a href="/about/">من نحن</a></li>
+                <li><a href="/privacy/">الخصوصية</a></li>
+                <li><a href="/terms/">الشروط</a></li>
+                <li><a href="/cookies/">ملفات الارتباط</a></li>
+            </ul>
+        </footer>
         <nav class="tabs" id="tabs" aria-label="التنقل"></nav>
         <dialog id="composer" aria-label="منشور جديد"></dialog>
         <dialog id="gate" aria-label="الحساب"></dialog>
@@ -124,6 +147,8 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
 <script>
     import { foreignInPost, foreignWord } from "../lib/arabic-only";
     import { textCoverStyle } from "../lib/text-cover";
+    import * as pagesOf from "../lib/community-pages";
+    import { hrefOf, pathOf } from "../lib/community-routes";
     import { Catalog } from "../lib/community-catalog";
     import { normalizeArabic } from "../lib/feed";
     import { COMMUNITY_AD_SLOT, EZOIC } from "../lib/ads";
@@ -132,19 +157,40 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     import { HOUSE_LABEL, HOUSE_NOTE } from "../lib/native";
     import { COMMUNITY_API, IMAGE_URL } from "../lib/community-html";
     import { mountRich, sanitize, type Rich } from "../lib/popup-editor";
+    import { onInstallPageLoad, setupInstall, updateInstallOffers as offerInstall } from "../scripts/pwa-install";
+    import { AVATARS, avatarFor, avatarUrl, isAvatar } from "../lib/avatars";
+    import { NETWORKS, socialName, socialUrl } from "../lib/socials";
     import { countWords, minutesForWords, minutesLabel } from "../lib/reading-time";
 
     type Any = any;
-    const D: Any = JSON.parse(document.getElementById("data")!.textContent!);
+    // A build moves the lists to a file of their own, kept by the browser (scripts/lib/main-home.ts).
+    const D: Any = (window as Any).homeData ?? JSON.parse(document.getElementById("data")!.textContent!);
     const $ = (id: string) => document.getElementById(id)!;
     const DEV = import.meta.env.DEV;
     /** For links people keep or share: the home page may show them the other version. */
-    const HERE = location.origin + (DEV ? location.pathname : NEW_HOME);
+    const MAIN = "main" in document.documentElement.dataset;
+    const HOME = DEV ? (location.pathname.startsWith("/tumblr") ? "/tumblr/" : "/") : MAIN ? "/" : NEW_HOME;
+    const HERE = location.origin + HOME;
+    /** The address of a page of this version (src/lib/community-routes.ts), ready for an attribute. */
+    const to = (path: string) => hrefOf(path.startsWith("post/n") && D.pages[path.slice(5)] ? `post/s:${D.pages[path.slice(5)]}` : path, HOME);
+    /** An approved article's own page (scripts/lib/community-main.ts) is its address here too. */
+    const here = () => {
+        const path = pathOf(location) ?? "";
+        const id = path.startsWith("post/s:") && Object.keys(D.pages).find((k) => D.pages[k] === path.slice(7));
+        return id ? `post/${id}` : path;
+    };
+    /** Links from when every page was behind "#/" get the page's own address. */
+    const useOwnAddress = () => {
+        const url = to(here());
+        if (location.hash.startsWith("#/") && url !== location.pathname + location.hash) history.replaceState(null, "", url);
+    };
+    useOwnAddress();
 
     // ---------- analytics ----------
     /**
-     * Google Analytics, as on the rest of the site, for the home page test. Every
-     * hit gives the same address: what follows the # can be a post's private link.
+     * Google Analytics, as on the rest of the site. It counts a page view whenever
+     * the address changes; it is told that address without what follows the #,
+     * which can be a post's private link.
      */
     const gtag: (...args: unknown[]) => void = function () {
         // gtag.js wants the arguments object itself, not an array. A queue of its own
@@ -152,7 +198,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         if (!DEV) ((window as Any).homeLayer ??= []).push(arguments);
     };
     if (!DEV) {
-        const page_location = "https://elhellal.com" + NEW_HOME;
+        const page_location = location.origin + location.pathname;
         gtag("js", new Date());
         gtag("set", { page_location });
         const side = readSeat(document.cookie)?.side;
@@ -172,7 +218,9 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     }
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const book = (slug: string) => D.books.find((b: Any) => b.slug === slug);
-    const person = (slug: string) => D.people.find((p: Any) => p.slug === slug);
+    /** People with a page of quotes and no biography, once their page was opened. */
+    const others = new Map<string, Any>();
+    const person = (slug: string) => D.people.find((p: Any) => p.slug === slug) ?? others.get(slug);
 
     const paths: Record<string, string> = {
         home: '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>',
@@ -231,7 +279,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     const saved = new Set<string>(memory.get("saved", []));
 
     // ---------- data ----------
-    const hueOf = (x: string) => [...x].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
+    const hueOf = pagesOf.hueOf;
     /** The site's own content: static files. Everything readers do: the community Worker. */
     const catalog = new Catalog(Object.fromEntries(D.categories.map((c: Any) => [c.key, c.title])));
     async function api(path: string, init: RequestInit = {}): Promise<Any> {
@@ -254,9 +302,11 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     /** Everything published here by anyone, newest first; and what belongs to this reader. */
     const community = () => [...posts.values()].filter((p) => p.community).sort((a, b) => b.date.localeCompare(a.date));
     const mine = () => community().filter((p) => p.mine);
+    /** An account, with a ready-made picture until it has its own. */
+    const reader = (a: Any) => ({ ...a, image: a.image || avatarFor(a.id), hue: hueOf(a.id) });
     /** A post from the server, ready to show. */
     function hydrate(p: Any): Any {
-        if (p.author) users[p.by] = { ...p.author, hue: hueOf(p.author.id) };
+        if (p.author) users[p.by] = reader(p.author);
         return p.html ? { ...p, html: sanitize(p.html, true) } : p;
     }
 
@@ -275,7 +325,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     }
     function setMe(account: Any, merge = false) {
         me = account;
-        Object.assign(users.me, { name: me?.name || "أنت", bio: me?.bio ?? "", handle: me?.handle, image: me?.image, cover: me?.cover, link: me?.link, joined: me?.joined, followers: me?.followers, id: me?.id, hue: me ? hueOf(me.id) : 265 });
+        Object.assign(users.me, { name: me?.name || "أنت", bio: me?.bio ?? "", handle: me?.handle, image: me && (me.image || avatarFor(me.id)), social: me?.social, cover: me?.cover, link: me?.link, joined: me?.joined, followers: me?.followers, id: me?.id, hue: me ? hueOf(me.id) : 265 });
         if (!me) return;
         // Signing in adds this browser's lists to the account; after that the account's are the truth.
         for (const [k, set] of Object.entries({ saved, liked, following })) {
@@ -299,6 +349,9 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         for (const id of asked) if (!/^[sqbp]:/.test(id)) asked.delete(id);
         await take(got.posts);
         streams.clear();
+        // Not "loading" over a post that is already on the page.
+        const at = route();
+        if (at.name === "post") await need([at.arg]).catch(() => false);
         render();
     }
     /** Readers' posts from the server, with what they show: new books and people, the posts they repeat. */
@@ -309,24 +362,72 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         return got;
     }
     /** Asks once for readers' posts a page wants, and draws it again if any came. */
+    const answered = new Set<string>();
     async function askFor(query: string) {
         if (asked.has(query)) return;
         asked.add(query);
-        const at = location.hash;
+        const at = location.href;
         const n = posts.size;
         const got = await api(`posts?${query}`).catch(() => ({ posts: [] }));
         await take(got.posts);
+        answered.add(query);
         // A page that shows "loading" is waiting for the answer, even an empty one.
-        if ((posts.size > n || shown === "book" || shown === "person") && location.hash === at) render();
+        if ((posts.size > n || shown === "book" || shown === "person") && location.href === at) render();
+    }
+    /** What a quote's page links to: who said it, the book, more of theirs. Drawn once it came. */
+    const arounds = new Map<string, Any>();
+    function quoteAround(p: Any): string {
+        const id = p.id.slice(2);
+        if (!arounds.has(id)) {
+            const at = location.href;
+            arounds.set(id, null);
+            catalog.entry("people", pagesOf.voiceOf(p.q)).then((who) => {
+                arounds.set(id, pagesOf.aroundQuote(id, who));
+                if (location.href === at) render();
+            }, () => {});
+        }
+        return arounds.get(id) ? pagesOf.quoteLinks(p.q, arounds.get(id)) : "";
+    }
+    /** Everything someone said, for those with more than their page carries (MOST_QUOTES): fetched once. */
+    const sayings = new Map<string, Any[] | null>();
+    /** The first ones, as the server drew them: [address, quotes]. */
+    let firstSaid: [string, Any[]] | undefined;
+    let saidShown = pagesOf.SAID_STEP;
+    let saidAt = "";
+    function allSaid(who: Any): { all: Any[]; ready: boolean } {
+        if (who.total <= who.quotes.length) return { all: who.quotes, ready: true };
+        if (!sayings.has(who.slug)) {
+            const at = location.href;
+            sayings.set(who.slug, null);
+            catalog.entry<Any[]>("said", who.slug).then((all) => {
+                sayings.set(who.slug, all);
+                if (location.href === at) render();
+            }, () => sayings.delete(who.slug));
+        }
+        const all = sayings.get(who.slug);
+        return { all: all ?? who.quotes, ready: !!all };
+    }
+    /** Looks once for the page of someone without a biography. True while it is on its way. */
+    const sought = new Map<string, boolean>();
+    function openVoice(slug: string): boolean {
+        if (!sought.has(slug)) {
+            const at = location.href;
+            sought.set(slug, true);
+            catalog.entry("people", slug).then((got) => others.set(slug, { ...got, full: true }), () => {}).then(() => {
+                sought.set(slug, false);
+                if (location.href === at) render();
+            });
+        }
+        return sought.get(slug)!;
     }
     /** The parts of a book's or person's page that the lists don't carry. */
     async function openEntry(kind: "books" | "people", x: Any) {
         if (x.full || x.post) return;
-        const at = location.hash;
+        const at = location.href;
         const got = await catalog.entry(kind, x.slug).catch(() => null);
         if (!got) return;
         Object.assign(x, got, { full: true });
-        if (location.hash === at) render();
+        if (location.href === at) render();
     }
     const siteBooks: Any[] = D.books;
     const sitePeople: Any[] = D.people;
@@ -479,6 +580,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         st.items.push(...fresh.filter((p) => !known.has(p.id)));
         if (streams.get(current) !== st) return;
         document.getElementById("stream")?.insertAdjacentHTML("beforeend", withAds(st.items, from));
+        offerInstall();
         drawEnd(st);
     }
     const EMPTY: Record<string, string> = { photo: "لا صور منشورة بعد.", following: "تابع كاتباً لتظهر مقالاته هنا.", all: "لا نتائج." };
@@ -506,9 +608,17 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     const WHO = ["DarkOrange", "#5eb5a6", "#c9a2d8", "#9db4d6"];
     /** Only real pictures; like the rest of the site, a name needs no stand-in. */
     const avatar = (u: Any, size = "") => (u.image ? `<img class="avatar ${size}" src="${esc(u.image)}" alt="" loading="lazy">` : "");
+    const { sheet, bookTile, personHero, bookHero } = pagesOf;
     /** The site's crescent cover, tinted by topic and placed by id. */
     const crescent = (topic: string, id: string) => `style="${textCoverStyle(topic, id)}"`;
     const byline = (p: Any) => (p.curated ? { name: p.curated.name || D.house[p.curated.writer]?.name || p.curated.writer, image: p.curated.avatar, hue: hueOf(p.curated.writer) } : users[p.by]);
+    /** An article's public address; "" for what only lives in this page. */
+    const pageUrl = (p: Any) => {
+        const slug = p.id.startsWith("s:") ? p.id.slice(2) : D.pages[p.id];
+        return slug ? `/articles/${encodeURIComponent(slug)}/` : "";
+    };
+    /** The link to a post. One with a public page points there, for search engines and new tabs; a plain click opens it here. */
+    const postLink = (p: Any) => (pageUrl(p) ? `href="${pageUrl(p)}" data-post="${esc(p.id)}"` : `href="${to(`post/${p.id}`)}"`);
     /** Who a post's button follows: a catalog writer is "@name"; a reader without an account, nobody. */
     const authorId = (p: Any) => (!p.curated ? p.by : p.curated.native === "reader" ? "anon" : `@${p.curated.writer}`);
     const reportBtn = (kind: string, id: string, cls = "") => `<button class="${cls}" data-report="${kind}:${esc(id)}" aria-label="إبلاغ" title="إبلاغ">${icon("flag")}</button>`;
@@ -519,14 +629,8 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         [...new Set([...new DOMParser().parseFromString(html, "text/html").querySelectorAll('a[href^="#/"]')].map((a) => a.getAttribute("href")!))].flatMap((h) => {
             const [, k, slug] = h.match(/^#\/(book|person)\/(.+)$/) ?? [];
             const x = k === "book" ? book(slug!) : k ? person(slug!) : null;
-            return x ? [k === "book" ? bookTile(x) : face(x)] : [];
+            return x ? [k === "book" ? bookTile(x) : pagesOf.personTile(x)] : [];
         });
-    const md = (s: string) =>
-        s.split(/\n{2,}/).map((b) => {
-            const t = b.trim().replace(/\*\*?|\[([^\]]+)\]\([^)]+\)/g, "$1");
-            return t.startsWith("#") ? `<h2>${esc(t.replace(/^#+\s*/, ""))}</h2>` : t ? `<p>${esc(t.replace(/^>\s*/gm, ""))}</p>` : "";
-        }).join("");
-
     /** Plain text of editor HTML, for cards and summaries. */
     const excerpt = (html: string, n = 260) => {
         const d = new DOMParser().parseFromString(html.replace(/<\/(p|h2|h3|li|blockquote)>/g, " $&"), "text/html");
@@ -548,11 +652,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             : lines.slice(0, 5).map((l, i, all) => `<text x="100" y="${158 + (i - (all.length - 1) / 2) * 40}" font-size="${l.length > 11 ? 22 : 30}">${esc(l)}</text>`).join("");
         return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 ${round ? 250 : 300}"><rect width="200" height="300" fill="${round ? "#14211d" : "#22170b"}"/>${round ? "" : '<path d="M14 0v300" stroke="#ff8c00" stroke-opacity=".5" stroke-width="3"/>'}<g fill="#f6f1e8" font-family="Geeza Pro, Tahoma, sans-serif" font-weight="700" text-anchor="middle" direction="rtl">${text}</g></svg>`)}`;
     }
-    const more = (p: Any) => (p.html ? `${(p.type === "book" ? book : person)(p.slug).post === p.id ? "" : `<p class="note">${esc(excerpt(p.html))}</p>`}<a class="readmore" href="#/post/${p.id}">${p.type === "book" ? "اقرأ الملخص" : "اقرأ السيرة"}</a>` : p.text ? `<p class="note">${esc(p.text)}</p>` : "");
-    const bookHero = (b: Any, extra = "") =>
-        `<header class="hero book cover-art" ${crescent("book", b.slug)}><img src="${esc(b.cover)}" alt=""><div><h1>${esc(b.title)}</h1><p>${person(b.authorSlug) ? `<a href="#/person/${esc(b.authorSlug)}">${esc(b.author)}</a>` : esc(b.author)}</p><p class="who">${esc([b.genre, b.year].filter(Boolean).join("، "))}</p>${extra}</div></header>`;
-    const personHero = (s: Any, extra = "") =>
-        `<header class="hero person cover-art" ${crescent("person", s.slug)}><img src="${esc(s.image)}" alt=""><div><h1>${esc(s.name)}</h1><p>${esc(s.tagline)}</p><p class="who">${esc([s.years, s.nationality].filter(Boolean).join("، "))}</p>${extra}</div></header>`;
+    const more = (p: Any) => (p.html ? `${(p.type === "book" ? book : person)(p.slug).post === p.id ? "" : `<p class="note">${esc(excerpt(p.html))}</p>`}<a class="readmore" href="${to(`post/${p.id}`)}">${p.type === "book" ? "اقرأ الملخص" : "اقرأ السيرة"}</a>` : p.text ? `<p class="note">${esc(p.text)}</p>` : "");
     const by = (p: Any) => `<div class="by">${avatar(byline(p))}${nameLink(p)}${followBtn(p.by)}</div>`;
     /** Reader posts about a book or person, minus the one its page already shows in full. */
     const about = (type: string, entry: Any, title: string) => {
@@ -560,6 +660,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         return list.length ? `<h2>${title}</h2>${list.map(card).join("")}` : "";
     };
 
+    const LAZY = 'loading="lazy"';
     function content(p: Any): string {
         if (p.type === "article") {
             const a = p.curated;
@@ -567,31 +668,32 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             const title = esc(a ? a.title : p.title);
             const topic = a ? (D.categories.find((c: Any) => c.title === a.category)?.key ?? "") : p.category;
             const text = a ? a.text || a.tldr : excerpt(p.html);
-            return `<a class="art" href="#/post/${p.id}">${image ? `<img class="shot" src="${esc(image)}" alt="" loading="lazy"><h2>${title}</h2>` : `<div class="text-cover cover" ${crescent(topic || "general", p.id)}><h2 class="text-cover-title">${title}</h2></div>`}<p ${image ? "" : 'style="margin-top:12px"'}>${esc(text)}</p></a>`;
+            return `<a class="art" ${postLink(p)}>${image ? `<img class="shot" src="${esc(image)}" alt="" loading="lazy"><h2>${title}</h2>` : `<div class="text-cover cover" ${crescent(topic || "general", p.id)}><h2 class="text-cover-title">${title}</h2></div>`}<p ${image ? "" : 'style="margin-top:12px"'}>${esc(text)}</p></a>`;
         }
         if (p.type === "text") return `${p.title ? `<h2 class="text-title">${esc(p.title)}</h2>` : ""}<p class="note ${p.text.length < 120 ? "short" : ""}">${esc(p.text)}</p>`;
         const note = p.text ? `<p class="note">${esc(p.text)}</p>` : "";
         if (p.type === "photo")
-            return `<a class="shots" data-n="${Math.min(p.photos.length, 5)}" href="#/post/${p.id}">${p.photos.map((src: string, i: number) => `<img src="${esc(src)}" alt="صورة ${i + 1} من ${p.photos.length}" loading="lazy">`).join("")}</a>${note}`;
+            return `<a class="shots" data-n="${Math.min(p.photos.length, 5)}" href="${to(`post/${p.id}`)}">${p.photos.map((src: string, i: number) => `<img src="${esc(src)}" alt="صورة ${i + 1} من ${p.photos.length}" loading="lazy">`).join("")}</a>${note}`;
         if (p.type === "link")
             return `<a class="link" href="${esc(p.url)}" target="_blank" rel="noopener nofollow ugc"><small dir="ltr">${esc(new URL(p.url).hostname.replace(/^www\./, ""))}</small><h2>${esc(p.title)}</h2></a>${note}`;
         if (p.type === "chat")
             return `<div class="chat">${p.title ? `<h2>${esc(p.title)}</h2>` : ""}${p.lines.map((l: Any, i: number) => `<p style="--who:${WHO[l.s % WHO.length]}">${p.lines[i - 1]?.s === l.s ? "" : `<b>${esc(p.speakers[l.s])}</b>`}<span>${esc(l.t)}</span></p>`).join("")}</div>`;
         if (p.type === "quote")
-            return `<a class="text-cover cover quote" ${crescent(p.q.author, p.id)} href="#/post/${p.id}"><blockquote class="${p.q.text.length > 160 ? "long" : ""}">${esc(p.q.text)}</blockquote><cite>${esc(p.q.author)}</cite></a>`;
+            return `<div class="sheet quote" ${sheet(p.q.author)}>${pagesOf.quoteSaid(p.q, p.by === "hilal", to(`post/${p.id}`))}</div>`;
         if (p.type === "book") {
             const b = book(p.slug);
-            return `<a class="field book cover-art" ${crescent("book", b.slug)} href="#/book/${esc(b.slug)}"><img src="${esc(b.cover)}" alt="" loading="lazy"><div><h2>${esc(b.title)}</h2><p class="who">${esc(b.author)}</p><p class="clip">${esc(b.summary)}</p></div></a>${more(p)}`;
+            // The cover twice: blurred behind, it lights the card in the book's own colours.
+            return `<a class="field book" href="${to(`book/${b.slug}`)}">${pagesOf.glow(b, LAZY)}${pagesOf.volume(b, LAZY)}<div><h2>${esc(b.title)}</h2><p class="who">${esc(b.author)}</p><p class="facts">${esc([b.genre, b.year].filter(Boolean).join("، "))}</p><p class="clip">${esc(b.summary)}</p>${p.html ? "" : '<span class="open">اقرأ الملخص</span>'}</div></a>${more(p)}`;
         }
         const s = person(p.slug);
-        return `<a class="field person cover-art" ${crescent("person", s.slug)} href="#/person/${esc(s.slug)}"><img src="${esc(s.image)}" alt="" loading="lazy"><div><h2>${esc(s.name)}</h2><p class="who">${esc(s.years)}</p><p class="clip">${esc(s.summary)}</p></div></a>${more(p)}`;
+        return `<a class="field person" href="${to(`person/${s.slug}`)}"><img src="${esc(s.image)}" alt="" loading="lazy" data-label="${esc(s.name)}"><div><h2>${esc(s.name)}</h2><p class="who">${esc(s.tagline)}</p><p class="facts">${esc([s.years, s.nationality].filter(Boolean).join("، "))}</p><p class="clip">${esc(s.summary)}</p>${p.html ? "" : '<span class="open">اقرأ السيرة</span>'}</div></a>${more(p)}`;
     }
 
     const day = (d: string) => new Date(d).toLocaleDateString("ar", { day: "numeric", month: "long", year: new Date(d).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
     const source = (a: Any) => (a.native ? (a.native === "house" ? HOUSE_LABEL : "من قرّاء الهلال") : !a.host ? "" : a.host.endsWith("substack.com") ? "من \u2068Substack\u2069" : `من \u2068${a.host}\u2069`);
     const nameLink = (p: Any) => {
-        const to = p.curated ? (p.curated.native === "reader" ? "" : `w/${p.curated.writer}`) : p.mine ? "u/me" : p.by === "anon" ? "" : `u/${users[p.by].handle ?? p.by}`;
-        return to ? `<a href="#/${esc(to)}"><b>${esc(byline(p).name)}</b></a>` : `<b>${esc(byline(p).name)}</b>`;
+        const at = p.curated ? (p.curated.native === "reader" ? "" : `w/${p.curated.writer}`) : p.mine ? "u/me" : p.by === "anon" ? "" : `u/${users[p.by].handle ?? p.by}`;
+        return at ? `<a href="${to(at)}"><b>${esc(byline(p).name)}</b></a>` : `<b>${esc(byline(p).name)}</b>`;
     };
     const REVIEW: Record<string, string> = { pending: "بانتظار المراجعة", rejected: "لم يُنشر" };
     /** Why something was sent back, for its writer only. */
@@ -601,8 +703,13 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         const inner = !p.reblog ? content(p)
             : `${p.text ? `<p class="note">${esc(p.text)}</p>` : ""}<div class="nested">${orig ? `<p class="from">${icon("reblog")} ${esc(byline(orig).name)}</p>${content(orig)}` : '<p class="from">المنشور الأصلي لم يعد متاحاً.</p>'}</div>`;
         const info = p.curated ? [source(p.curated), day(p.date), p.curated.minutes && `${p.curated.minutes} د قراءة`] : [p.reblog ? "أعاد النشر" : TYPES[p.type], p.date && day(p.date), p.edited && "معدّل", p.mine && REVIEW[p.review], p.mine && (p.guest ? "نشرته بلا حساب" : p.hidden && "اسمك مخفي عن القرّاء")];
-        return `<article class="post" data-post="${esc(p.id)}">
-            <header>${avatar(byline(p))}<div>${nameLink(p)}<small>${esc(info.filter(Boolean).join("، "))}</small></div>${followBtn(authorId(p))}</header>
+        // The site's own quotes, books and lives need no byline: the card says what it is.
+        const bare = p.by === "hilal" && !p.reblog;
+        const said = p.type === "quote" && !p.reblog;
+        // A book's or a person's colours fill the whole card, buttons included.
+        const field = !p.reblog && (p.type === "book" || p.type === "person") ? `tint ${p.type}-post ${bare ? "bare" : ""}` : "";
+        return `<article class="post ${said ? "sheet" : field}" ${said ? sheet(p.q.author) : ""} data-post="${esc(p.id)}">
+            ${bare ? "" : `<header>${avatar(byline(p))}<div>${nameLink(p)}<small>${esc(info.filter(Boolean).join("، "))}</small></div>${followBtn(authorId(p))}</header>`}
             ${sentBack(p)}${inner}
             <div class="tags">${p.tags.map((t: string) => `<button data-tag="${esc(t)}">#${esc(t.replace(/\s+/g, "_"))}</button>`).join("")}</div>
             <footer>${p.mine ? `${p.reblog ? "" : `<button class="del" data-edit="${esc(p.id)}">تعديل</button>`}<button class="del" data-del="${esc(p.id)}">حذف</button>` : ""}<span class="notes"></span>
@@ -613,6 +720,14 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             </footer></article>`;
     }
 
+    // ---------- installing the app ----------
+    // Same offers as the rest of the site (src/scripts/pwa-install.ts), drawn hidden:
+    // offerInstall() shows them where this browser can install, with the words that fit it.
+    const INSTALL_AFTER = 4;
+    const installCard = (place: "home" | "article") =>
+        `<aside class="install-card" data-install-card="${place}" aria-label="تطبيق الهلال" hidden><img src="/icon-192.png" width="48" height="48" alt=""><div class="install-card-body"><strong class="install-card-title"></strong><span class="install-card-text"></span></div><button type="button" class="install-card-button" data-install-trigger="card"></button></aside>`;
+    const installButton = `<button type="button" class="header-install" id="pwa-install-cta" data-install-trigger="header" hidden>ثبّت التطبيق</button>`;
+
     // ---------- ads ----------
     // Tumblr's rhythm: the first ad after 2 posts, then one every 4, inside a
     // normal post card that says what it is; plus a sticky 300×600 in the rail.
@@ -620,55 +735,45 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     // No "hide" button on purpose: AdSense discourages controls beside an ad.
     const FIRST_AD = 2;
     const AD_EVERY = 4;
-    const AD_MODES: Record<string, string> = { slots: "مساحات", house: "إعلانات الهلال", off: "بدون" };
-    let adMode = DEV ? "slots" : COMMUNITY_AD_SLOT && !EZOIC ? "network" : "house";
-    /** Boxes that had their ad. Redrawing a page isn't a new view: it gets our own banner, not another ad. */
+    const AD_MODES: Record<string, string> = { slots: "مساحات", off: "بدون" };
+    let adMode = DEV ? "slots" : COMMUNITY_AD_SLOT && !EZOIC ? "network" : "off";
+    /** Boxes that had their ad. Redrawing a page isn't a new view, so they are left out of it. */
     const adsAsked = new Set<string>();
-    if (adMode === "network") runAds(document.querySelector(".shell")!, COMMUNITY_AD_SLOT, (key) => adsAsked.add(key), fillEmpty);
-    /** Our own sites, for slots the ad network leaves empty. */
-    const HOUSE = [
-        { t: "كم سؤالاً تجيب عنه اليوم؟", d: "أسئلة ثقافية جديدة كل يوم.", cta: "ابدأ الاختبار", url: "https://quiz.elhellal.com/", hue: 265 },
-        { t: "الكتاب في دقائق", d: "ملخصات عربية لأهم الكتب وأفكارها.", cta: "تصفّح الملخصات", url: "https://books.elhellal.com/", hue: 215 },
-        { t: "جملة تبقى معك", d: "اقتباسات عربية مرتّبة حسب القائل والموضوع.", cta: "اقرأ الاقتباسات", url: "https://quotes.elhellal.com/", hue: 18 },
-    ];
+    if (adMode === "network") runAds(document.querySelector(".shell")!, COMMUNITY_AD_SLOT, (key) => adsAsked.add(key));
     /** Counts the pages opened, so each has ads of its own. */
     let visit = 0;
-    const houseAd = (i: number, size: string) => {
-        const h = HOUSE[i % HOUSE.length]!;
-        return `<a class="slot house cover-art" data-size="${size}" style="--tc-hue:${h.hue}" href="${h.url}" target="_blank" rel="noopener"><b>${h.t}</b><span>${h.d}</span><i>${h.cta}</i></a>`;
+    /**
+     * An ad's place: `wrap` puts its box in its frame. Nothing at all where there is no ad to show.
+     * With `later` it keeps the space but asks for no ad until askLater(): the page is about to be redrawn.
+     */
+    const adBox = (key: string, size: string, wrap: (box: string) => string, later = false) => {
+        if (adMode === "off" || adsAsked.has(`${visit}:${key}`)) return "";
+        return wrap(adMode === "slots" ? `<div class="slot" data-size="${size}"><span dir="ltr">${size.replace("x", " × ")}</span></div>` : `<div class="slot" data-size="${size}" data-${later ? "later" : "ad"}="${esc(`${visit}:${key}`)}"></div>`);
     };
-    /** Google had no ad: one of our sites takes the space, each at most once a page. After that the box goes (CSS). */
-    let filled = { visit: -1, n: 0 };
-    function fillEmpty(box: HTMLElement) {
-        if (filled.visit !== visit) filled = { visit, n: 0 };
-        if (filled.n >= HOUSE.length) return;
-        const label = box.closest(".post.ad, .article-ad, .adsense-slot, .rail-ad")?.querySelector("small, h2");
-        if (label) label.textContent = "إعلان من الهلال";
-        box.outerHTML = houseAd(filled.n++, box.dataset.size!);
-    }
-    const creative = (i: number, size: string) => {
-        if (adMode === "slots") return `<div class="slot" data-size="${size}"><span dir="ltr">${size.replace("x", " × ")}</span></div>`;
-        const key = `${visit}:${i}:${size}`;
-        if (adMode === "network" && !adsAsked.has(key)) return `<div class="slot" data-size="${size}" data-ad="${key}"></div>`;
-        return houseAd(i, size);
-    };
+    const askLater = () =>
+        document.querySelectorAll<HTMLElement>("[data-later]").forEach((box) => {
+            box.dataset.ad = box.dataset.later;
+            delete box.dataset.later;
+        });
+    /** Inside the text of a book's or person's page, once all of the text is there. */
+    const textAd = (place: string) => adBox(place, "336x280", (box) => `<aside class="article-ad" aria-label="إعلان"><small>إعلان</small>${box}</aside>`, !answered.has(`type=${shown}&topic=${encodeURIComponent(route().arg)}`));
     const adCard = (i: number) =>
-        `<aside class="post ad" aria-label="إعلان"><header><small>${adMode === "house" ? "إعلان من الهلال" : "إعلان"}</small></header><div class="ad-box">${creative(i, "336x280")}</div></aside>`;
+        // Another filter or search is another list, with ads of its own.
+        adBox(`${current}:${i}`, "336x280", (box) => `<aside class="post ad" aria-label="إعلان"><header><small>إعلان</small></header><div class="ad-box">${box}</div></aside>`);
     /** Cards from index `from` on; ads keep their rhythm across pages. */
     const withAds = (list: Any[], from: number) =>
         list.slice(from).map((p, k) => {
             const n = from + k + 1 - FIRST_AD;
-            return card(p) + (adMode !== "off" && n >= 0 && n % AD_EVERY === 0 ? adCard(n / AD_EVERY) : "");
+            return card(p) + (shown === "home" && from + k + 1 === INSTALL_AFTER ? installCard("home") : "") + (n >= 0 && n % AD_EVERY === 0 ? adCard(n / AD_EVERY) : "");
         }).join("");
 
     const feed = (list: Any[], empty: string) => (list.length ? list.map(card).join("") : `<p class="empty">${empty}</p>`);
-    const bookTile = (b: Any) => `<a class="tile" href="#/book/${esc(b.slug)}"><img src="${esc(b.cover)}" alt="" loading="lazy"><b>${esc(b.title)}</b><small>${esc(b.author)}</small></a>`;
-    const face = (s: Any) => `<a class="tile face" href="#/person/${esc(s.slug)}"><img src="${esc(s.image)}" alt="" loading="lazy"><b>${esc(s.name)}</b><small>${esc(s.years)}</small></a>`;
+
     const mentions = (kind: string, slug: string) => {
         const list = community().filter((p) => p.html?.includes(`href="#/${kind === "b" ? "book" : "person"}/${esc(slug)}"`));
         // The catalog's articles about this title or name are filled in after render.
         const name = kind === "b" ? book(slug)?.title : person(slug)?.name;
-        return `${list.length ? `<h2>مقالات ذات صلة</h2>${list.map(card).join("")}` : ""}<div id="related" data-q="${esc(name)}"></div>`;
+        return `${list.length ? `<h2>مقالات ذات صلة</h2>${list.map(card).join("")}` : ""}${(kind === "b" ? book(slug) : person(slug))?.articles?.length ? "" : `<div id="related" data-q="${esc(name)}"></div>`}`;
     };
 
     // ---------- the article page ----------
@@ -690,7 +795,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         const image = a ? a.image : p.cover;
         const title = esc(a ? a.title : p.title);
         const topic = a ? a.category : (D.categories.find((c: Any) => c.key === p.category)?.title ?? "من القرّاء");
-        return `<a href="#/post/${esc(p.id)}" class="related-card">
+        return `<a ${postLink(p)} class="related-card">
             <div class="related-cover ${image ? "" : "text-cover"}" ${image ? "" : crescent(topic, p.id)}>${image ? `<img src="${esc(image)}" alt="" class="related-img" loading="lazy">` : `<strong class="text-cover-title">${title}</strong>`}<span class="related-tag">${esc(topic)}</span></div>
             <div class="related-body">${image ? `<strong class="related-title">${title}</strong>` : ""}<span class="related-author">${esc(a && !a.native ? `@${a.writer}` : byline(p).name)}</span></div></a>`;
     };
@@ -698,9 +803,9 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     function beyond(p: Any, got: Any): string {
         const own = p.curated ? [] : community().filter((x) => x.type === "article" && !x.reblog && x.id !== p.id).slice(0, 3);
         const list = [...own, ...got.related].slice(0, 6);
-        const near = (x: Any, cls: string, label: string) => (x ? `<a href="#/post/${esc(x.id)}" class="chrono-link ${cls}"><span class="chrono-label">${label}</span><span class="chrono-title">${esc(x.title)}</span></a>` : "");
+        const near = (x: Any, cls: string, label: string) => (x ? `<a ${postLink(x)} class="chrono-link ${cls}"><span class="chrono-label">${label}</span><span class="chrono-title">${esc(x.title)}</span></a>` : "");
         return `${list.length ? `<section class="related-section"><h2 class="related-heading">مقالات ذات صلة</h2><div class="related-grid">${list.map(relatedCard).join("")}</div></section>` : ""}
-            ${got.sister.length ? `<section class="sister-strip"><h2 class="sister-heading">من عالم الهلال</h2><div class="sister-grid">${got.sister.map((t: Any) => `<a href="${esc(t.url)}" class="sister-card" data-site="${esc(t.site)}" target="_blank" rel="noopener">${t.image ? `<img src="${esc(t.image)}" alt="" class="sister-img" loading="lazy">` : ""}<span class="sister-body"><span class="sister-kind">${esc(t.kind)}</span><strong class="sister-title">${esc(t.title)}</strong><span class="sister-meta">${esc(t.meta)}</span></span></a>`).join("")}</div></section>` : ""}
+            ${got.sister.length ? `<section class="sister-strip"><h2 class="sister-heading">من عالم الهلال</h2><div class="sister-grid">${got.sister.map((t: Any) => `<a href="${esc(t.url)}" class="sister-card" data-site="${esc(t.site)}"${t.url.startsWith("/") ? "" : ' target="_blank" rel="noopener"'}>${t.image ? `<img src="${esc(t.image)}" alt="" class="sister-img" loading="lazy">` : ""}<span class="sister-body"><span class="sister-kind">${esc(t.kind)}</span><strong class="sister-title">${esc(t.title)}</strong><span class="sister-meta">${esc(t.meta)}</span></span></a>`).join("")}</div></section>` : ""}
             ${got.newer || got.older ? `<nav class="chrono-nav" aria-label="مقالات التصنيف حسب التاريخ">${near(got.newer, "chrono-newer", "→ مقالة أحدث")}${near(got.older, "chrono-older", "مقالة أقدم ←")}</nav>` : ""}`;
     }
     async function surround() {
@@ -709,7 +814,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         if (!el || !id || surroundings.has(id)) return;
         const post = posts.get(id);
         const got = await (post.curated ? catalog.full(post.curated.slug) : catalog.around({ id, cat: post.category, tags: post.tags })).catch(() => null);
-        if (!got) return;
+        if (!got) return el.isConnected ? askLater() : undefined;
         add(got.related);
         surroundings.set(id, got);
         // Its summary comes with it, in the middle of the page.
@@ -717,6 +822,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         if (!el.isConnected) return;
         if (got.item) return render();
         el.innerHTML = beyond(posts.get(id), got);
+        askLater();
         document.querySelector("#view .article-keywords")!.innerHTML = keywords(got.tags);
     }
     function articlePage(p: Any): string {
@@ -726,10 +832,10 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         const title = esc(a ? a.title : p.title);
         const image = a ? a.image : p.cover;
         const cat = a ? { key: a.cat, title: a.category } : (D.categories.find((c: Any) => c.key === p.category) ?? { key: "", title: "مقالات القرّاء" });
-        const inCat = (cls: string, text = esc(cat.title)) => `<a href="#/" data-cat="${esc(cat.key)}" class="${cls}">${text}</a>`;
+        const inCat = (cls: string, text = esc(cat.title)) => `<a href="${HOME}" data-cat="${esc(cat.key)}" class="${cls}">${text}</a>`;
         const name = esc(a && !a.native ? `@${a.writer}` : u.name);
-        const to = a ? (a.native === "reader" ? "" : `w/${a.writer}`) : p.mine ? "u/me" : p.by === "anon" ? "" : `u/${u.handle ?? p.by}`;
-        const writer = (cls: string) => (to ? `<a href="#/${esc(to)}" class="${cls}">${name}</a>` : `<span class="${cls}">${name}</span>`);
+        const whose = a ? (a.native === "reader" ? "" : `w/${a.writer}`) : p.mine ? "u/me" : p.by === "anon" ? "" : `u/${u.handle ?? p.by}`;
+        const writer = (cls: string) => (whose ? `<a href="${to(whose)}" class="${cls}">${name}</a>` : `<span class="${cls}">${name}</span>`);
         const follow = followBtn(authorId(p));
         const date = new Date(p.date).toLocaleDateString("ar", { day: "numeric", month: "long", year: "numeric" });
         const minutes = a ? a.minutes : minutesForWords(countWords(excerpt(p.html, Infinity)));
@@ -743,14 +849,14 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         ].filter(Boolean) as string[][];
         const refs = a ? [] : refsIn(p.html);
         const mark = (attr: string, on: boolean | null, label: string) => `<button class="bookmark-btn" data-${attr}="${esc(p.id)}" ${on === null ? "" : `aria-pressed="${on}"`} aria-label="${label}" title="${label}">${icon(attr)}</button>`;
-        // Only the catalog's articles have a public address to share.
-        const link = a ? `https://elhellal.com/articles/${encodeURIComponent(a.slug)}/` : "";
-        const say = encodeURIComponent(`اكتشف "${a?.title}" — مقالة رائعة وجدتها على الهلال! ${link}`);
+        // A reader's article may have no public address to share.
+        const link = pageUrl(p) && `https://elhellal.com${pageUrl(p)}`;
+        const say = encodeURIComponent(`اكتشف "${a ? a.title : p.title}" — مقالة رائعة وجدتها على الهلال! ${link}`);
         const at = encodeURIComponent(link);
-        const out: [string, string][] = a ? [["X", `https://x.com/intent/post?text=${say}`], ["LinkedIn", `https://www.linkedin.com/sharing/share-offsite/?url=${at}`], ["Reddit", `https://www.reddit.com/submit?url=${at}&title=${say}`]] : [];
+        const out: [string, string][] = link ? [["X", `https://x.com/intent/post?text=${say}`], ["LinkedIn", `https://www.linkedin.com/sharing/share-offsite/?url=${at}`], ["Reddit", `https://www.reddit.com/submit?url=${at}&title=${say}`]] : [];
         const row = (k: string, v: string) => `<div class="detail-row"><dt>${k}</dt><dd>${v}</dd></div>`;
         return `<div class="article-page">
-            <nav class="breadcrumb" aria-label="مسار التنقل"><a href="#/">الرئيسية</a><span aria-hidden="true">›</span>${inCat("")}<span aria-hidden="true">›</span><span>${title}</span></nav>
+            <nav class="breadcrumb" aria-label="مسار التنقل"><a href="${HOME}">الرئيسية</a><span aria-hidden="true">›</span>${inCat("")}<span aria-hidden="true">›</span><span>${title}</span></nav>
             <div class="article-layout">
                 <article class="article-card">
                     ${image ? `<div class="article-cover"><img src="${esc(image)}" alt="" class="article-cover-img"><div class="article-cover-tags">${tagsOn("")}</div></div>` : ""}
@@ -763,7 +869,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
                             <p class="community-note">كتب هذا المقالَ أحدُ قرّاء الهلال. لديك ما تقوله؟ <button data-new="article">اكتب مقالك</button></p>`}
                         ${core.length ? `<div class="core-sections">${core.map(([e, h, body]) => `<div class="core-section"><p class="core-label"><span class="core-emoji">${e}</span> ${h}</p>${body}</div>`).join("")}</div>` : ""}
                         ${refs.length ? `<section><h2 class="related-heading">كتب وشخصيات في هذا المقال</h2><div class="grid">${refs.join("")}</div></section>` : ""}
-                        ${adMode === "off" ? "" : `<aside class="article-ad" aria-label="إعلان"><small>إعلان</small>${creative(0, "336x280")}</aside>`}
+                        ${adBox("article", "336x280", (box) => `<aside class="article-ad" aria-label="إعلان"><small>إعلان</small>${box}</aside>`, !got)}
                         <div class="article-cta">${a?.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" class="btn-read">${brand("read")}اقرأ المقال</a>` : ""}${mark("save", saved.has(p.id), "حفظ")}${mark("like", liked.has(p.id), "إعجاب")}${mark("reblog", null, "إعادة نشر")}${a || p.mine ? "" : reportBtn("post", p.id, "bookmark-btn")}
                             ${p.mine ? `<span class="own"><button data-edit="${esc(p.id)}">تعديل</button><button data-del="${esc(p.id)}">حذف</button></span>` : ""}</div>
                         <div class="article-share"><span class="share-label">مشاركة</span><div class="share-buttons">${out.map(([k, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="share-btn" title="${k}" aria-label="شارك على ${k}">${brand(k)}</a>`).join("")}<button class="share-btn" data-copy="${esc(link)}" title="انسخ الرابط" aria-label="انسخ الرابط">${brand("copy")}</button></div></div>
@@ -773,9 +879,10 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
                     <div class="sidebar-card"><p class="sidebar-label">الكاتب</p><div class="author-row">${u.image ? `<img src="${esc(u.image)}" alt="" class="author-avatar">` : `<span class="author-avatar author-avatar-initial cover-art" ${crescent(u.id ?? u.name, "face")}>${esc(u.name.trim()[0])}</span>`}
                         <div>${writer("author-handle")}<span class="author-sub">${a?.native === "house" ? HOUSE_LABEL : a && !a.native ? (a.host.endsWith("substack.com") ? "Substack" : esc(a.host)) : "من قرّاء الهلال"}</span></div>${follow}</div></div>
                     <div class="sidebar-card"><p class="sidebar-label">تفاصيل</p><dl class="detail-list">${row("التصنيف", inCat("detail-link"))}${row("تاريخ النشر", date)}</dl></div>
-                    ${adMode === "off" ? "" : `<div class="adsense-slot"><small>إعلان</small>${creative(1, "300x250")}</div>`}
+                    ${adBox("side", "300x250", (box) => `<div class="adsense-slot"><small>إعلان</small>${box}</div>`, !got)}
                 </aside>
             </div>
+            ${installCard("article")}
             <div id="beyond" data-id="${esc(p.id)}">${got ? beyond(p, got) : ""}</div>
             <div class="page-nav">${inCat("back-link", `العودة إلى ${esc(cat.title)} →`)}</div></div>`;
     }
@@ -784,7 +891,8 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     let tab = "all";
     let filter = "all";
     let cat = "";
-    let query = "";
+    // The search box search engines are told about: /?search=
+    let query = new URLSearchParams(location.search).get("search") ?? "";
     const creators = () =>
         `<div class="create">${createBar()}</div>`;
 
@@ -806,7 +914,14 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         <h1 dir="auto">${esc(u.name)}</h1>${u.handle ? `<p class="handle" dir="ltr">@${esc(u.handle)}</p>` : ""}
         ${u.bio ? `<p class="bio">${esc(u.bio)}</p>` : o.own ? '<button class="hint" data-edit-page>أضف نبذة عنك</button>' : ""}
         ${u.link ? `<a class="site" dir="ltr" href="${esc(u.link)}" target="_blank" rel="noopener nofollow ugc">${esc(u.link.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</a>` : ""}
+        ${social(u)}
         <p class="facts">${o.facts.map((x) => `<span>${esc(x)}</span>`).join("")}</p></header>`;
+    const logo = (k: string) => `<svg width="18" height="18" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="${NETWORKS[k]!.icon}"/></svg>`;
+    /** Their accounts elsewhere, as buttons. */
+    const social = (u: Any) => {
+        const on = Object.entries(u.social ?? {}).filter(([k]) => k in NETWORKS) as [string, string][];
+        return on.length ? `<div class="socials">${on.map(([k, url]) => `<a class="round" href="${esc(url)}" target="_blank" rel="noopener nofollow ugc me" title="${NETWORKS[k]!.name} ${esc(socialName(url))}" aria-label="${NETWORKS[k]!.name} ${esc(socialName(url))}">${logo(k)}</a>`).join("")}</div>` : "";
+    };
     const joined = (u: Any) => (u.joined ? [`انضم في ${new Date(`${u.joined}-02`).toLocaleDateString("ar", { month: "long", year: "numeric" })}`] : []);
     const shareBtn = (u: Any) => `<button class="round" data-share="${esc(u.handle)}" aria-label="انسخ رابط الصفحة" title="انسخ رابط الصفحة">${icon("share")}</button>`;
 
@@ -825,6 +940,9 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
 
     const nameFields = () => `<label class="asked">الاسم بالعربية<input class="line-in" name="name" value="${esc(me.name)}" required minlength="2" maxlength="60" autocomplete="name"></label>
         <label class="asked">اسم المستخدم<input class="line-in" name="handle" dir="ltr" value="${esc(me.handle)}" required maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"><small>حروف إنجليزية صغيرة وأرقام و _ ، ويمكنك تغييره لاحقاً.</small></label>`;
+    /** The ready-made pictures, the current one marked. */
+    const avatarPicker = (now: string) =>
+        `<div class="avatars" role="group" aria-label="صور جاهزة">${Object.entries(AVATARS).map(([k, label]) => `<button type="button" data-avatar="${k}" aria-pressed="${avatarUrl(k) === now}" aria-label="${label}" title="${label}"><img src="${avatarUrl(k)}" alt="" width="56" height="56"></button>`).join("")}</div>`;
     const settings = () => `<div class="account">
         <h2>بريد الدخول</h2><p class="hint">أي بريد منها يفتح حسابك. أضف بريداً ثانياً تحسّباً لفقدان الأول. لا يراه القرّاء.</p>
         <ul>${me.emails.map((x: string) => `<li><span dir="ltr">${esc(x)}</span>${me.emails.length > 1 ? `<button data-drop-email="${esc(x)}">إزالة</button>` : ""}</li>`).join("")}</ul>
@@ -835,17 +953,17 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     /** Writers' pages opened so far: how much of each is loaded. */
     const pages = new Map<string, { total: number; next: number | null; gone?: boolean }>();
     async function openPage(handle: string, before = 0) {
-        const at = location.hash;
+        const at = location.href;
         try {
             const got = await api(`writer/${encodeURIComponent(handle)}${before ? `?before=${before}` : ""}`);
-            users[got.author.id] = { ...got.author, hue: hueOf(got.author.id) };
+            users[got.author.id] = reader(got.author);
             await take(got.posts);
             pages.set(handle, { total: got.total, next: got.next });
         } catch (err) {
             if ((err as Error).message !== "no such writer") return toast("تعذّر التحميل. حاول مرة أخرى.");
             pages.set(handle, { total: 0, next: null, gone: true });
         }
-        if (location.hash === at) render();
+        if (location.href === at) render();
     }
 
     const views: Record<string, (arg: string) => string> = {
@@ -857,8 +975,8 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
                 <div class="finder"><input type="search" id="search" value="${esc(query)}" placeholder="ابحث في مقالات الموقع واقتباساته" aria-label="بحث"><select id="cat" aria-label="التصنيف"><option value="">كل التصنيفات</option>${D.categories.map((c: Any) => `<option value="${esc(c.key)}" ${c.key === cat ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select></div>
                 ${streamBox(openHome())}`;
         },
-        books: () => `<h1>ملخصات الكتب</h1><input class="find" type="search" placeholder="ابحث في ${D.books.length} كتاباً" aria-label="بحث في الكتب"><div class="grid">${D.books.map(bookTile).join("")}</div>`,
-        people: () => `<h1>السير</h1><input class="find" type="search" placeholder="ابحث في ${D.people.length} سيرة" aria-label="بحث في السير"><div class="grid">${D.people.map(face).join("")}</div>`,
+        books: () => pagesOf.booksPage(D.books),
+        people: () => pagesOf.peoplePage(D.people, D.voices),
         saved: () => {
             fetchThen([...saved]);
             return `<h1>المحفوظات</h1>${feed(newest(saved), "احفظ منشوراً ليظهر هنا.")}`;
@@ -876,11 +994,9 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             askFor(query);
             if (!b) return waiting ? LOADING : `<p class="empty">لا يوجد كتاب بهذا العنوان.</p>`;
             openEntry("books", b);
-            return `<article class="page">${bookHero(b, `<button class="main" data-new="book" data-slug="${esc(slug)}">اكتب ملخصك</button>`)}
+            return `<article class="page">${bookHero(b, `<button class="ghost" data-new="book" data-slug="${esc(slug)}">اكتب ملخصك</button>`)}
                 ${b.html ? `${by(posts.get(b.post))}<div class="prose">${b.html}</div></article>${about("book", b, "ملخصات القرّاء")}${mentions("b", slug)}` : `
-                <p class="lead">${esc(b.summary)}</p>
-                ${b.ideas?.length ? `<h2>أهم الأفكار</h2><ul>${b.ideas.map((i: string) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}
-                ${md(b.md ?? "")}</article>
+                ${pagesOf.bookBody(b, textAd)}</article>
                 ${about("book", b, "ملخصات القرّاء")}${mentions("b", slug)}`}`;
         },
         person: (slug) => {
@@ -888,13 +1004,27 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             const query = `type=person&topic=${encodeURIComponent(slug)}`;
             const waiting = !asked.has(query);
             askFor(query);
-            if (!s) return waiting ? LOADING : `<p class="empty">لا توجد سيرة بهذا الاسم.</p>`;
+            const looking = !s && openVoice(slug);
+            if (!s) return waiting || looking ? LOADING : `<p class="empty">لا توجد صفحة بهذا الاسم.</p>`;
             openEntry("people", s);
-            const works = D.books.filter((b: Any) => b.authorSlug === slug);
-            return `<article class="page">${personHero(s, `<button class="main" data-new="person" data-slug="${esc(slug)}">اكتب سيرة</button>`)}
-                ${s.html ? `${by(posts.get(s.post))}<div class="prose">${s.html}</div>` : `<p class="lead">${esc(s.summary)}</p>`}
-                ${works.length ? `<h2>من الأعمال الملخّصة على الهلال</h2><div class="grid">${works.map(bookTile).join("")}</div>` : ""}
-                ${(s.sections ?? []).map((x: Any) => `<h2>${esc(x.title)}</h2>${x.text.split("\n\n").map((t: string) => `<p>${esc(t)}</p>`).join("")}`).join("")}</article>${about("person", s, "سِيَر كتبها القرّاء")}${mentions("p", slug)}`;
+            return `<article class="page">${personHero(s, s.voice ? "" : `<button class="ghost" data-new="person" data-slug="${esc(slug)}">اكتب سيرة</button>`)}
+                ${s.html ? `${by(posts.get(s.post))}<div class="prose">${s.html}</div>` : pagesOf.personBody(s, textAd)}</article>${about("person", s, "سِيَر كتبها القرّاء")}${mentions("p", slug)}`;
+        },
+        said: (arg) => {
+            const [slug = "", book] = arg.split("/");
+            if (saidAt !== arg) [saidAt, saidShown] = [arg, pagesOf.SAID_STEP];
+            const s = person(slug);
+            if (!s) return openVoice(slug) ? LOADING : `<p class="empty">لا توجد صفحة بهذا الاسم.</p>`;
+            if (!s.full && !s.post) {
+                openEntry("people", s);
+                return LOADING;
+            }
+            if (!s.quotes?.length) return `<p class="empty">لا توجد اقتباسات بعد.</p>`;
+            const { all, ready } = allSaid(s);
+            const got = pagesOf.saidOf(s, all, book);
+            if (!got) return `<p class="empty">لا توجد اقتباسات من هذا الكتاب.</p>`;
+            if (!ready && firstSaid?.[0] === arg) got.quotes = firstSaid[1];
+            return pagesOf.saidPage(s, got, saidShown, (place) => adBox(place, "336x280", (box) => `<aside class="article-ad" aria-label="إعلان"><small>إعلان</small>${box}</aside>`));
         },
         post: (id) => {
             const p = posts.get(id);
@@ -905,13 +1035,14 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             }
             if (p.html && !p.reblog && p.type !== "article")
                 return `<article class="page">${p.type === "book" ? bookHero(book(p.slug)) : personHero(person(p.slug))}${by(p)}<div class="prose">${p.html}</div></article>`;
+            if (p.type === "quote" && p.by === "hilal") return `${card(p)}${quoteAround(p)}`;
             if (p.type !== "article" || p.reblog) return card(p);
             return articlePage(p);
         },
         manage: (arg) => {
             const [id = "", key = ""] = arg.split("/");
             // The key leaves the address bar as soon as it is used.
-            history.replaceState(null, "", "#/u/me");
+            history.replaceState(null, "", to("u/me"));
             api("manage", { method: "POST", body: JSON.stringify({ id, key }) })
                 .then(() => refresh())
                 .then(() => toast("هذا المنشور صار بين منشوراتك في هذا المتصفح"))
@@ -919,7 +1050,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             return LOADING;
         },
         u: (id) => {
-            if (id === "hilal") return `${profile(users.hilal, { facts: [] })}<h2>ملخصات الكتب</h2><div class="grid">${siteBooks.slice(0, 12).map(bookTile).join("")}</div><h2>السير</h2><div class="grid">${sitePeople.slice(0, 12).map(face).join("")}</div>`;
+            if (id === "hilal") return `${profile(users.hilal, { facts: [] })}<h2>ملخصات الكتب</h2><div class="grid">${siteBooks.slice(0, 12).map(bookTile).join("")}</div><h2>السير</h2><div class="grid">${sitePeople.slice(0, 12).map(pagesOf.personTile).join("")}</div>`;
             if (id !== "me") {
                 // Your own page by its public address is the readers' view: no unnamed posts in it.
                 const self = !!me && id === me.handle;
@@ -931,7 +1062,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
                 }
                 if (!u || page?.gone) return `<p class="empty">هذه الصفحة غير موجودة.</p>`;
                 const list = community().filter((p) => p.by === key && (!p.mine || p.public));
-                const note = self ? '<p class="as-seen">هكذا يرى القرّاء صفحتك. ما نشرته بدون اسمك أو ما زال ينتظر المراجعة لا يظهر فيها. <a href="#/u/me">ارجع إلى صفحتك</a></p>' : "";
+                const note = self ? `<p class="as-seen">هكذا يرى القرّاء صفحتك. ما نشرته بدون اسمك أو ما زال ينتظر المراجعة لا يظهر فيها. <a href="${to("u/me")}">ارجع إلى صفحتك</a></p>` : "";
                 return `${note}${profile(u, { facts: [count(page?.total ?? list.length, POSTS), count(u.followers ?? 0, FOLLOWERS), ...joined(u)], actions: `${self ? "" : reportBtn("profile", key!, "round")}${shareBtn(u)}${followBtn(key!)}` })}${shelf(list, "لا منشورات بعد.")}${page?.next ? `<p class="empty"><button class="readmore" data-older="${esc(id)}">منشورات أقدم</button></p>` : ""}`;
             }
             const claim = me && loose ? `<div class="claim"><p>${loose === 1 ? "لديك منشور كتبته" : `لديك ${loose} منشورات كتبتها`} من هذا المتصفح بلا حساب. أضفها إلى حسابك لتبقى معك. يبقى اسمك مخفياً عنها.</p><button class="main" data-claim>أضفها إلى حسابي</button></div>` : "";
@@ -946,7 +1077,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
                 liked: () => shelf(newest(liked), "ما يعجبك يظهر هنا. لا يراه غيرك."),
                 account: settings,
             }[part]!();
-            return `${profile(users.me, { own: true, facts: [count(mine().length, POSTS), count(me.followers, FOLLOWERS), ...joined(me)], actions: `${shareBtn(me)}<a class="round" href="#/u/${esc(me.handle)}" aria-label="صفحتك كما يراها القرّاء" title="كما يراها القرّاء">${icon("eye")}</a><button class="main" data-edit-page>عدّل صفحتك</button>` })}
+            return `${profile(users.me, { own: true, facts: [count(mine().length, POSTS), count(me.followers, FOLLOWERS), ...joined(me)], actions: `${shareBtn(me)}<a class="round" href="${to(`u/${me.handle}`)}" aria-label="صفحتك كما يراها القرّاء" title="كما يراها القرّاء">${icon("eye")}</a><button class="main" data-edit-page>عدّل صفحتك</button>` })}
                 ${me.review === "pending" ? '<p class="sent-back">تعديلات صفحتك بانتظار المراجعة. يراها القرّاء بعد قبولها.</p>' : me.review ? `<p class="sent-back">لم تُقبل تعديلات صفحتك. ${me.note ? `ملاحظة المراجع: ${esc(me.note)}` : ""}</p>` : ""}
                 <div class="switch" role="group">${Object.entries(PARTS).map(([k, v]) => `<button data-part="${k}" aria-pressed="${k === part}">${v}</button>`).join("")}</div>${body}`;
         },
@@ -955,14 +1086,33 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     const NAV = [["", "home", "الرئيسية"], ["books", "book", "الكتب"], ["people", "person", "السير"], ["saved", "save", "المحفوظات"], ["u/me", "person", "صفحتي"]];
 
     function route() {
-        const [name = "", ...rest] = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
+        const [name = "", ...rest] = here().split("/");
         return { name: name in views ? name : "home", arg: rest.join("/"), path: [name, ...rest].join("/") };
+    }
+    const HOME_TITLE = document.documentElement.dataset.main || document.title;
+    function titleFor(name: string, arg: string): string {
+        const T = pagesOf.TITLES;
+        if (name === "books" || name === "people") return T[name];
+        if (name === "book" && book(arg)) return T.book(book(arg).title);
+        if (name === "person" && person(arg)) return (person(arg).voice ? T.voice : T.person)(person(arg).name);
+        if (name === "said") {
+            const [slug = "", from] = arg.split("/");
+            const s = person(slug);
+            if (s) return T.said(s.name, s.from?.find((x: Any) => x[0] === from)?.[1]);
+        }
+        const p = name === "post" && posts.get(arg);
+        if (p) return p.type === "quote" ? T.quote(p.q.author) : T.page(p.curated?.title || p.title || (p.type in TYPES && !p.reblog ? `${TYPES[p.type]} من ${byline(p).name}` : byline(p).name));
+        if (name === "u" && arg !== "me") {
+            const u = Object.values(users).find((x: Any) => x.handle === arg) as Any;
+            if (u) return T.page(u.name);
+        }
+        return HOME_TITLE;
     }
     /** Loads what a view lacks, then draws it again if the reader is still there. */
     function fetchThen(ids: string[], always = false) {
-        const at = location.hash;
+        const at = location.href;
         if (ids.every((id) => has(id) || asked.has(id))) return;
-        need(ids).catch(() => false).then((came) => (came || always) && location.hash === at && render());
+        need(ids).catch(() => false).then((came) => (came || always) && location.href === at && render());
     }
     let writers: Any[] = [];
     let shown = "";
@@ -978,17 +1128,17 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         // Its ad stays through redraws of the same page: an ad moved or redrawn is an ad lost.
         if ($("rail").dataset.drawn !== ad) {
             $("rail").dataset.drawn = ad;
-            $("rail").innerHTML = `<div id="picks"></div>${adMode === "off" ? "" : `<div class="rail-ad"><h2>إعلان</h2>${creative(1, "300x600")}</div>`}`;
+            $("rail").innerHTML = `<div id="picks"></div>${adBox("rail", "300x600", (box) => `<div class="rail-ad"><h2>إعلان</h2>${box}</div>`)}`;
         }
-        $("picks").innerHTML = `<h2>كتّاب نرشّحهم لك</h2><ul>${writers.map((w) => `<li>${avatar(byline({ curated: { writer: w.name, avatar: w.image } }))}<a href="#/w/${esc(w.name)}"><b>${esc(w.name)}</b><small>${esc(w.category)}</small></a>${followBtn(`@${w.name}`)}</li>`).join("")}</ul>
-            <h2>من ملخصات الكتب</h2><ul>${picks.map((b: Any) => `<li><img class="mini" src="${esc(b.cover)}" alt="" loading="lazy"><a href="#/book/${esc(b.slug)}"><b>${esc(b.title)}</b><small>${esc(b.author)}</small></a></li>`).join("")}</ul>`;
+        $("picks").innerHTML = `<h2>كتّاب نرشّحهم لك</h2><ul>${writers.map((w) => `<li>${avatar(byline({ curated: { writer: w.name, avatar: w.image } }))}<a href="${to(`w/${w.name}`)}"><b>${esc(w.name)}</b><small>${esc(w.category)}</small></a>${followBtn(`@${w.name}`)}</li>`).join("")}</ul>
+            <h2>من ملخصات الكتب</h2><ul>${picks.map((b: Any) => `<li><img class="mini" src="${esc(b.cover)}" alt="" loading="lazy"><a href="${to(`book/${b.slug}`)}"><b>${esc(b.title)}</b><small>${esc(b.author)}</small></a></li>`).join("")}</ul>`;
     }
     function render() {
         const r = route();
         shown = r.name;
-        const link = ([to, ic, label]: string[]) => `<a href="#/${to}" ${r.path === to ? 'aria-current="page"' : ""}>${icon(ic!)}<span>${label}</span></a>`;
-        $("nav").innerHTML = NAV.map(([to, , label]) => `<a class="sister-site" href="#/${to}" ${r.path === to ? 'aria-current="page"' : ""}>${label}</a>`).join("");
-        $("actions").innerHTML = `${me ? "" : '<button class="signin" data-signin>تسجيل الدخول</button>'}<button class="main write" data-new="article">اكتب</button>`;
+        const link = ([path, ic, label]: string[]) => `<a href="${to(path!)}" ${r.path === path ? 'aria-current="page"' : ""}>${icon(ic!)}<span>${label}</span></a>`;
+        $("nav").innerHTML = NAV.map(([path, , label]) => `<a class="sister-site" href="${to(path!)}" ${r.path === path ? 'aria-current="page"' : ""}>${label}</a>`).join("");
+        $("actions").innerHTML = `${installButton}${me ? "" : '<button class="signin" data-signin>تسجيل الدخول</button>'}<button class="main write" data-new="article">اكتب</button>`;
         $("tabs").innerHTML = `${NAV.slice(0, 2).map(link).join("")}<button data-new="article">${icon("plus")}<span>اكتب</span></button>${[NAV[2]!, NAV[4]!].map(link).join("")}`;
         watcher.disconnect();
         $("view").innerHTML = views[r.name]!(r.arg);
@@ -1000,11 +1150,13 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         related();
         surround();
         rail();
+        document.title = titleFor(r.name, r.arg);
+        offerInstall();
         if (DEV) $("ad-modes").innerHTML = `الإعلانات: ${Object.entries(AD_MODES).map(([k, v]) => `<button data-ads="${k}" aria-pressed="${adMode === k}">${v}</button>`).join("")}`;
         // #/new/photo opens that composer, like tumblr.com/new/photo.
         const [, wanted] = r.path.match(/^new\/(\w+)$/) ?? [];
         if (wanted && wanted in TYPES) {
-            history.replaceState(null, "", "#/");
+            history.replaceState(null, "", HOME);
             compose(wanted);
         }
     }
@@ -1021,7 +1173,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     const form = () => dialog.querySelector("form");
     /** Fields whose words are published. Not searches, addresses, codes, the username, or a note to the reviewer. */
     const arabicField = (el: HTMLElement) =>
-        !!el.closest("#composer, #gate") && !el.closest(".rt-pop") && !el.matches('[type="url"], [type="email"], [type="file"], [type="checkbox"], [name="handle"], [name="link"], [name="code"], [name="note"], [readonly]');
+        !!el.closest("#composer, #gate") && !el.closest(".rt-pop") && !el.matches('[type="url"], [type="email"], [type="file"], [type="checkbox"], [name="handle"], [name="link"], [name="code"], [name="note"], [name^="social."], [readonly]');
     const stash = () => {
         const f = form();
         if (!f || kind === "reblog") return;
@@ -1077,7 +1229,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
                 <div class="thumbs" id="thumbs"></div>
                 <div class="web"><input type="url" id="photo-url" class="line-in" placeholder="أو ألصق رابط صورة" aria-label="رابط الصورة"><button type="button" data-add-url>أضفها</button></div>
                 ${area("اكتب تعليقاً…")}`,
-            quote: `<div class="text-cover cover writing" ${crescent("quote", "writing")}>${area("شيء قاله شخص آخر…", 'required class="say"')}<div class="pair">${input("author", "من قاله؟", 'required class="line-in"')}${input("source", "أين؟ كتاب أو مقال", 'required class="line-in"')}</div></div>`,
+            quote: `<div class="sheet cover writing" ${sheet("quote")}>${area("شيء قاله شخص آخر…", 'required class="say"')}<div class="pair">${input("author", "من قاله؟", 'required class="line-in"')}${input("source", "أين؟ كتاب أو مقال", 'required class="line-in"')}</div></div>`,
             link: `${input("title", "عنوان الرابط", 'required class="headline"')}${input("url", "https://", 'type="url" required dir="ltr" pattern="https?://.+" class="line-in"')}${area("لماذا يستحق القراءة؟")}`,
             chat: `${input("title", "عنوان، إن شئت", 'class="headline"')}<div id="talk"></div>`,
             reblog: area("أضف تعليقاً، إن شئت…"),
@@ -1115,8 +1267,8 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         const year = 'type="number" step="1" max="2100"';
         const head: Record<string, string> = {
             article: `<div class="slot-pic wide" id="cover"></div><textarea name="title" class="headline" rows="1" maxlength="150" placeholder="أضف عنواناً" aria-label="عنوان المقال">${esc(d.f.title)}</textarea><select name="category" class="cat" aria-label="التصنيف"><option value="">بلا تصنيف</option>${D.categories.map((c: Any) => `<option value="${esc(c.key)}" ${c.key === d.f.category ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select>`,
-            book: `<div class="hero book edit cover-art" ${crescent("book", "writing")}><div class="slot-pic" id="cover"></div><div>${field("title", "عنوان الكتاب", 'list="known"', "headline")}${list(D.books.map((b: Any) => b.title))}${field("author", "المؤلف")}<div class="pair">${field("genre", "النوع")}${field("year", "سنة النشر", year)}</div></div></div><p class="known" id="known-note" hidden></p>`,
-            person: `<div class="hero person edit cover-art" ${crescent("person", "writing")}><div class="slot-pic" id="cover"></div><div>${field("name", "اسم الشخصية", 'list="known"', "headline")}${list(D.people.map((s: Any) => s.name))}${field("tagline", "بماذا عُرف؟")}<div class="pair three">${field("born", "سنة الميلاد", year)}${field("died", "سنة الوفاة", year)}${field("nationality", "الجنسية")}</div></div></div><p class="known" id="known-note" hidden></p>`,
+            book: `<div class="hero book edit"><div class="slot-pic" id="cover"></div><div>${field("title", "عنوان الكتاب", 'list="known"', "headline")}${list(D.books.map((b: Any) => b.title))}${field("author", "المؤلف")}<div class="pair">${field("genre", "النوع")}${field("year", "سنة النشر", year)}</div></div></div><p class="known" id="known-note" hidden></p>`,
+            person: `<div class="hero person edit"><div class="slot-pic" id="cover"></div><div>${field("name", "اسم الشخصية", 'list="known"', "headline")}${list(D.people.map((s: Any) => s.name))}${field("tagline", "بماذا عُرف؟")}<div class="pair three">${field("born", "سنة الميلاد", year)}${field("died", "سنة الوفاة", year)}${field("nationality", "الجنسية")}</div></div></div><p class="known" id="known-note" hidden></p>`,
         };
         document.body.append($toast);
         dialog.className = "large";
@@ -1271,7 +1423,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     function tint() {
         const val = (n: string) => (form()!.elements.namedItem(n) as HTMLInputElement).value.trim();
         const said = val("author") && `${val("author")}، ${val("source")}`;
-        dialog.querySelector(".writing")!.setAttribute("style", textCoverStyle(said || "quote", "writing"));
+        dialog.querySelector(".writing")!.setAttribute("style", `--sheet:${hueOf(said || "quote")}`);
     }
     /** Close, what's missing, the name switch and نشر; then the types as tabs. */
     const bar = () => `<div class="bar"><button type="button" class="x" data-close aria-label="إغلاق">${icon("close")}</button><small id="status" role="status"></small>
@@ -1486,7 +1638,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     async function upload(p: Any): Promise<Any> {
         const done = new Map<string, string>();
         const put = async (src: string): Promise<string> => {
-            if (!src || IMAGE_URL.test(src)) return src;
+            if (!src || IMAGE_URL.test(src) || isAvatar(src)) return src;
             if (!done.has(src))
                 done.set(src, (await (src.startsWith("blob:")
                     ? api("image", { method: "POST", body: await lighter(await (await fetch(src)).blob()) })
@@ -1561,7 +1713,11 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         "bad handle": "اسم المستخدم: من 3 إلى 20 حرفاً إنجليزياً صغيراً أو رقماً أو _",
         "handle taken": "اسم المستخدم محجوز. جرّب غيره.",
     };
-    const problem = (err: unknown, other: string) => PROBLEMS[(err as Error).message] ?? other;
+    const problem = (err: unknown, other: string) => {
+        const said = (err as Error).message;
+        const net = NETWORKS[said.match(/^bad social: (\w+)$/)?.[1] ?? ""];
+        return net ? `تأكد من حسابك على ${net.name}: اكتب اسم المستخدم أو ألصق رابط صفحتك.` : (PROBLEMS[said] ?? other);
+    };
     let publishing = false;
     dialog.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -1646,7 +1802,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         tab = filter = "all";
         cat = query = "";
         if (route().name === "home") render();
-        else location.hash = "#/";
+        else go("");
         scrollTo(0, 0);
         gtag("event", "post_send", { kind });
         toast("وصلنا منشورك. يراه القرّاء بعد مراجعته.");
@@ -1822,13 +1978,22 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             );
             gate.querySelector<HTMLElement>("[data-back]")!.addEventListener("click", () => askEmail(sent.email));
         };
-        const askName = () =>
-            draw(`<h2>كيف نسمّيك؟</h2><p>هذا ما يراه القرّاء. يمكنك إخفاء اسمك عن أي منشور.</p>${nameFields()}<div class="bottom">${shut}<button class="main">${o.publish ? "حفظ ونشر" : "حفظ"}</button></div>`, async (f) => {
-                setMe((await api("me", { method: "PUT", body: JSON.stringify(f) })).account);
+        const askName = () => {
+            let image: string = me.image || avatarFor(me.id);
+            draw(`<h2>كيف نسمّيك؟</h2><p>هذا ما يراه القرّاء. يمكنك إخفاء اسمك عن أي منشور.</p>${nameFields()}<div class="asked"><span>اختر صورة لك</span>${avatarPicker(image)}<small>يمكنك رفع صورتك لاحقاً من صفحتك.</small></div><div class="bottom">${shut}<button class="main">${o.publish ? "حفظ ونشر" : "حفظ"}</button></div>`, async (f) => {
+                setMe((await api("me", { method: "PUT", body: JSON.stringify({ ...f, image }) })).account);
                 await refresh();
                 finish(true);
                 toast("حسابك جاهز");
             });
+            const box = gate.querySelector<HTMLElement>(".avatars")!;
+            box.onclick = (e) => {
+                const k = (e.target as Element).closest<HTMLElement>("[data-avatar]")?.dataset.avatar;
+                if (!k) return;
+                image = avatarUrl(k);
+                for (const b of box.querySelectorAll<HTMLElement>("[data-avatar]")) b.setAttribute("aria-pressed", String(b.dataset.avatar === k));
+            };
+        };
         if (me && !me.named) askName();
         else askEmail();
         gate.showModal();
@@ -1868,17 +2033,31 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         gate.className = "wide";
         gate.innerHTML = `<form novalidate class="edit-page" tabindex="-1"><div class="bar"><button type="button" class="x" data-shut aria-label="إغلاق">${icon("close")}</button><b>عدّل صفحتك</b><button class="main">حفظ</button></div>
             <div class="profile"><div class="banner" id="pick-cover"></div><div class="row"><div class="face1" id="pick-image"></div><div class="acts" id="image-acts"></div></div></div>
-            <div class="answers">${nameFields()}
+            <div class="answers"><div class="asked"><span>أو اختر صورة جاهزة</span><div id="ready"></div></div>
+            ${nameFields()}
             <label class="asked"><span>نبذة <small id="left"></small></span><textarea class="line-in" name="bio" rows="1" maxlength="160" placeholder="من أنت، وعمّ تكتب؟">${esc(me.bio)}</textarea></label>
             <label class="asked">رابط<input class="line-in" name="link" dir="ltr" value="${esc(me.link)}" maxlength="200" placeholder="example.com" autocomplete="url" inputmode="url"></label>
+            <div class="asked"><span>حساباتك</span><div class="socials" id="networks"></div><div id="accounts"></div></div>
             <p class="wrong" role="alert"></p></div></form>`;
         const f = gate.querySelector("form")!;
-        const file = (k: string, label: string) => `<label class="pill">${label}<input type="file" accept="image/*" data-pic="${k}"></label>${next[k] ? `<button type="button" class="pill" data-unpic="${k}">إزالة</button>` : ""}`;
+        const file = (k: string, label: string) => `<label class="pill">${label}<input type="file" accept="image/*" data-pic="${k}"></label>${next[k] && !isAvatar(next[k]!) ? `<button type="button" class="pill" data-unpic="${k}">إزالة</button>` : ""}`;
         const draw = () => {
-            const u = { ...users.me, ...next };
+            const u = { ...users.me, ...next, image: next.image || avatarFor(me.id) };
+            $("ready").innerHTML = avatarPicker(u.image!);
             $("pick-cover").innerHTML = `${banner(u)}<div class="over">${file("cover", next.cover ? "غيّر الغلاف" : "أضف غلافاً")}</div>`;
             $("pick-image").innerHTML = face1(u);
-            $("image-acts").innerHTML = file("image", next.image ? "غيّر صورتك" : "أضف صورتك");
+            $("image-acts").innerHTML = file("image", next.image && !isAvatar(next.image) ? "غيّر صورتك" : "ارفع صورتك");
+        };
+        // A button per network; pressing it opens its field.
+        const typed: Record<string, string> = Object.fromEntries(Object.entries(me.social ?? {}).map(([k, url]) => [k, url as string]));
+        const drawNetworks = (focus = "") => {
+            $("networks").innerHTML = Object.keys(NETWORKS).map((k) => `<button type="button" class="round" data-network="${k}" aria-pressed="${k in typed}" aria-label="${NETWORKS[k]!.name}" title="${NETWORKS[k]!.name}">${logo(k)}</button>`).join("");
+            $("accounts").innerHTML = Object.keys(NETWORKS).filter((k) => k in typed).map((k) => `<label class="network">${logo(k)}<input class="line-in" name="social.${k}" dir="ltr" value="${esc(typed[k])}" maxlength="300" placeholder="@username" aria-label="حسابك على ${NETWORKS[k]!.name}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>`).join("");
+            if (focus) (f.elements.namedItem(`social.${focus}`) as HTMLInputElement | null)?.focus();
+        };
+        $("accounts").oninput = (e) => {
+            const el = e.target as HTMLInputElement;
+            typed[el.name.slice(7)] = el.value;
         };
         const bio = f.elements.namedItem("bio") as HTMLTextAreaElement;
         const left = () => ($("left").textContent = bio.value.length > 120 ? `بقي ${160 - bio.value.length}` : "");
@@ -1894,6 +2073,19 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             draw();
         };
         f.onclick = (e) => {
+            const at = (e.target as Element).closest<HTMLElement>("[data-avatar], [data-network]")?.dataset;
+            if (at?.avatar) {
+                next.image = avatarUrl(at.avatar);
+                draw();
+                $("ready").querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+                return;
+            }
+            if (at?.network) {
+                const n = at.network;
+                if (n in typed) delete typed[n];
+                else typed[n] = "";
+                return drawNetworks(n);
+            }
             const k = (e.target as HTMLElement).dataset.unpic;
             if (!k) return;
             next[k] = "";
@@ -1906,8 +2098,13 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             b.disabled = true;
             f.querySelector(".wrong")!.textContent = "";
             try {
+                for (const [k, v] of Object.entries(typed))
+                    if (socialUrl(k, v) === null) {
+                        (f.elements.namedItem(`social.${k}`) as HTMLInputElement).focus();
+                        throw new Error(`bad social: ${k}`);
+                    }
                 const { name, handle, bio, link } = Object.fromEntries(new FormData(f)) as Record<string, string>;
-                await api("me", { method: "PUT", body: JSON.stringify(await upload({ name, handle, bio, link, ...next })) });
+                await api("me", { method: "PUT", body: JSON.stringify(await upload({ name, handle, bio, link, social: typed, ...next })) });
                 await refresh();
                 if (f.isConnected) gate.close();
                 toast(me.review ? "حُفظت. يراها القرّاء بعد مراجعتها." : "حُفظت صفحتك");
@@ -1918,12 +2115,13 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             }
         };
         draw();
+        drawNetworks();
         left();
         gate.showModal();
         f.focus();
     }
     function share(handle: string) {
-        const link = `${HERE}#/u/${handle}`;
+        const link = location.origin + to(`u/${handle}`);
         navigator.clipboard.writeText(link).then(() => toast("نُسخ رابط الصفحة"), () => toast(link));
     }
 
@@ -2072,18 +2270,29 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     const toggle = (set: Set<string>, id: string) => (set.has(id) ? set.delete(id) : set.add(id));
 
     document.addEventListener("click", (e) => {
-        // A category link opens the feed on that category.
-        const c = (e.target as Element).closest<HTMLElement>("a[data-cat]");
-        if (c) {
-            cat = c.dataset.cat!;
-            tab = filter = "all";
-            query = "";
-            homeY = 0;
-            return;
+        const a = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
+        // Links to pages of this version open here; the address changes all the same.
+        if (a && !e.defaultPrevented && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && !a.target && a.origin === location.origin && !/^#[^/]/.test(a.getAttribute("href")!) && !a.closest(".site-links, [contenteditable]")) {
+            const path = a.dataset.post ? `post/${a.dataset.post}` : pathOf(a);
+            if (path !== null && (a.dataset.post || !path.startsWith("post/s:"))) {
+                e.preventDefault();
+                // A category link opens the feed on that category.
+                if (a.dataset.cat) {
+                    cat = a.dataset.cat;
+                    tab = filter = "all";
+                    query = "";
+                    homeY = 0;
+                }
+                return go(path);
+            }
         }
         const b = (e.target as Element).closest("button");
         if (!b) return;
         const d = b.dataset;
+        if (d.moreSaid) {
+            saidShown = Number(d.moreSaid);
+            return render();
+        }
         if (d.new) return compose(d.new, d.slug);
         if ("close" in d) return dialog.close();
         if (d.reblog) {
@@ -2106,7 +2315,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         if (d.share) return share(d.share);
         if (d.report) return report(...(d.report.split(/:(.*)/) as [string, string]));
         if (d.copy !== undefined) {
-            const link = d.copy || HERE + location.hash;
+            const link = d.copy || location.origin + to(here());
             return void navigator.clipboard.writeText(link).then(() => toast("نُسخ الرابط"), () => toast(link));
         }
         if ("addEmail" in d) return void enter({ add: true });
@@ -2144,7 +2353,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             query = d.tag;
             tab = filter = "all";
             cat = "";
-            if (route().name !== "home") return void (location.hash = "#/");
+            if (route().name !== "home") return go("");
             scrollTo(0, 0);
         } else if (d.ads) adMode = d.ads;
         else if (d.part) {
@@ -2176,7 +2385,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
             st.own = st.own.filter((p) => p.id !== id);
         }
         toast("حُذف");
-        if (route().name === "post") location.hash = "#/u/me";
+        if (route().name === "post") go("u/me");
         else render();
     }
     let searchTimer = 0;
@@ -2184,6 +2393,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         const st = openHome();
         scrollTo(0, 0);
         $("stream").innerHTML = withAds(st.items, 0);
+        offerInstall();
         drawEnd(st);
     }
     document.addEventListener("change", (e) => {
@@ -2204,11 +2414,25 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     });
     // Coming back to the feed lands where it was left.
     let homeY = 0;
+    // A cover or portrait that no longer loads is drawn from its name instead.
+    document.addEventListener("error", (e) => {
+        const img = e.target as HTMLImageElement;
+        if (!img.dataset?.label) return;
+        const { label } = img.dataset;
+        delete img.dataset.label;
+        img.src = drawn(label!, !!img.closest(".person, .face, [href^=\"/person/\"]"));
+        img.closest(".field, .hero")?.querySelector(".glow")?.remove();
+    }, true);
     addEventListener("scroll", () => shown === "home" && (homeY = scrollY), { passive: true });
     /** What the test compares with opening an article on the current site. */
     const opened = () => route().name === "post" && gtag("event", "post_open");
     opened();
-    addEventListener("hashchange", () => {
+    let placed = to(here());
+    function moved() {
+        useOwnAddress();
+        // A heading on the same page is not another page.
+        if (to(here()) === placed) return;
+        placed = to(here());
         visit++;
         opened();
         part = "posts";
@@ -2216,9 +2440,37 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         const y = homeY;
         render();
         scrollTo(0, route().name === "home" ? y : 0);
+    }
+    /** Opens a page of this version. */
+    function go(path: string) {
+        const url = new URL(to(path), location.origin);
+        if (url.href === location.href) return scrollTo({ top: 0, behavior: "smooth" });
+        // Before the address changes: that is what makes Analytics count a page.
+        gtag("set", { page_location: url.origin + url.pathname });
+        history.pushState(null, "", url);
+        moved();
+    }
+    // Back and forward, and the "#/book/…" links inside what readers wrote.
+    addEventListener("popstate", () => {
+        useOwnAddress();
+        gtag("set", { page_location: location.origin + location.pathname });
+        moved();
     });
 
-    $("view").innerHTML = LOADING;
+    setupInstall();
+    onInstallPageLoad();
+    // What makes the installed app open offline; the other pages do it in pwa.ts.
+    if (!DEV) addEventListener("load", () => navigator.serviceWorker?.register("/sw.js").catch(() => {}));
+
+    // A page opened by its address arrives drawn (workers/site/src/community.ts), with
+    // what its script would otherwise ask for. It stays until the script is ready.
+    const seed = JSON.parse(document.getElementById("seed")?.textContent || "null");
+    if (seed?.kind === "quote") arounds.set(seed.id, seed.entry);
+    if (seed?.said) firstSaid = seed.said;
+    const seeded = seed && seed.kind !== "quote" && (seed.kind === "book" ? book : person)(seed.entry.slug);
+    if (seeded) Object.assign(seeded, seed.entry, { full: true });
+    else if (seed?.kind === "person") others.set(seed.entry.slug, { ...seed.entry, full: true });
+    if (!$("view").childElementCount) $("view").innerHTML = LOADING;
     refresh().catch(() => {
         render();
         toast("تعذّر تحميل المنشورات");
@@ -2279,10 +2531,17 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     .ad-modes button { padding: 0 6px; }
     .ad-modes [aria-pressed="true"] { color: DarkOrange; }
     .header-actions { gap: 16px; }
+    aside.install-card { width: 100%; max-width: none; margin: 0; border-radius: 12px; background: var(--card); } .article-page aside.install-card { margin-top: 20px; }
     .sister-site[aria-current] { color: var(--ink); font-family: var(--bold); }
 
+    .site-links { max-width: 988px; margin: 0 auto; padding: 24px 20px 100px; border-top: var(--hair); color: var(--soft); font-size: 13px; line-height: 1.7; }
+    .site-links h2 { margin: 0 0 10px; font-size: 14px; color: var(--ink); }
+    .site-links ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 24px; margin: 0 0 24px; padding: 0; list-style: none; }
+    .site-links ul.inline { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+    .site-links a:hover { color: DarkOrange; }
     .shell { display: grid; grid-template-columns: minmax(0, 640px) 300px; justify-content: center; gap: 48px; padding: 28px 20px 80px; }
-    #view { display: grid; gap: 14px; align-content: start; margin: 0; }
+    /* What comes under the page stays out of sight until the page is there. */
+    #view { min-height: 100vh; display: grid; gap: 14px; align-content: start; margin: 0; }
     #view > h2 { margin-top: 18px; }
     #stream, #related { display: grid; gap: 14px; } #stream:empty, #related:empty { display: none; }
     #end:empty { min-height: 1px; }
@@ -2323,15 +2582,60 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     .art:hover h2 { color: #fff; }
     .cover { display: block; padding: 40px 24px 44px; }
     .cover .text-cover-title { font-size: 29px; line-height: 1.3; padding: 0; }
-    .cover.quote { padding: 48px 28px 40px; }
-    .cover blockquote { margin: 0 0 18px; font: 700 30px/1.45 var(--serif); color: #f6f1e8; text-wrap: balance; white-space: pre-line; }
-    .cover blockquote.long { font-size: 23px; }
-    .cover cite { color: var(--tc-accent); font-style: normal; font-size: 14px; }
-    .field { display: grid; grid-template-columns: 112px 1fr; gap: 20px; align-items: center; padding: 24px; }
-    .field img, .hero > img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; box-shadow: 0 8px 24px rgb(0 0 0 / .5); }
+    /* Three kinds that must not be taken for articles. A quote is a sheet of
+       flat colour with dark ink, the whole card of it. */
+    .sheet { --ink: oklch(.25 .055 var(--sheet)); --soft: oklch(.4 .06 var(--sheet)); --rule: oklch(.4 .06 var(--sheet) / .4); background: oklch(.83 .075 var(--sheet)); color: var(--ink); }
+    .quote { display: block; padding: 28px 28px 14px; }
+    .quote::before { content: "\201D"; display: block; height: 50px; font: 700 110px/1 Georgia, "Times New Roman", serif; color: oklch(.58 .13 var(--sheet)); }
+    .quote blockquote { margin: 0 0 20px; font: 700 34px/1.45 var(--serif); text-wrap: pretty; white-space: pre-line; overflow-wrap: anywhere; }
+    .quote blockquote.long { font-size: 25px; line-height: 1.55; }
+    /* In the feed a page-long quote is cut; its own page has all of it. */
+    #stream .quote blockquote.long { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 9; }
+    .quote blockquote.brief { font-size: 44px; line-height: 1.3; }
+    .quote blockquote a:hover, .quote cite a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
+    .quote cite a { padding-block: 8px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+    .quote cite { display: flex; align-items: center; gap: 12px; font-style: normal; font-size: 15px; font-weight: 700; }
+    .quote cite::before { content: ""; width: 28px; height: 2px; background: currentColor; }
+    .post > header + .quote { padding-top: 8px; }
+    .post.sheet :is(header small, .tags button, footer button, .follow-btn) { color: var(--soft); }
+    .post.sheet :is(.tags button, .follow-btn) { border-color: var(--rule); }
+    .post.sheet :is(.tags button, footer button, .follow-btn):hover, .post.sheet footer [aria-pressed="true"] { color: var(--ink); border-color: currentColor; }
+    .post.sheet .del.sure { color: #9b1c1c; }
+    .sheet :focus-visible { outline-color: var(--ink); }
+
+    .field { position: relative; isolation: isolate; display: grid; overflow: hidden; }
+    .field h2 { font: 700 34px/1.2 var(--serif); color: #f6f1e8; }
+    .field .who { margin-top: 4px; color: rgb(255 255 255 / .82); font-size: 15px; }
+    .facts { color: rgb(255 255 255 / .62); font-size: 13px; }
+    .field .clip { margin-top: 12px; color: rgb(255 255 255 / .82); }
+    .open { display: inline-block; margin-top: 12px; font-size: 14px; font-weight: 700; color: DarkOrange; }
+    .field:hover .open { text-decoration: underline; text-underline-offset: 5px; }
+    
+
+    /* In the feed the colours are the card's, under its tags and buttons too. */
+    .post.tint { position: relative; isolation: isolate; overflow: hidden; background: #1b1815; } .post.person-post { background: #1c1c1c; }
+    .post.tint > .field { position: static; isolation: auto; overflow: visible; background: none; }
+    .post.tint :is(.tags button, footer button) { color: rgb(255 255 255 / .72); } .post.tint .tags button { border-color: rgb(255 255 255 / .28); }
+    .post.tint :is(.tags button, footer button):hover, .post.tint footer [aria-pressed="true"] { color: DarkOrange; } .post.tint .del.sure { color: #ff8a8a; }
+    .post.person-post:not(.bare) > .field { position: relative; }
+    .post.person-post.bare > :is(.tags, footer) { margin-inline-start: 232px; }
+
+    /* A book is the object: bound at the right, its pages showing at the left. */
+    .field.book { grid-template-columns: 172px 1fr; gap: 32px; align-items: center; padding: 30px 28px; background: #1b1815; }
+    .glow { position: absolute; z-index: -1; inset: -20%; width: 140%; max-width: none; height: 140%; object-fit: cover; filter: blur(44px) saturate(1.3) brightness(.25); }
+    .volume { position: relative; display: block; border-radius: 2px 4px 4px 2px; box-shadow: -2px 1px 0 #efe8da, -4px 2px 0 #b9b09f, -6px 3px 0 #efe8da, -7px 4px 0 #8d8576, -14px 20px 34px rgb(0 0 0 / .6); }
+    .volume img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: inherit; background: #2a2520; }
+    .volume::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(to left, rgb(255 255 255 / .22), rgb(0 0 0 / .28) 4%, transparent 9%); }
+
+    /* A life is a portrait, down the whole side of the card. */
+    .field.person { grid-template-columns: 232px 1fr; min-height: 300px; background: #1c1c1c; }
+    .field.person > img { position: absolute; inset-block: 0; inset-inline-start: 0; width: 232px; height: 100%; object-fit: cover; object-position: 50% 15%; }
+    .field.person > img[src^="data:"] { object-fit: contain; background: #14211d; }
+    .field.person > div { grid-column: 2; align-self: center; padding: 26px 26px 26px 22px; }
+    .field.person h2 { font-size: 40px; }
+
     .cover-art > img { visibility: visible; }
-    .field.person img, .hero.person > img { aspect-ratio: 4 / 5; }
-    .field h2 { font: 700 27px/1.3 var(--serif); }
+    
     .who { color: var(--soft); font-size: 13px; }
     .clip { display: -webkit-box; margin-top: 8px; overflow: hidden; font-size: 14px; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
     .link { display: block; margin: 0 16px; padding: 2px 0 4px; }
@@ -2357,7 +2661,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     .chat span { grid-column: 2; white-space: pre-line; overflow-wrap: anywhere; }
 
     .nested { margin: 12px 16px 0; padding-bottom: 12px; overflow: hidden; border: var(--hair); border-radius: 8px; }
-    .nested:has(.cover, .field) { padding-bottom: 0; }
+    .nested:has(.cover, .quote, .field) { padding-bottom: 0; }
     .from { display: flex; align-items: center; gap: 8px; padding: 8px 14px; color: var(--soft); font-size: 13px; }
     .from svg { width: 16px; }
     .tags { display: flex; flex-wrap: wrap; gap: 5px; padding: 12px 16px 0; } .tags:empty { display: none; }
@@ -2381,9 +2685,6 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     .slot { display: grid; place-content: center; justify-items: center; gap: 12px; max-width: 100%; text-align: center; background: #1a1a1a; color: rgb(255 255 255 / .35); font-family: var(--monospace); font-size: 12px; }
     .slot[data-size="336x280"] { width: 336px; height: 280px; }
     .slot[data-size="300x600"] { width: 300px; height: 600px; }
-    .slot.house { padding: 24px; color: #f6f1e8; font: 14px/1.7 var(--body-copy); }
-    .house b { font: 700 30px/1.25 var(--serif); text-wrap: balance; }
-    .house i { color: var(--tc-accent); font-style: normal; font-weight: 700; }
 
     .rail { display: flex; flex-direction: column; gap: 12px; } #picks { display: grid; gap: 12px; }
     .rail h2 { padding-bottom: 8px; border-bottom: var(--hair); font-size: 14px; }
@@ -2404,8 +2705,46 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     .page { display: grid; gap: 14px; font-size: 17px; line-height: 1.9; }
     .page h2 { margin-top: 14px; font-size: 21px; }
     .page ul { margin: 0; padding-inline-start: 22px; }
-    .hero { display: grid; grid-template-columns: 150px 1fr; gap: 24px; align-items: center; padding: 28px 24px; border-radius: 12px; line-height: 1.7; font-size: 15px; }
-    .hero h1 { font: 700 38px/1.2 var(--serif); color: #f6f1e8; }
+    /* The cards' own look, larger */
+    .hero { position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: center; border-radius: 12px; background: #1b1815; line-height: 1.7; font-size: 15px; }
+    .hero.book { grid-template-columns: 210px 1fr; gap: 40px; padding: 40px 34px; }
+    .hero.person { grid-template-columns: 264px 1fr; min-height: 340px; background: #1c1c1c; }
+    .hero.person:not(.edit) > img { position: absolute; inset-block: 0; inset-inline-start: 0; width: 264px; height: 100%; object-fit: cover; object-position: 50% 15%; }
+    .hero.person > img[src^="data:"] { object-fit: contain; background: #14211d; }
+    .hero.person:not(.edit) > div { grid-column: 2; padding: 32px 30px 32px 26px; }
+    .hero h1 { font: 700 46px/1.15 var(--serif); color: #f6f1e8; }
+    .hero .who { margin-top: 8px; color: rgb(255 255 255 / .85); font-size: 17px; }
+    .hero .facts { margin-top: 2px; font-size: 14px; }
+    .hero button.ghost { margin-top: 18px; padding: 0 16px; border: 1px solid rgb(255 255 255 / .28); border-radius: 999px; color: #f6f1e8; }
+    .hero button.ghost:hover { border-color: #f6f1e8; }
+    .reading { max-width: 60ch; padding: 10px 4px 0; font-size: 18px; line-height: 1.95; }
+    .reading > * + * { margin-top: 1em; } .reading h2 { margin-top: 1.6em; font: 700 28px/1.35 var(--serif); }
+    .reading .lead { font-size: 20px; color: var(--ink); } .reading li + li { margin-top: .5em; } .reading li::marker { color: DarkOrange; }
+    .further { padding-top: 8px; }
+    .reading h2 small { color: var(--soft); font: 400 15px var(--monospace); } .reading [id] { scroll-margin-top: 16px; }
+    .reading .award { color: #e8c77a; font-size: 16px; }
+    .toc { padding: 12px 18px; border: var(--hair); border-radius: 10px; font-size: 16px; } .toc ol { margin: 10px 0 4px; padding-inline-start: 24px; } .toc a:hover { color: DarkOrange; }
+    .reading summary { cursor: var(--c-pointer); font-weight: 700; } .reading summary:hover { color: DarkOrange; }
+    .about { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 24px; margin-bottom: 0; padding: 16px 0; border-block: var(--hair); font-size: 15px; line-height: 1.6; }
+    .about dt { color: var(--soft); font-size: 13px; } .about dd { margin: 0; }
+    .page .quotes ul { padding: 0; list-style: none; } .reading .quotes li + li { margin-top: 0; }
+    .quotes li a { display: block; padding: 16px 0; border-bottom: var(--hair); font: 700 23px/1.6 var(--serif); white-space: pre-line; overflow-wrap: anywhere; } .quotes li a:hover { color: DarkOrange; }
+    .quotes details { margin-top: 18px; }
+    .crumbs { color: var(--soft); font-size: 13px; } .crumbs a:hover { color: DarkOrange; }
+    .reading p a, .reading li:not(.quotes li) > a { text-decoration: underline; text-decoration-color: DarkOrange; text-decoration-thickness: 1px; text-underline-offset: 5px; } .reading p a:hover { color: DarkOrange; } .reading p a.main { text-decoration: none; color: #000; }
+    .linked, .shelf { margin-top: 22px; } .page :is(.linked, .shelf) h2, .around h2 { margin: 0 0 12px; font: 700 26px/1.35 var(--serif); }
+    .page .linked ul, .around ul { display: grid; margin: 0; padding: 0; list-style: none; }
+    .linked li a { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: var(--hair); line-height: 1.55; font-size: 16px; } .linked li a:hover b { color: DarkOrange; }
+    .linked img { flex: none; width: 80px; height: 60px; object-fit: cover; border-radius: 6px; background: #1a1a1a; } .linked small { display: block; }
+    .around { display: grid; gap: 26px; margin-top: 8px; } .around .linked, .around .shelf { margin: 0; }
+    .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .panel { display: flex; align-items: center; gap: 16px; padding: 14px; border-radius: 12px; background: #1b1815; line-height: 1.55; } .panel:hover b { color: DarkOrange; }
+    .panel img { flex: none; width: 66px; height: 88px; object-fit: cover; object-position: top; border-radius: 6px; background: #2a2520; } .panel b { display: block; font: 700 23px/1.3 var(--serif); color: #f6f1e8; } .panel small { display: block; }
+    .said-head { display: flex; align-items: center; gap: 18px; } .said-head img { flex: none; width: 84px; height: 84px; object-fit: cover; object-position: top; border-radius: 50%; background: #2a2520; } .said-head p { margin: 4px 0 0; } .page .said-head h1 { margin: 0; }
+    .said-links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; } .said-links a { text-decoration: underline; text-decoration-color: DarkOrange; text-underline-offset: 6px; } .said-links a:hover { color: DarkOrange; } .said-links:empty { display: none; }
+    .sources { min-width: 0; } .sources > div { display: flex; overflow-x: auto; scrollbar-width: thin; } .sources > div a { flex: none; white-space: nowrap; }
+    .sources a { display: inline-block; margin: 0 0 8px 8px; padding: 6px 14px; border: var(--hair); border-radius: 99px; font-size: 14px; } .sources a:hover { color: DarkOrange; } .sources summary { margin-bottom: 10px; color: var(--soft); cursor: var(--c-pointer); font-size: 14px; }
+    .quotes li a:has(+ .source) { padding-bottom: 4px; border: 0; } .quotes li a.source { padding: 0 0 14px; color: var(--soft); font: 400 14px/1.6 var(--sans, inherit); }
     .hero .main { margin-top: 14px; }
     .hero a:not(.main):hover { color: DarkOrange; }
 
@@ -2460,6 +2799,11 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     .bio { max-width: 52ch; margin-top: 6px; overflow-wrap: anywhere; }
     .hint { color: var(--soft); font-size: 14px; } button.hint { margin-top: 6px; } button.hint:hover { color: DarkOrange; }
     .site { max-width: 100%; overflow: hidden; color: DarkOrange; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+    .socials { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .socials [aria-pressed="true"] { border-color: DarkOrange; color: DarkOrange; }
+    .network { display: flex; align-items: center; gap: 12px; margin-top: 10px; } .network svg { flex: none; } .network input { flex: 1; }
+    .avatars { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 10px; margin-top: 8px; }
+    .avatars button { border-radius: 50%; } .avatars img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 50%; }
+    .avatars button:hover { box-shadow: 0 0 0 2px #000, 0 0 0 3px var(--soft); } .avatars [aria-pressed="true"] { box-shadow: 0 0 0 2px #000, 0 0 0 4px DarkOrange !important; }
     .facts { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; color: var(--soft); font-size: 13px; }
     .as-seen { padding-bottom: 12px; border-bottom: var(--hair); color: var(--soft); font-size: 13px; } .as-seen a { color: DarkOrange; }
     .as-seen ~ .post .del { display: none; }
@@ -2500,11 +2844,13 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
 
     /* A quote is typed on the cover it is published on */
     .cover.writing { margin: -20px -24px 0; padding: 40px 28px 28px; }
-    dialog .cover.writing .say { min-height: 130px; padding: 0; font: 700 30px/1.45 var(--serif); color: #f6f1e8; field-sizing: content; }
-    .cover.writing ::placeholder { color: rgb(246 241 232 / .38); }
+    dialog .cover.writing .say { min-height: 130px; padding: 0; font: 700 34px/1.45 var(--serif); field-sizing: content; }
+    .cover.writing ::placeholder { color: var(--soft); } .cover.writing input, .cover.writing textarea { caret-color: var(--ink); }
     .cover.writing .pair { margin-top: 14px; }
-    .cover.writing .line-in, .hero.edit .line-in { border-color: rgb(255 255 255 / .16) !important; }
-    .cover.writing .line-in:focus, .hero.edit .line-in:focus { border-color: var(--tc-accent) !important; }
+    .cover.writing .line-in { border-color: var(--rule) !important; }
+    .hero.edit .line-in { border-color: rgb(255 255 255 / .16) !important; }
+    .cover.writing .line-in:focus { border-color: var(--ink) !important; }
+    .hero.edit .line-in:focus { border-color: DarkOrange !important; }
     .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
     .pair.three { grid-template-columns: repeat(3, 1fr); }
 
@@ -2542,7 +2888,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     .slot-pic .url { position: absolute; inset: auto 0 0; display: flex; gap: 10px; padding: 4px 14px; background: #111; }
     .slot-pic .over { position: absolute; top: 10px; inset-inline-end: 10px; display: flex; gap: 6px; }
     .slot-pic .over > * { display: block; padding: 3px 12px; border-radius: 999px; background: rgb(0 0 0 / .65); color: #fff; font-size: 13px; }
-    .hero.edit { grid-template-columns: 140px 1fr; margin-bottom: 18px; }
+    .hero.edit { grid-template-columns: 140px 1fr; gap: 24px; min-height: 0; margin-bottom: 18px; padding: 28px 24px; }
     .hero.edit .slot-pic { width: 140px; aspect-ratio: 2 / 3; border-color: rgb(255 255 255 / .22); border-radius: 4px; }
     .hero.edit.person .slot-pic { aspect-ratio: 4 / 5; }
     .hero.edit > div:last-child { display: grid; gap: 2px; }
@@ -2633,6 +2979,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
     .tabs { display: none; }
     @media (max-width: 1000px) { .shell { grid-template-columns: minmax(0, 640px); } .rail { display: none; } }
     @media (max-width: 780px) {
+        body > .pwa-banner { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
         .site-header-inner { padding: 14px 16px 0; }
         .site-header .header-date, .site-header .sister-sites, .site-header .write { display: none; }
         .site-header .site-header-top { flex-wrap: nowrap; padding-bottom: 12px; }
@@ -2644,9 +2991,14 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         .create { grid-template-columns: repeat(4, 1fr); }
         .create button:nth-child(4) { border-inline-end: 0; } .create button:nth-child(-n + 4) { border-bottom: var(--hair); }
         .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        .hero { grid-template-columns: 104px 1fr; gap: 16px; padding: 20px 16px; } .hero h1 { font-size: 29px; }
-        .field { grid-template-columns: 92px 1fr; gap: 16px; padding: 18px 16px; }
-        .cover blockquote { font-size: 26px; }
+        .hero h1 { font-size: 32px; } .hero .who { font-size: 15px; } .reading { font-size: 17px; } .reading .lead { font-size: 18px; } .reading h2 { font-size: 25px; }
+        .hero.book { grid-template-columns: 124px 1fr; gap: 24px; padding: 26px 18px; }
+        .hero.person { grid-template-columns: 146px 1fr; min-height: 230px; } .hero.person:not(.edit) > img { width: 146px; } .hero.person:not(.edit) > div { padding: 20px 16px; }
+        .field h2 { font-size: 27px; }
+        .field.book { grid-template-columns: 116px 1fr; gap: 22px; padding: 22px 16px; }
+        .field.person { grid-template-columns: 132px 1fr; min-height: 260px; } .field.person > img { width: 132px; } .post.person-post.bare > :is(.tags, footer) { margin-inline-start: 132px; } .field.person h2 { font-size: 29px; }
+        .field.person > div { padding: 18px 16px; }
+        .quote { padding: 22px 20px 10px; } .quote blockquote { font-size: 29px; } .quote blockquote.long { font-size: 23px; } .quote blockquote.brief { font-size: 36px; }
         .chat p, .line { grid-template-columns: 66px 1fr; } .line { grid-template-columns: 66px 1fr 24px; }
         .profile .row { margin-top: -34px; padding-inline-start: 10px; } .face1 { width: 80px; height: 80px; } .edit-page .row { padding-inline: 16px; }
         .switch { overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -1px var(--border-muted); border: 0; } .switch button { margin: 0; }
@@ -2657,7 +3009,7 @@ const data = JSON.stringify({ books, people, categories, house }).replace(/</g, 
         .scroll { padding: 16px; } .cover.writing { margin: -16px -16px 0; padding: 32px 18px 24px; }
         .large .scroll { padding: 16px 16px 24px; }
         .rt-bar { top: -16px; margin-inline: -16px; padding-inline: 12px; } .rt-pop { padding-inline: 16px; }
-        .hero.edit { grid-template-columns: 96px 1fr; } .hero.edit .slot-pic { width: 96px; font-size: 12px; }
+        .hero.edit { grid-template-columns: 96px 1fr; gap: 16px; padding: 20px 16px; } .hero.edit .slot-pic { width: 96px; font-size: 12px; }
         .hero.edit .pair.three { grid-template-columns: 1fr 1fr; }
         dialog .hero.edit .headline { font-size: 26px; }
         .tabs { position: fixed; z-index: 900; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom, 0); border-top: var(--hair); background: rgb(0 0 0 / .86); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }

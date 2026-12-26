@@ -274,6 +274,26 @@ describe('review', () => {
     });
 });
 
+describe('ready-made pictures and social accounts', () => {
+    it('are saved, reviewed and shown; anything else is refused', async () => {
+        const a = new Browser();
+        const me = await a.named('social@example.com', 'social_1');
+        const put = (more: object) => a.q('PUT', 'me', { name: 'كاتب', handle: 'social_1', ...more });
+        const saved = await put({ image: '/avatars/oud.svg', social: { instagram: '@omar.k', x: 'https://twitter.com/omar', tiktok: '' } });
+        expect(saved.account).toMatchObject({ image: '/avatars/oud.svg', social: { x: 'https://x.com/omar', instagram: 'https://www.instagram.com/omar.k' } });
+        await decide('profile', me.id, 'approve');
+        expect((await new Browser().q('GET', 'writer/social_1')).author).toMatchObject({ image: '/avatars/oud.svg', social: { x: 'https://x.com/omar' } });
+        // The same again, in another order, is no change; and saving a name keeps them.
+        expect((await put({ social: { x: 'omar', instagram: 'omar.k' } })).account.review).toBe('');
+        expect((await put({})).account.social.x).toBe('https://x.com/omar');
+        expect((await put({ image: '/avatars/nope.svg' })).error).toBe('bad picture');
+        expect((await put({ cover: '/avatars/oud.svg' })).error).toBe('bad picture');
+        expect((await put({ social: { x: 'https://evil.example/omar' } })).error).toBe('bad social: x');
+        expect((await put({ social: 'x' })).error).toBe('bad social');
+        expect((await put({ social: {} })).account.social).toEqual({});
+    });
+});
+
 describe('pictures', () => {
     it('are private until approved, and gone when nothing shows them', async () => {
         const a = new Browser();

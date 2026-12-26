@@ -126,8 +126,10 @@ export interface Profile {
     link: string;
     image: string;
     cover: string;
+    /** Network (src/lib/socials.ts) → the account's address. */
+    social: Record<string, string>;
 }
-const NO_PROFILE: Profile = { name: '', bio: '', link: '', image: '', cover: '' };
+const NO_PROFILE: Profile = { name: '', bio: '', link: '', image: '', cover: '', social: {} };
 export const profileOf = (json: string | null): Profile => ({ ...NO_PROFILE, ...(json ? JSON.parse(json) : {}) });
 const month = (t: number) => new Date(t).toISOString().slice(0, 7);
 /** What everyone may see: approved details only, and nothing before there are any. */

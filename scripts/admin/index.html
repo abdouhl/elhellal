@@ -1187,6 +1187,30 @@ function defaultMessage(g) {
   return `data: ${parts.length ? parts.join(', ') : 'catalog updates'} (${new Date().toISOString().slice(0, 10)})`;
 }
 
+function newVersionLine(v) {
+  if (!v) return null;
+  return h('div', { class: 'meta', style: 'margin-bottom:12px' },
+    h('span', {}, 'New website: ', h('a', { href: 'https://elhellal.com/new/', target: '_blank', rel: 'noreferrer' }, 'elhellal.com/new ↗')),
+    v.builtAt ? h('span', {}, `last built ${new Date(v.builtAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`)
+      : h('span', { class: v.share ? 'bad' : '' }, 'not in the current build'));
+}
+
+function shareControl(v, running) {
+  if (!v) return null;
+  const n = h('input', { type: 'number', min: 0, max: 100, step: 1, value: v.share, disabled: running, style: 'width:5.5em', 'aria-label': 'Percent of visitors who get the new website' });
+  const save = (value) => (value !== 100 || v.share === 100 || confirm('Make the new website the main one?\n\n• Everyone gets it at elhellal.com, first visits and people who went back included.\n• Search engines get it too, without noindex and with real article links.\n• The test ends. /new/ leads to the home page.\n\nArticle, tag, author and category pages keep their addresses, so pins and posters go on working. A lower number brings the old home page back.\n\nNothing changes on the live site until you publish.')) && act(async () => {
+    const r = await api('/api/publish/share', { share: value });
+    publish.last.newVersion = r.newVersion; await loadGit(); renderPublish();
+  }, `Saved: ${value}%. Publish to put it live.`);
+  return h('div', { style: 'margin-bottom:12px' },
+    h('div', { class: 'toolbar' }, h('span', {}, 'Show the new website to'), n, h('span', {}, '% of visitors'),
+      h('button', { class: 'btn', disabled: running, onclick: () => save(n.value === '' ? null : Number(n.value)) }, 'Save'),
+      [10, 25, 50, 100].map((x) => h('button', { class: 'btn' + (x === v.share ? ' primary' : ''), disabled: running, onclick: () => save(x) }, `${x}%`))),
+    h('div', { class: 'meta' }, v.share === 100
+      ? 'The new website is the main one from the next publish: everyone and search engines get it at elhellal.com. Articles, tags, writers and categories keep their addresses. To go back, pick a lower number and publish.'
+      : 'Goes live with the next publish ("Deploy only" is enough). A first visit and search engines get the current home page; people get the new one from their second visit, unless they chose to go back. 100% makes it the main website for everyone.'));
+}
+
 async function renderPublish() {
   if (!publish.loaded) await publish.poll();
   if (!gitInfo.data && !gitInfo.loading) loadGit().then(() => { if (state.tab === 'publish') renderPublish(); });
@@ -1256,15 +1280,19 @@ async function renderPublish() {
       gitCard,
       h('div', { class: 'card' },
         h('h3', {}, h('span', { class: 'n' }, '2'), 'Put it live'),
-        h('div', { class: 'meta', style: 'margin-bottom:12px' }, 'Builds the site and deploys it to Cloudflare. Catalog edits and imports wait while it runs.'),
+        h('div', { class: 'meta', style: 'margin-bottom:12px' }, 'Builds the site and deploys it to Cloudflare. Catalog edits and imports wait while it runs. A broken upload is tried again, up to 5 times.'),
+        newVersionLine(publish.last?.newVersion),
+        shareControl(publish.last?.newVersion, running),
         h('div', { class: 'toolbar' },
-          step('build+deploy', 'Build & deploy', 'primary big', 'Build, then deploy to Cloudflare if the build succeeds?'),
+          step('everything', 'Publish everything', 'primary big', 'Build, then put it all live: the current site, the new website (/new/) and its server (accounts, posts)?'),
+          step('build+deploy', 'Build & deploy pages only', '', 'Build, then deploy to Cloudflare if the build succeeds? Both versions of the site go live; the new website\'s server stays as it is.'),
           h('button', { class: 'btn danger', disabled: !running, onclick: () => act(() => api('/api/publish/stop', {}), 'Stopping…') }, 'Stop')),
         h('details', {}, h('summary', { class: 'meta' }, 'Single steps'),
           h('div', { class: 'toolbar', style: 'margin-top:8px' },
             step('check', 'Check data'),
             step('build', 'Build only'),
-            step('deploy', 'Deploy only', '', 'Deploy dist/ to Cloudflare with wrangler deploy? The live site changes right away.')),
+            step('deploy', 'Deploy only', '', 'Deploy dist/ to Cloudflare with wrangler deploy? The live site changes right away.'),
+            step('community', 'Deploy new website\'s server', '', 'Apply new database migrations and deploy workers/community (accounts, posts, pictures)? The live site changes right away.')),
           h('div', { class: 'meta' }, 'Check data exits non-zero while any Health issue remains — that does not block the build.')),
       ),
     ),
@@ -1956,7 +1984,7 @@ function communityContent(x, c) {
   const out = [];
   if (x.kind === 'profile') {
     out.push(c.cover ? pic(c.cover, 'width:100%;max-height:180px') : null, c.image ? pic(c.image, 'height:120px') : null,
-      p(c.name, 'font-weight:700;font-size:17px'), h('div', { class: 'meta', dir: 'ltr' }, '@' + c.handle), p(c.bio), c.link ? link(c.link) : null);
+      p(c.name, 'font-weight:700;font-size:17px'), h('div', { class: 'meta', dir: 'ltr' }, '@' + c.handle), p(c.bio), c.link ? link(c.link) : null, ...Object.values(c.social ?? {}).map(link));
     return out;
   }
   if (c.reblog) out.push(h('div', { class: 'meta' }, 'Reposts ', h('code', { dir: 'auto' }, c.reblog)));
@@ -2002,8 +2030,10 @@ async function renderCommunity() {
     const isLive = reported || x.state === 'live' || !!x.live;
     const askNote = (action) => { com.rejecting = { key, action }; com.note = x.note || ''; renderCommunity(); };
     const asking = com.rejecting?.key === key;
+    const isArticle = x.kind === 'post' && c.type === 'article' && !c.reblog;
+    const cats = h('select', { 'aria-label': 'Category on the main site', style: 'max-width:180px' }, h('option', { value: '' }, 'Category…'), stats.categories.map((k) => h('option', { value: k.category, selected: k.category === c.category }, k.title)));
     return h('div', { class: 'card', style: 'display:grid;gap:12px;margin-bottom:14px' },
-      h('div', { class: 'meta', style: 'flex-wrap:wrap', dir: 'auto' }, h('span', { class: 'pill' }, kind), x.live ? h('span', { class: 'pill' }, 'edit of something public') : null, a?.blocked ? h('span', { class: 'pill bad' }, 'blocked') : null, h('span', {}, who), x.hidden && a ? h('span', {}, 'name hidden from readers') : null, h('span', {}, new Date(x.sent).toLocaleString())),
+      h('div', { class: 'meta', style: 'flex-wrap:wrap', dir: 'auto' }, h('span', { class: 'pill' }, kind), x.live ? h('span', { class: 'pill' }, 'edit of something public') : null, a?.blocked ? h('span', { class: 'pill bad' }, 'blocked') : null, h('span', {}, who), x.hidden && a ? h('span', {}, 'name hidden from readers') : null, x.main ? h('a', { href: 'https://elhellal.com/articles/' + encodeURIComponent(x.main.slug) + '/', target: '_blank', rel: 'noreferrer' }, 'on the main site ↗') : null, h('span', {}, new Date(x.sent).toLocaleString())),
       x.reports ? h('div', { style: 'display:grid;gap:4px;padding:10px 12px;border-inline-start:3px solid #ef4444' }, h('b', {}, `${x.reports.length} report${x.reports.length === 1 ? '' : 's'}`),
         x.reports.map((r) => h('div', { class: 'meta' }, h('span', {}, COM_REASONS[r.reason] ?? r.reason), r.note ? h('bdi', { style: 'overflow-wrap:anywhere;color:inherit' }, r.note) : null, h('span', {}, new Date(r.created).toLocaleString())))) : null,
       communityContent(x, c),
@@ -2018,7 +2048,13 @@ async function renderCommunity() {
       : h('div', { class: 'toolbar' },
         com.state === 'blocked' ? h('button', { class: 'btn primary', onclick: () => run(() => api('/api/community/block', { account: a.id, blocked: false }), 'Unblocked') }, 'Unblock') : [
           reported ? h('button', { class: 'btn primary', onclick: () => decide(x, 'dismiss', 'Kept: the reports are gone') }, 'Keep it') : null,
-          x.state !== 'live' && !reported ? h('button', { class: 'btn primary', onclick: () => decide(x, 'approve', 'Approved: readers can see it') }, 'Approve') : null,
+          x.state !== 'live' && !reported ? h('button', { class: 'btn primary', title: isArticle ? 'Readers see it now; its page /articles/… goes live with the next publish' : '', onclick: () => run(() => api('/api/community/decide', { kind: x.kind, id: x.id, rev: x.rev, action: 'approve', note: '', ...(isArticle && cats.value ? { category: cats.value } : {}) }), isArticle ? 'Approved: readers can see it. Its page in /articles/ goes live with the next publish' : 'Approved: readers can see it') }, 'Approve') : null,
+          isArticle && x.state === 'live' && !x.main ? h('button', { class: 'btn', title: 'Its own page, /articles/…, that search engines and pins can link to', onclick: () => {
+            if (!cats.value) return toast('Pick a category first', true);
+            run(() => api('/api/community/main', { id: x.id, category: cats.value }), 'Added to the main site: it goes live with the next publish');
+          } }, 'Add to main site') : null,
+          isArticle && !reported && x.state !== 'rejected' && !x.main ? cats : null,
+          x.main ? h('button', { class: 'btn', onclick: () => { if (confirm('Remove its page from the main site? Links and pins to it stop working with the next publish. The article stays in the new version.')) run(() => api('/api/community/main', { id: x.id, off: true }), 'Removed: gone with the next publish'); } }, 'Remove from main site') : null,
           x.state === 'pending' ? h('button', { class: 'btn', onclick: () => askNote('reject') }, 'Send back…') : null,
           isLive ? h('button', { class: 'btn', onclick: () => askNote('takedown') }, 'Take down…') : null,
           x.kind === 'post' ? h('button', { class: 'btn', onclick: () => { if (confirm('Delete this post for good? Its pictures go too.')) decide(x, 'remove', 'Deleted'); } }, 'Delete') : null,
