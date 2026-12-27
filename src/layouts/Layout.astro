@@ -2,11 +2,14 @@
 import { ViewTransitions } from "astro:transitions";
 import WebSiteSchema from "../components/schema/WebSiteSchema.astro";
 import SearchInput from "../components/SearchInput";
+import SiteFooter from "../components/SiteFooter.astro";
+import { SECTIONS, sectionOf } from "../lib/site-nav";
 import NewsTicker from "../components/NewsTicker.astro";
 import EzoicHead from "../components/EzoicHead.astro";
 import { EZOIC } from "../lib/ads";
 import "@new-ui/foundations";
 
+const section = sectionOf(Astro.url.pathname);
 const headerDate = new Date().toLocaleDateString('ar-SA', {
     weekday: 'long',
     year: 'numeric',
@@ -204,9 +207,6 @@ const CLARITY_ID: string = import.meta.env.PUBLIC_CLARITY_ID ?? "";
                 window.dataLayer.push(arguments);
             }
             gtag("js", new Date());
-            // Which home page this visitor is testing, if any (src/lib/home-test.ts).
-            const side = /(?:^|; )eh_home=\d+\.(old|new)/.exec(document.cookie);
-            if (side) gtag("set", "user_properties", { home_version: side[1] });
 
             gtag("config", "G-MLVB12BM2C");
         </script>
@@ -398,12 +398,8 @@ const CLARITY_ID: string = import.meta.env.PUBLIC_CLARITY_ID ?? "";
                     </div>
                 </div>
 
-                <nav class="sister-sites" aria-label="مواقع الهلال">
-                    <a href="/" class="sister-site is-current">المقالات</a>
-                    <a href="https://quotes.elhellal.com/" class="sister-site">الاقتباسات</a>
-                    <a href="https://books.elhellal.com/" class="sister-site">ملخصات الكتب</a>
-                    <a href="https://biographies.elhellal.com/" class="sister-site">السير الذاتية</a>
-                    <a href="https://quiz.elhellal.com/" class="sister-site">اختبر معلوماتك</a>
+                <nav class="sister-sites" aria-label="أقسام الهلال">
+                    {SECTIONS.map((x) => <a href={x.href} class:list={["sister-site", { "is-current": x.key === section }]} aria-current={x.key === section ? "page" : undefined}>{x.label}</a>)}
                 </nav>
 
                 {showSearch && (
@@ -419,45 +415,8 @@ const CLARITY_ID: string = import.meta.env.PUBLIC_CLARITY_ID ?? "";
         <slot />
 
         <footer class="footer" id="site-footer" aria-label="Site footer">
-            <nav class="footer-nav" aria-label="تذييل الصفحة">
-                <a href="/about/" class="nu-u-link--subtle">حول الموقع</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/write/" class="nu-u-link--subtle">اكتب مقالاً</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/editor/" class="nu-u-link--subtle">المحرر</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/tags/" class="nu-u-link--subtle">الوسوم</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/authors/" class="nu-u-link--subtle">الكتّاب</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="https://quotes.elhellal.com/" class="nu-u-link--subtle">الاقتباسات</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="https://books.elhellal.com/" class="nu-u-link--subtle">ملخصات الكتب</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="https://biographies.elhellal.com/" class="nu-u-link--subtle">السير الذاتية</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="https://quiz.elhellal.com/" class="nu-u-link--subtle">اختبر معلوماتك</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/privacy/" class="nu-u-link--subtle">الخصوصية</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/terms/" class="nu-u-link--subtle">الشروط</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/cookies/" class="nu-u-link--subtle">ملفات الارتباط</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/archive/" class="nu-u-link--subtle">الأرشيف</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/sitemap-index.xml" class="nu-u-link--subtle">خريطة الموقع</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/rss.xml" class="nu-u-link--subtle">RSS</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/notifications/" class="nu-u-link--subtle">الإشعارات</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/me/" class="nu-u-link--subtle">قراءاتي</a>
-                <span class="footer-separator" aria-hidden="true">·</span>
-                <a href="/random/" class="nu-u-link--subtle">مقال عشوائي</a>
-                <span class="footer-separator" aria-hidden="true" hidden>·</span>
-                <a href="/app/" class="nu-u-link--subtle" id="pwa-install-link" data-install-trigger="footer" hidden>تثبيت التطبيق</a>
-            </nav>
+            <SiteFooter />
+            <p class="footer-nav"><a href="/app/" class="nu-u-link--subtle" id="pwa-install-link" data-install-trigger="footer" hidden>تثبيت التطبيق</a></p>
             <p class="footer-copy">
                 ABDERAHMANE HELLAL 2026 ©
                 <a
@@ -474,9 +433,9 @@ const CLARITY_ID: string = import.meta.env.PUBLIC_CLARITY_ID ?? "";
                 <span class="app-sheet-handle" aria-hidden="true"></span>
                 <h2 class="app-sheet-heading">عالم الهلال</h2>
                 <div class="app-sheet-tiles">
-                    <a href="https://quotes.elhellal.com/" class="app-tile" style="--tile: #d97706"><span class="app-tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h5v6H4v-5c0-3 1.5-5 4-6M15 11h5v6h-6v-5c0-3 1.5-5 4-6" /></svg></span><strong>الاقتباسات</strong><small>كلمات تبقى</small></a>
-                    <a href="https://books.elhellal.com/" class="app-tile" style="--tile: #2563eb"><span class="app-tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></svg></span><strong>ملخصات الكتب</strong><small>أفكار الكتب في دقائق</small></a>
-                    <a href="https://biographies.elhellal.com/" class="app-tile" style="--tile: #059669"><span class="app-tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></span><strong>السير الذاتية</strong><small>حياة من غيّروا العالم</small></a>
+                    <a href="/sayings/" class="app-tile" style="--tile: #d97706"><span class="app-tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h5v6H4v-5c0-3 1.5-5 4-6M15 11h5v6h-6v-5c0-3 1.5-5 4-6" /></svg></span><strong>الاقتباسات</strong><small>كلمات تبقى</small></a>
+                    <a href="/books/" class="app-tile" style="--tile: #2563eb"><span class="app-tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></svg></span><strong>ملخصات الكتب</strong><small>أفكار الكتب في دقائق</small></a>
+                    <a href="/people/" class="app-tile" style="--tile: #059669"><span class="app-tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></span><strong>السير الذاتية</strong><small>حياة من غيّروا العالم</small></a>
                     <a href="https://quiz.elhellal.com/" class="app-tile" style="--tile: #7c3aed"><span class="app-tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.6M12 17h.01" /></svg></span><strong>اختبر معلوماتك</strong><small>سؤال كل يوم</small></a>
                 </div>
                 <h2 class="app-sheet-heading">لك</h2>

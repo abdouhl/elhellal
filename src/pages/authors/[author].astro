@@ -15,6 +15,9 @@ import { LISTING_SHELL_SLUG, authorDescription } from "../../lib/listing-page";
 import { shellMarkers } from "../../lib/shell-template";
 import { HOUSE_LABEL, HOUSE_AUTHOR_NOTE } from "../../lib/native";
 import OrganizationSchema from "../../components/schema/OrganizationSchema.astro";
+import { existsSync } from "node:fs";
+import { personaArt } from "../../data/personal-blogs";
+import { readNativePosts } from "../../lib/native-posts";
 
 // This page renders in two modes:
 // - Personal-blog (and dev-only WriteFreely) writers prerender as ordinary
@@ -135,6 +138,11 @@ if (isShell) {
   };
 }
 
+// Made by the admin's Studio (scripts/lib/persona-art.ts).
+const art = v.isHouse && existsSync(`public${personaArt(personal!.screen_name).cover}`) ? personaArt(personal!.screen_name) : undefined;
+
+const onServer = v.isHouse ? readNativePosts().flatMap((p) => p.communityId ?? []) : [];
+
 const breadcrumbs = [
   { name: "الرئيسية", url: "https://elhellal.com" },
   { name: "الكتّاب", url: "https://elhellal.com/authors" },
@@ -179,9 +187,12 @@ const breadcrumbs = [
       <span>{v.authorLabel}</span>
     </nav>
 
+    {art && <img class="author-banner" src={art.cover} width="1500" height="500" alt="" fetchpriority="high" />}
     <header class="author-header" style={v.isPersonal ? `--author-accent:${v.accent}` : ""}>
       <div class="author-header-top">
-        {v.isPersonal ? (
+        {art ? (
+          <img src={art.image} alt="" class="author-avatar-lg" width="88" height="88" />
+        ) : v.isPersonal ? (
           <span class="author-avatar-lg author-avatar-initial" style={`background:${v.accent}`}>
             {v.initial}
           </span>
@@ -244,6 +255,15 @@ const breadcrumbs = [
       moreLabel="كل التصنيفات"
       lessLabel="أقل"
     />
+    {v.isHouse && (
+      <>
+      <section class="works" data-writer={personal!.screen_name} data-here={onServer.join(",")} hidden>
+        <h2>جديد الكاتب</h2>
+        <ul role="list"></ul>
+      </section>
+      <h2 class="works-next" hidden>المقالات</h2>
+      </>
+    )}
     {isShell ? (
       <MasonryFeed client:idle cards={[]} categoryTitles={{}} />
     ) : (
@@ -255,7 +275,58 @@ const breadcrumbs = [
     </div>
   </main>
 
+  <script>
+    // A house writer's quotes, book summaries, lives and pictures are posts on the
+    // community server (published from the admin's Studio), newer than this page.
+    import { COMMUNITY_API } from "../../lib/community-html";
+    import { hrefOf } from "../../lib/community-routes";
+    const box = document.querySelector<HTMLElement>(".works");
+    const KINDS: Record<string, string> = { article: "مقال", quote: "اقتباس", book: "ملخص كتاب", person: "سيرة", photo: "صورة", text: "نص" };
+    const add = (to: Element, tag: string, text = "", cls = "") => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      if (cls) el.className = cls;
+      to.append(el);
+      return el;
+    };
+    if (box) {
+      // Articles this page already lists.
+      const here = new Set((box.dataset.here ?? "").split(","));
+      const got = await fetch(`${COMMUNITY_API}writer/${box.dataset.writer}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const posts = (got?.posts ?? []).filter((p: any) => KINDS[p.type] && !here.has(p.id));
+      for (const p of posts.slice(0, 24)) {
+        const a = add(add(box.querySelector("ul")!, "li"), "a", "", `work work-${p.type}`) as HTMLAnchorElement;
+        a.href = hrefOf((p.type === "book" || p.type === "person") && p.slug ? `${p.type}/${p.slug}` : `post/${p.id}`);
+        if (p.type === "photo") {
+          const img = add(a, "img") as HTMLImageElement;
+          img.src = p.photos[0];
+          img.alt = p.text || "";
+          img.loading = "lazy";
+        }
+        add(a, "small", KINDS[p.type]);
+        const title = p.type === "quote" ? `«${p.q.text}»` : p.entry?.title ?? p.entry?.name ?? p.title ?? (p.text || p.slug?.replace(/-/g, " ") || "");
+        add(a, "strong", title);
+        const by = p.type === "quote" ? p.q.author : p.type === "book" ? p.entry?.author : p.entry?.tagline;
+        if (by) add(a, "span", by);
+      }
+      if (posts.length) box.hidden = document.querySelector<HTMLElement>(".works-next")!.hidden = false;
+    }
+  </script>
+
+  <style is:global>
+    .works[hidden], .works-next[hidden] { display: none; }
+    .works h2, .works-next { margin: 0 0 14px; color: var(--content-primary); font-size: 20px; }
+    .works ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; margin: 0 0 32px; padding: 0; list-style: none; }
+    .work { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 16px; overflow: hidden; border: 0.5px solid var(--border-muted); border-radius: 12px; background: var(--background-secondary); color: var(--content-primary); text-decoration: none; }
+    .work:hover { border-color: DarkOrange; }
+    .work small { color: DarkOrange; font-size: 12px; }
+    .work strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-height: 1.7; }
+    .work span { color: var(--content-secondary); font-size: 13px; }
+    .work img { width: calc(100% + 32px); margin: -16px -16px 4px; aspect-ratio: 4 / 5; object-fit: cover; }
+  </style>
+
   <style>
+    .author-banner { display: block; width: 100%; height: clamp(120px, 20vw, 230px); object-fit: cover; border-radius: 14px; margin-bottom: 12px; background: var(--background-secondary); }
     .author-page {
       padding-bottom: var(--spacing-10);
     }

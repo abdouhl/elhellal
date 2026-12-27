@@ -555,3 +555,110 @@ describe('reports', () => {
         expect((await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(reporter LIKE 'ip:%'), 0) AS ips FROM reports").first<any>())).toEqual({ n: 10, ips: 0 });
     });
 });
+
+describe('the Studio', () => {
+    const post = (extra = {}) => ({ id: newId(), type: 'quote', q: { text: 'العلم في الصغر', author: 'مثل عربي' }, tags: ['علم'], ...extra });
+    const omar = { handle: 'omar', name: 'عمر الحربي', bio: 'كاتب', image: '/personas/omar-face.webp', cover: '/personas/omar.webp' };
+
+    it('needs the admin key', async () => {
+        for (const at of ['page', 'publish', 'retitle', 'upload/omar']) expect((await boss.q('POST', `admin/${at}`, {})).status).toBe(403);
+    });
+
+    it('publishes as a house writer, at once and labelled', async () => {
+        expect((await admin('POST', 'publish', { handle: 'omar', post: post() })).status).toBe(404);
+        expect((await admin('POST', 'page', omar)).author).toMatchObject({ id: 'house-omar', handle: 'omar', house: true });
+        const p = post();
+        expect((await admin('POST', 'publish', { handle: 'omar', post: p })).id).toBe(p.id);
+        expect((await admin('POST', 'publish', { handle: 'omar', post: p })).status).toBe(409);
+        const seen = await new Browser().q('GET', 'writer/omar');
+        expect(seen).toMatchObject({ total: 1, author: { name: 'عمر الحربي', house: true } });
+        expect(seen.posts[0]).toMatchObject({ id: p.id, ai: true, type: 'quote' });
+        // Saving the page again changes it and makes no second account.
+        await admin('POST', 'page', { ...omar, name: 'عمر' });
+        expect((await new Browser().q('GET', 'writer/omar'))).toMatchObject({ total: 1, author: { name: 'عمر' } });
+        expect((await admin('POST', 'page', { ...omar, cover: 'https://evil.example/x.webp' })).status).toBe(400);
+        expect((await admin('POST', 'publish', { handle: 'omar', post: post({ q: { text: 'English words', author: 'مثل' } }) })).status).toBe(400);
+    });
+
+    it('shows its pictures, books and lives to everyone', async () => {
+        await admin('POST', 'page', omar);
+        const { url } = await admin('POST', 'upload/omar', png('studio'));
+        const file = url.split('/').pop();
+        const reader = new Browser();
+        expect((await reader.q('GET', `image/${file}`)).status).toBe(404);
+        expect((await admin('POST', 'publish', { handle: 'omar', post: { id: newId(), type: 'photo', photos: [url], text: 'صورة' } })).status).toBe(200);
+        expect((await reader.q('GET', `image/${file}`)).status).toBe(200);
+        const book = { id: newId(), type: 'book', slug: 'كتاب-جديد', html: '<p>ملخص</p>', entry: { title: 'كتاب جديد', author: 'مؤلف' } };
+        await admin('POST', 'publish', { handle: 'omar', post: book });
+        expect((await reader.q('GET', `posts?type=book&topic=${encodeURIComponent('كتاب-جديد')}`)).posts[0]).toMatchObject({ id: book.id, entry: { title: 'كتاب جديد' } });
+    });
+
+    it('writes on the owner\'s account and on no other reader\'s', async () => {
+        const a = new Browser();
+        const { id } = await a.named('owner@example.com', 'the_owner');
+        await decide('profile', id, 'approve');
+        expect((await admin('POST', 'publish', { handle: 'the_owner', post: post() })).status).toBe(403);
+        expect((await admin('POST', 'page', { ...omar, handle: 'the_owner' })).status).toBe(400);
+        env.OWN_HANDLES = 'the_owner';
+        const p = post();
+        await admin('POST', 'publish', { handle: 'the_owner', post: p });
+        expect(await a.post(p.id)).toMatchObject({ mine: true, public: true, ai: true });
+        // Their own edit waits for review like any other, and keeps the label.
+        await a.q('PUT', `posts/${p.id}`, { ...p, q: { text: 'العلم في الصغر كالنقش', author: 'مثل عربي' } });
+        await decide('post', p.id, 'approve');
+        expect((await new Browser().q('GET', `posts?ids=${p.id}`)).posts[0]).toMatchObject({ ai: true, q: { text: 'العلم في الصغر كالنقش' } });
+        const own = post();
+        await admin('POST', 'publish', { handle: 'the_owner', ai: false, post: own });
+        expect((await new Browser().q('GET', `posts?ids=${own.id}`)).posts[0].ai).toBeUndefined();
+        // Their page: the header picture and bio, and nothing else of it.
+        const { url } = await admin('POST', 'upload/the_owner', png('cover'));
+        expect((await admin('POST', 'page', { handle: 'the_owner', name: 'غيره', bio: 'طالب طب', cover: url })).author).toMatchObject({ name: 'كاتب', bio: 'طالب طب', cover: url });
+        expect((await new Browser().q('GET', `image/${url.split('/').pop()}`)).status).toBe(200);
+        env.OWN_HANDLES = '';
+    });
+
+    it('gives an article a better title, and nobody else\'s', async () => {
+        await admin('POST', 'page', omar);
+        const a = { id: newId(), type: 'article', title: '97% من الناس: ماذا يعني هذا؟', html: '<p>نص المقال</p>' };
+        await admin('POST', 'publish', { handle: 'omar', post: a });
+        expect((await admin('POST', 'retitle', { handle: 'omar', id: a.id, title: 'English title' })).status).toBe(400);
+        expect((await admin('POST', 'retitle', { handle: 'omar', id: newId(), title: 'عنوان جديد' })).status).toBe(404);
+        expect((await admin('POST', 'retitle', { handle: 'omar', id: a.id, title: 'عنوان بسيط' })).status).toBe(200);
+        expect((await new Browser().q('GET', `posts?ids=${a.id}`)).posts[0]).toMatchObject({ title: 'عنوان بسيط', html: '<p>نص المقال</p>', ai: true });
+        const b = new Browser();
+        const { id } = await b.named('other@example.com', 'other_one');
+        await decide('profile', id, 'approve');
+        expect((await admin('POST', 'retitle', { handle: 'other_one', id: a.id, title: 'عنوان بسيط' })).status).toBe(403);
+    });
+
+    it('lets a house article name things in Latin letters, and nothing else', async () => {
+        await admin('POST', 'page', omar);
+        const html = '<p>حزم خبيثة كثيرة ظهرت هذا العام على npm وغيرها من المستودعات</p>';
+        const ok = (p: object) => admin('POST', 'publish', { handle: 'omar', post: { id: newId(), ...p } });
+        expect((await ok({ type: 'article', title: 'حزم npm الخبيثة', html })).status).toBe(200);
+        expect((await ok({ type: 'article', title: 'Bad packages', html })).status).toBe(400);
+        expect((await ok({ type: 'article', title: 'حزم', html: '<p>An English article with كلمة</p>' })).status).toBe(400);
+        expect((await ok({ type: 'text', text: 'حزم npm' })).status).toBe(400);
+    });
+
+    it('keeps the date of an older house article, never a later one', async () => {
+        await admin('POST', 'page', omar);
+        const at = async (date: unknown) => {
+            const p = post();
+            await admin('POST', 'publish', { handle: 'omar', date, post: p });
+            return Date.parse((await new Browser().q('GET', `posts?ids=${p.id}`)).posts[0].date);
+        };
+        const old = Date.UTC(2026, 4, 10, 8);
+        expect(await at(old)).toBe(old);
+        for (const bad of [Date.now() + 1e9, -5, 'x', undefined]) expect(Math.abs((await at(bad)) - Date.now())).toBeLessThan(60_000);
+    });
+
+    it('leaves a reader their handle', async () => {
+        await new Browser().named('layla@example.com', 'layla_x');
+        expect((await admin('POST', 'page', { ...omar, handle: 'layla-x' })).status).toBe(200);
+        const b = new Browser();
+        const { id } = await b.named('sami@example.com', 'samiwriter');
+        await decide('profile', id, 'approve');
+        expect((await admin('POST', 'page', { ...omar, handle: 'samiwriter' })).status).toBe(409);
+    });
+});

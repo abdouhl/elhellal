@@ -17,6 +17,8 @@ export interface Env {
     TURNSTILE_SECRET?: string;
     /** Its public half, handed to the page. */
     TURNSTILE_SITEKEY?: string;
+    /** The site owner's own usernames, comma-separated: the only readers' accounts the admin's Studio may post on (studio.ts). */
+    OWN_HANDLES?: string;
     /** "1" in .dev.vars only: shows the sign-in code instead of emailing it. Ignored off localhost. */
     PREVIEW?: string;
 }
@@ -131,8 +133,10 @@ export interface Profile {
 }
 const NO_PROFILE: Profile = { name: '', bio: '', link: '', image: '', cover: '', social: {} };
 export const profileOf = (json: string | null): Profile => ({ ...NO_PROFILE, ...(json ? JSON.parse(json) : {}) });
+/** What the id of a house writer's account starts with (studio.ts). Readers' ids start with "a". */
+export const HOUSE_ID = 'house-';
 const month = (t: number) => new Date(t).toISOString().slice(0, 7);
 /** What everyone may see: approved details only, and nothing before there are any. */
-export const pub = (a: AccountRow) => (a.live && !a.blocked ? { id: a.id, handle: a.handle, ...profileOf(a.live), joined: month(a.created), followers: a.followers } : null);
+export const pub = (a: AccountRow) => (a.live && !a.blocked ? { id: a.id, handle: a.handle, ...profileOf(a.live), joined: month(a.created), followers: a.followers, ...(a.id.startsWith(HOUSE_ID) ? { house: true } : {}) } : null);
 /** The same as its owner sees it, waiting changes included. */
 export const mineView = (a: AccountRow) => ({ id: a.id, handle: a.next_handle ?? a.handle, ...profileOf(a.draft ?? a.live), joined: month(a.created), followers: a.followers });

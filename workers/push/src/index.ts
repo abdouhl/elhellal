@@ -153,6 +153,7 @@ const EVENTS = new Set([
     'link-clicked',
     'card-clicked',
     'app-clicked',
+    'quiz-app-clicked',
     'app-page',
     'quiz-answered',
     'app-page-quotes',

@@ -22,21 +22,21 @@
  *     page (src/lib/sister-sites.ts), for those sites to link back here.
  *  9. Writes dist/_data/random.json, the pool /random/ draws "مقال عشوائي"
  *     from: summarised articles, a fresh sample each build.
- * 10. With COMMUNITY_DATA=1, writes dist/community-data/, the catalog the
- *     community version browses and searches (scripts/lib/community-data.ts),
- *     and moves the page itself from /tumblr/ to /new/, with a copy for when it
- *     is the site's only home page (scripts/lib/main-home.ts). Its lists become
- *     a hashed file, and the page also the frame of its other pages (/book/*,
- *     /person/*, …), which the Worker fills: .worker-build/community-*.
+ * 10. Makes the home page (src/pages/tumblr.astro) the site's /, with the title
+ *     and meta tags of index.astro (scripts/lib/main-home.ts), and writes
+ *     dist/community-data/, the catalog it browses and searches
+ *     (scripts/lib/community-data.ts). Its lists become a hashed file, and the
+ *     page also the frame of its other pages (/book/*, /person/*, …), which the
+ *     Worker fills: .worker-build/community-*. Needs the sibling repositories
+ *     (books, biographies, quotes) next to this one: without them the build fails.
  */
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Article } from '../src/types/index.ts';
-import { MAIN_HOME, NEW_HOME } from '../src/lib/home-test.ts';
 import { communityShell, mainHome, splitData } from './lib/main-home.ts';
-import { booksPage, peoplePage } from '../src/lib/community-pages.ts';
+import { booksPage, facesOf, peoplePage, quoteSaid, sayingsPage, sheet } from '../src/lib/community-pages.ts';
 import {
     ARTICLE_SHELL_SLUG,
     SHARD_COUNT,
@@ -77,6 +77,8 @@ import { buildAuthorIndex } from '../src/utils/author-index.ts';
 import { personalBlogs } from '../src/data/personal-blogs.ts';
 import { buildPushDigest } from '../src/lib/push-digest.ts';
 import { writeCommunityData } from './lib/community-data.ts';
+import type { QuoteCard } from '../src/lib/community-catalog.ts';
+import { readNativePosts } from '../src/lib/native-posts.ts';
 import { loadSisterIndex } from './lib/sisters.ts';
 import {
     matchSisterLinks,
@@ -511,34 +513,27 @@ async function main() {
     moveShells();
     const buildId = Date.now().toString(36);
     /** Which version of dist/community-data/ the Worker reads, and readers' posts that have an article page. */
-    let community = { v: '', pages: {} as Record<string, string> };
-    // The Worker imports these, so they exist (empty) in a build without the community version too.
-    for (const name of ['shell', 'books', 'people']) fs.writeFileSync(path.join(WORKER_BUILD, `community-${name}.html`), '');
-
     const digest = buildPushDigest(articles.shards.flatMap((shard) => Object.values(shard)), categoryTitles);
     fs.writeFileSync(path.join(DATA_DIR, 'push-digest.json'), JSON.stringify(digest));
     stampServiceWorker(buildId);
     fs.writeFileSync(path.join(DIST, 'sister-links.json'), JSON.stringify({ v: 1, pages: articles.backlinks }));
     fs.writeFileSync(path.join(DATA_DIR, 'random.json'), JSON.stringify(buildRandomPool(articles.shards, buildId)));
 
-    if (process.env.COMMUNITY_DATA === '1') {
-        fs.rmSync(path.join(DIST, NEW_HOME), { recursive: true, force: true });
-        fs.renameSync(path.join(DIST, 'tumblr'), path.join(DIST, NEW_HOME));
-        const page = (dir: string) => path.join(DIST, dir, 'index.html');
-        fs.mkdirSync(path.dirname(page(MAIN_HOME)), { recursive: true });
-        const fresh = splitData(fs.readFileSync(page(NEW_HOME), 'utf8'));
-        fs.writeFileSync(path.join(DIST, fresh.file), fresh.script);
-        fs.writeFileSync(page(NEW_HOME), fresh.html);
-        const main = mainHome(fresh.html, fs.readFileSync(page('/'), 'utf8'));
-        fs.writeFileSync(page(MAIN_HOME), main);
-        const part = (name: string, html: string) => fs.writeFileSync(path.join(WORKER_BUILD, `community-${name}.html`), html);
-        part('shell', communityShell(main));
-        part('books', booksPage(fresh.data.books));
-        part('people', peoplePage(fresh.data.people, fresh.data.voices));
-        const { files, bytes, v } = await writeCommunityData(path.join(DIST, 'community-data'));
-        community = { v, pages: fresh.data.pages };
-        console.log(`✅ Community data: ${files} files, ${(bytes / 1e6).toFixed(0)} MB`);
-    }
+    const page = (dir: string) => path.join(DIST, dir, 'index.html');
+    const fresh = splitData(fs.readFileSync(page('tumblr'), 'utf8'));
+    fs.writeFileSync(path.join(DIST, fresh.file), fresh.script);
+    const main = mainHome(fresh.html, fs.readFileSync(page('/'), 'utf8'));
+    fs.writeFileSync(page('/'), main);
+    fs.rmSync(path.join(DIST, 'tumblr'), { recursive: true });
+    const part = (name: string, html: string) => fs.writeFileSync(path.join(WORKER_BUILD, `community-${name}.html`), html);
+    part('shell', communityShell(main));
+    part('books', booksPage(fresh.data.books));
+    part('people', peoplePage(fresh.data.people, fresh.data.voices));
+    const { files, bytes, v } = await writeCommunityData(path.join(DIST, 'community-data'));
+    const first = JSON.parse(fs.readFileSync(path.join(DIST, 'community-data', 'v', v, 'quotes', '0.json'), 'utf8')) as QuoteCard[];
+    part('sayings', sayingsPage(facesOf(fresh.data.people, fresh.data.voices), first.slice(0, 9).map(([id, text, author, page, book, , at]) => `<article class="post sheet" ${sheet(author)}><div class="sheet quote">${quoteSaid({ text, author, page, book: book ? { title: book, at } : undefined }, true, `/post/q:${id}/`)}</div></article>`).join('')));
+    const community = { v, pages: fresh.data.pages };
+    console.log(`✅ Community data: ${files} files, ${(bytes / 1e6).toFixed(0)} MB`);
     fs.writeFileSync(path.join(WORKER_BUILD, 'meta.json'), JSON.stringify({ buildId, categoryTitles, community }));
 
     // Thin articles are noindex (isThinArticle), so they're left out too.

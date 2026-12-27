@@ -64,6 +64,7 @@ const olderMonth = monthIndex >= 0 ? archive.months[monthIndex + 1] : undefined;
 
 const breadcrumbs = [
   { name: "الرئيسية", url: SITE },
+  { name: "المقالات", url: `${SITE}/articles/` },
   { name: archive.title, url: `${SITE}${categoryHref}` },
   ...(month
     ? [{ name: "الأرشيف", url: `${SITE}${indexHref}` }, { name: month.label }]
@@ -84,6 +85,8 @@ const breadcrumbs = [
   <main id="main-content" class="archive-page">
     <nav class="breadcrumb" aria-label="مسار التنقل">
       <a href="/">الرئيسية</a>
+      <span aria-hidden="true">›</span>
+      <a href="/articles/">المقالات</a>
       <span aria-hidden="true">›</span>
       <a href={categoryHref}>{archive.title}</a>
       <span aria-hidden="true">›</span>

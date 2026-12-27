@@ -42,6 +42,7 @@ export const TITLES = {
     page: (title: string) => `${title} | الهلال`,
     books: 'ملخصات الكتب | الهلال',
     people: 'السير | الهلال',
+    sayings: 'اقتباسات وأقوال | الهلال',
 };
 
 /** The markdown the summaries use: headings, paragraphs, lists, bold. */
@@ -81,7 +82,7 @@ const sectionsOf = (md: string): Section[] =>
 
 /** What pages show of each other. */
 export type Linked = [slug: string, title: string, by: string, image?: string];
-const crumbs = (list: string, name: string, title: string) => `<nav class="crumbs" aria-label="مسار التنقل"><a href="/">الرئيسية</a> › <a href="${hrefOf(list)}">${name}</a> › <span>${esc(title)}</span></nav>`;
+export const crumbs = (list: string, name: string, title: string) => `<nav class="crumbs" aria-label="مسار التنقل"><a href="/">الرئيسية</a> › <a href="/${list}/">${name}</a> › <span>${esc(title)}</span></nav>`;
 const articles = (list: Linked[] | undefined, about: string) =>
     list?.length ? `<section class="linked"><h2>مقالات عن ${esc(about)}</h2><ul>${list.map(([slug, title, by, image]) => `<li><a href="${hrefOf(`post/s:${slug}`)}">${image ? `<img src="${esc(resizeImage(image, 160))}" alt="" loading="lazy" width="80" height="80">` : ''}<span><b>${esc(title)}</b><small>${esc(by)}</small></span></a></li>`).join('')}</ul></section>` : '';
 const shelf = (title: string, list: Any[] | undefined, tile: (x: Any) => string) => (list?.length ? `<section class="shelf"><h2>${title}</h2><div class="grid">${list.map(tile).join('')}</div></section>` : '');
@@ -141,6 +142,12 @@ export const personTile = (s: Any) => `<a class="tile face" href="${hrefOf(`pers
 export const booksPage = (books: Any[]) => `<h1>ملخصات الكتب</h1><input class="find" type="search" placeholder="ابحث في ${books.length} كتاباً" aria-label="بحث في الكتب"><div class="grid">${books.map(bookTile).join('')}</div>`;
 export const peoplePage = (people: Any[], voices: Any[]) => `<h1>السير</h1><input class="find" type="search" placeholder="ابحث عن شخصية" aria-label="بحث في السير"><div class="grid">${people.map(personTile).join('')}</div><h2>أصحاب أشهر الاقتباسات</h2><div class="grid">${voices.map(personTile).join('')}</div>`;
 
+/** الاقتباسات: whose to read, then a stream of all of them (`stream`: its first ones). */
+export const sayingsPage = (faces: Any[], stream: string) =>
+    `<h1>الاقتباسات</h1><div class="faces">${faces.map((s) => `<a href="${hrefOf(`said/${s.slug}`)}"><img src="${esc(s.image)}" alt="" loading="lazy" width="72" height="72" data-label="${esc(s.name)}"><b>${esc(s.name)}</b></a>`).join('')}</div><p><a class="readmore" href="/people/">كل الشخصيات</a></p>${stream}`;
+/** Whose faces: the lists alternate between those with a biography here and those without. */
+export const facesOf = (people: Any[], voices: Any[]) => Array.from({ length: 8 }, (_, i) => [people[i], voices[i]]).flat().filter(Boolean);
+
 /** A quote's sheet of colour: one per person quoted. */
 export const hueOf = (x: string) => [...x].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
 export const sheet = (who: string) => `style="--sheet:${hueOf(who)}"`;
@@ -174,7 +181,7 @@ export function saidPage(who: Any, got: NonNullable<ReturnType<typeof saidOf>>, 
     const line = ([id, text, from]: Said) => `<li>${link(`post/q:${id}`, esc(text))}${!source && from !== undefined && who.from[from] ? link(`${path}/${who.from[from][0]}`, esc(who.from[from][1]), 'source') : ''}</li>`;
     const FEW = 8;
     const from: Source[] = source ? [] : who.from ?? [];
-    return `<article class="page"><nav class="crumbs" aria-label="مسار التنقل"><a href="/">الرئيسية</a> › ${link(`person/${who.slug}`, esc(who.name))} › ${source ? `${link(path, 'الاقتباسات')} › <span>${esc(source[1])}</span>` : '<span>الاقتباسات</span>'}</nav>
+    return `<article class="page"><nav class="crumbs" aria-label="مسار التنقل"><a href="/">الرئيسية</a> › <a href="/sayings/">الاقتباسات</a> › ${link(`person/${who.slug}`, esc(who.name))}${source ? ` › <span>${esc(source[1])}</span>` : ''}</nav>
         <header class="said-head"><img src="${esc(who.image)}" alt="" width="84" height="84" data-label="${esc(who.name)}"><div><h1>${source ? `اقتباسات من ${esc(source[1])}` : `اقتباسات ${esc(who.name)}`}</h1><p class="facts">${source ? `${esc(who.name)}، ` : ''}${countQuotes(total)}</p></div></header>
         <p class="said-links">${source?.[3] ? link(`book/${source[3]}`, 'اقرأ ملخص الكتاب') : ''}${source ? link(path, `كل اقتباسات ${esc(who.name)}`) : ''}${who.voice ? '' : link(`person/${who.slug}`, 'اقرأ السيرة')}</p>
         ${from.length ? `<nav class="sources" aria-label="حسب الكتاب"><div>${from.slice(0, FEW).map(chip).join('')}</div>${from.length > FEW ? `<details><summary>كل الكتب (${from.length})</summary>${from.map(chip).join('')}</details>` : ''}</nav>` : ''}

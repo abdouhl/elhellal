@@ -16,10 +16,12 @@
  * a banner at moments with intent — the first article actually read (20s in
  * view, reading.ts), a second article opened, a third day back, a bookmark,
  * 3+ saved articles on /saved/, going offline or a slow network. In-app
- * browsers get it after a read too: on landing it was ignored. Every step is counted
+ * browsers get it after a read too: on landing it was ignored. On iPhone and iPad the
+ * cards offer the quiz's App Store app instead (src/lib/quiz-app.ts). Every step is counted
  * (/api/push/event) so the admin's App & push tab shows the funnel.
  */
 
+import { offersQuizApp, QUIZ_APP, QUIZ_APP_URL } from '../lib/quiz-app';
 import { getBookmarks } from '../utils/bookmarks';
 import { readInstallState, updateInstallState } from './pwa-store';
 
@@ -408,11 +410,23 @@ export function updateInstallOffers() {
             (link.previousElementSibling as HTMLElement).hidden = !show;
         }
     }
+    const quiz = offersQuizApp({ ios: isIos(), iosVersion: iosVersion(), openedAt: readInstallState().quizAppAt, now: Date.now() });
     for (const card of document.querySelectorAll<HTMLElement>('[data-install-card]')) {
+        const button = card.querySelector<HTMLElement>('.install-card-button')!;
+        card.querySelector('img')!.src = quiz ? QUIZ_APP.icon : '/icon-192.png';
+        card.setAttribute('aria-label', quiz ? QUIZ_APP.name : 'تطبيق الهلال');
+        button.dataset.installTrigger = quiz ? 'quiz' : 'card';
+        if (quiz) {
+            card.querySelector('.install-card-title')!.textContent = QUIZ_APP.title;
+            card.querySelector('.install-card-text')!.textContent = QUIZ_APP.text;
+            button.textContent = QUIZ_APP.button;
+            card.hidden = false;
+            continue;
+        }
         const [title, text] = CARD_TEXT[card.dataset.installCard!] ?? CARD_TEXT.home!;
         card.querySelector('.install-card-title')!.textContent = title;
         card.querySelector('.install-card-text')!.textContent = leave ? PITCH.inapp : text + (isIos() ? ' وتصلك أفضل المقالات بإشعار يومي.' : '');
-        card.querySelector('.install-card-button')!.textContent = leave ? 'افتح في المتصفح' : path === 'prompt' ? 'ثبّت التطبيق' : 'كيف أثبّته؟';
+        button.textContent = leave ? 'افتح في المتصفح' : path === 'prompt' ? 'ثبّت التطبيق' : 'كيف أثبّته؟';
         card.hidden = !show;
     }
 }
@@ -423,6 +437,7 @@ const TRIGGER_EVENTS: Record<string, string> = {
     footer: 'link-clicked',
     card: 'card-clicked',
     app: 'app-clicked',
+    quiz: 'quiz-app-clicked',
 };
 
 export function setupInstall() {
@@ -453,6 +468,11 @@ export function setupInstall() {
         e.preventDefault();
         const event = TRIGGER_EVENTS[trigger.dataset.installTrigger!];
         if (event) trackPwaEvent(event);
+        if (trigger.dataset.installTrigger === 'quiz') {
+            updateInstallState({ quizAppAt: Date.now() });
+            location.href = QUIZ_APP_URL;
+            return;
+        }
         promptInstall();
     });
 }

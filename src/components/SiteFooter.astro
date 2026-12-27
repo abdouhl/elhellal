@@ -1,0 +1,22 @@
+---
+// The foot of every page: the sections and the rest of the site, in columns (src/lib/site-nav.ts).
+import { FOOTER } from "../lib/site-nav";
+---
+
+<nav class="site-foot" aria-label="تذييل الصفحة">
+  {FOOTER.map((c) => (
+    <div>
+      <h2>{c.title}</h2>
+      <ul>{c.links.map(([href, label]) => <li><a href={href}>{label}</a></li>)}</ul>
+    </div>
+  ))}
+</nav>
+
+<style is:global>
+  .site-foot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 24px; max-width: 988px; margin: 0 auto; padding: 28px 20px; text-align: start; }
+  .site-foot h2 { margin: 0 0 8px; color: #fff; font-size: 14px; font-weight: 700; }
+  .site-foot ul { display: block; margin: 0; padding: 0; list-style: none; }
+  .site-foot a { display: inline-block; padding: 5px 0; color: rgb(255 255 255 / .62); font-size: 14px; line-height: 1.6; text-decoration: none; }
+  .site-foot a:hover { color: DarkOrange; }
+  @media (max-width: 640px) { .site-foot { grid-template-columns: repeat(2, 1fr); } }
+</style>

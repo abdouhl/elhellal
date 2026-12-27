@@ -94,9 +94,16 @@ export default function communityDev() {
                         return next();
                     }
                     // Live, the site Worker answers these with the same page, already drawn.
-                    // The home page too, now that the new version is it for everyone; `/?old` is src/pages/index.astro.
-                    if ((at === "/" && !/[?&]old\b/.test(req.url)) || /^\/((book|person|post|u)\/[^/]+|person\/[^/]+\/quotes(\/[^/]+)?|books|people)\/?$/.test(at)) {
+                    if (at === "/" || /^\/((book|person|post|u)\/[^/]+|person\/[^/]+\/quotes(\/[^/]+)?|books|people|sayings)\/?$/.test(at)) {
                         req.url = "/tumblr/";
+                        return next();
+                    }
+                    // A reader's page: a name under /authors/ that no writer of the catalog or the house has.
+                    const name = at.match(/^\/authors\/([^/]+)\/?$/)?.[1];
+                    if (name) {
+                        const { getAuthorSlugSet } = await server.ssrLoadModule("/src/utils/authors.ts");
+                        const { personalBlogs } = await server.ssrLoadModule("/src/data/personal-blogs.ts");
+                        if (!getAuthorSlugSet().has(name) && !personalBlogs[name]) req.url = "/tumblr/";
                         return next();
                     }
                     const api = at.startsWith(COMMUNITY);

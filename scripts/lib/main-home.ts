@@ -1,9 +1,6 @@
 /**
- * The community version as the site's only home page: what everyone gets at `/`,
- * search engines included, once the admin's Publish tab says 100%. Every build
- * writes it to MAIN_HOME next to the test's copy (NEW_HOME), so the switch only
- * takes a deploy. It is the same page, minus what hides it from search engines
- * and speaks of a test, plus what the old home page says about the site.
+ * The home page: src/pages/tumblr.astro, minus what hides the local preview from
+ * search engines, plus what src/pages/index.astro says about the site.
  */
 import { createHash } from 'node:crypto';
 import { SHELL_HEAD, SHELL_VIEW } from '../../src/lib/community-shell';
@@ -23,7 +20,7 @@ export function mainHome(fresh: string, old: string): string {
     const links = [...head.matchAll(/<link\s[^>]*>/g)].map((m) => m[0]).filter((l) => /rel="(sitemap|alternate|apple-touch-startup-image)"/.test(l));
     // Who the site is. Not the list of articles: its links are in the page.
     const facts = [...old.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].filter((m) => ['WebSite', 'Organization'].includes(JSON.parse(m[1]!)['@type'])).map((m) => m[0]);
-    if (!title || !metas.length || !facts.length) throw new Error("main-home: the old home page's title, meta tags or structured data are missing");
+    if (!title || !metas.length || !facts.length) throw new Error("main-home: index.astro's title, meta tags or structured data are missing");
 
     let html = fresh;
     html = cut(html, /<meta name="robots"[^>]*>/, 'the robots tag');
@@ -31,7 +28,6 @@ export function mainHome(fresh: string, old: string): string {
     html = cut(html, /<meta name="referrer"[^>]*>/, 'the referrer tag');
     html = cut(html, /<meta name="description"[^>]*>/, 'the description');
     html = cut(html, /<title>[\s\S]*?<\/title>/, 'the title');
-    html = cut(html, /<p class="notice">[\s\S]*?<\/p>/, 'the test notice');
     html = html.replace(/<html/, () => `<html data-main="${title}"`).replace('</head>', () => `<title>${title}</title>${metas.join('')}${links.join('')}${facts.join('')}</head>`);
     if (/noindex/.test(html.slice(0, html.indexOf('</head>')))) throw new Error('main-home: the page still says noindex');
     return html;

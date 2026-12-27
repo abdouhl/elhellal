@@ -3,15 +3,16 @@
  * it a page is a short path like "book/<slug>"; this turns one into the address
  * people and search engines see, and back.
  *
- *   book/<slug>, person/<slug>, post/<id>, u/<handle>   /<same>/   drawn by the site Worker (workers/site/src/community.ts)
+ *   book/<slug>, person/<slug>, post/<id>   /<same>/   drawn by the site Worker (workers/site/src/community.ts)
  *   said/<person>[/<book>]                              /person/<person>/quotes/[<book>/]   everything they said, or from one book
- *   books, people                                       /<same>/
+ *   u/<handle>                                          /authors/<handle>/   readers who write here have a page like every other writer
+ *   books, people, sayings                                  /<same>/
  *   post/s:<slug>, w/<writer>                           /articles/<slug>/, /authors/<writer>/   the site's own pages
  *   anything else (saved, u/me, manage/<id>/<key>)      <home>#/<path>   private: what follows a # is never sent to a server
  *
  * Every page once lived behind "#/", so those links still open.
  */
-export const COMMUNITY_PAGE = /^\/(?:(book|person|post|u)\/([^/]+)|(books|people)|person\/([^/]+)\/quotes(?:\/([^/]+))?)\/?$/;
+export const COMMUNITY_PAGE = /^\/(?:(book|person|post|u)\/([^/]+)|(books|people|sayings)|person\/([^/]+)\/quotes(?:\/([^/]+))?)\/?$/;
 const HOMES = new Set(['/', '/new/', '/_main/', '/tumblr/', '/tumblr']);
 
 const decode = (s: string) => {
@@ -34,8 +35,8 @@ export function hrefOf(path: string, home = '/'): string {
         const [who, ...book] = arg.split('/');
         return `/person/${encode(who!)}/quotes/${book.length ? `${encode(book.join('/'))}/` : ''}`;
     }
-    if (name === 'w' && arg) return `/authors/${encode(arg)}/`;
-    if ((path === 'books' || path === 'people') || (arg && arg !== 'me' && ['book', 'person', 'post', 'u'].includes(name))) return `/${name}/${arg ? `${encode(arg)}/` : ''}`;
+    if ((name === 'w' && arg) || (name === 'u' && arg && arg !== 'me')) return `/authors/${encode(arg)}/`;
+    if (['books', 'people', 'sayings'].includes(path) || (arg && ['book', 'person', 'post'].includes(name))) return `/${name}/${arg ? `${encode(arg)}/` : ''}`;
     return `${home}#/${path}`;
 }
 

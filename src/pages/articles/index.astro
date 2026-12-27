@@ -1,0 +1,71 @@
+---
+// المقالات: every category under its theme (src/lib/site-nav.ts), and the other ways into the articles.
+import Layout from "../../layouts/Layout.astro";
+import BreadcrumbSchema from "../../components/schema/BreadcrumbSchema.astro";
+import { loadArticles } from "../../lib/articles-data";
+import { getFeeds } from "../../lib/feed-data";
+import { byTheme } from "../../lib/site-nav";
+
+const all = loadArticles().articles.map((c) => ({ key: c.category, title: c.title, n: c.content.length })).filter((c) => c.n);
+const themes = byTheme(all);
+const total = all.reduce((n, c) => n + c.n, 0);
+const count = (n: number) => n.toLocaleString("en");
+const feeds = await getFeeds();
+const newest = feeds.get("all")!.newest.slice(0, 10);
+const own = feeds.get("native")!.newest.slice(0, 5);
+const ways = [
+  ["/today/", "ورد اليوم", "خمسة مقالات مختارة"],
+  ["/random/", "مقال عشوائي", "دع الصدفة تختار لك"],
+  ["/tags/", "الوسوم", "مواضيع أدق من التصنيفات"],
+  ["/archive/", "الأرشيف", "كل المقالات حسب الشهر"],
+];
+---
+
+<Layout
+  site="الهلال"
+  title="الهلال"
+  tagline="دليل منتقى لأفضل المقالات العربية على الإنترنت"
+  pageTitle="المقالات العربية حسب الموضوع | الهلال"
+  pageDescription={`${count(total)} مقالاً عربياً منتقى في ${all.length} تصنيفاً: علم النفس والفلسفة والأدب والدين والأعمال والتقنية والصحة وغيرها.`}
+  canonicalUrl="https://elhellal.com/articles/"
+>
+  <BreadcrumbSchema items={[{ name: "الرئيسية", url: "https://elhellal.com" }, { name: "المقالات" }]} />
+  <main id="main-content" class="hub">
+    <nav class="breadcrumb" aria-label="مسار التنقل"><a href="/">الرئيسية</a><span aria-hidden="true">›</span><span>المقالات</span></nav>
+    <h1>المقالات</h1>
+    <p class="hub-lead">{count(total)} مقالاً في {all.length} تصنيفاً. اختر موضوعاً، أو ابدأ من هنا:</p>
+    <ul class="hub-ways">{ways.map(([href, title, note]) => <li><a href={href}><b>{title}</b><span>{note}</span></a></li>)}</ul>
+    {themes.map((t) => (
+      <section>
+        <h2>{t.title}</h2>
+        <ul class="hub-cats">{t.items.map((c) => <li><a href={`/${c.key}/`}><b>{c.title}</b><span>{count(c.n)} مقالة</span></a></li>)}</ul>
+      </section>
+    ))}
+    <div class="hub-lists">
+      <section><h2>أحدث المقالات</h2><ul>{newest.map((a) => <li><a href={`/articles/${encodeURIComponent(a.slug)}/`}>{a.title}</a></li>)}</ul></section>
+      <section><h2>مكتوب على الهلال</h2><ul>{own.map((a) => <li><a href={`/articles/${encodeURIComponent(a.slug)}/`}>{a.title}</a></li>)}</ul><a class="hub-more" href="/written/">كل ما كُتب على الهلال</a></section>
+    </div>
+  </main>
+</Layout>
+
+<style>
+  .hub { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+  .hub ul { margin: 0; padding: 0; list-style: none; }
+  .breadcrumb { display: flex; gap: 6px; margin-bottom: 20px; color: var(--content-secondary); font-size: 13px; }
+  .hub a { color: inherit; text-decoration: none; }
+  .breadcrumb a:hover, .hub-lists a:hover { color: DarkOrange; }
+  h1, h2, .hub-ways b, .hub-cats b, .hub-lists li a { color: var(--content-primary); }
+  h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.4rem); }
+  .hub-lead { margin: 6px 0 20px; color: var(--content-secondary); font-size: 16px; line-height: 1.7; }
+  h2 { margin: 36px 0 12px; font-size: 21px; }
+  .hub-ways, .hub-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .hub-ways a, .hub-cats a { display: block; height: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 10px; line-height: 1.6; }
+  .hub-cats a { background: #161616; } .hub-cats a:hover { background: #222; }
+  .hub-ways a { border: 1px solid rgb(255 140 0 / .4); } .hub-ways a:hover { background: rgb(255 140 0 / .1); }
+  .hub-ways b, .hub-cats b { display: block; font-size: 16px; }
+  .hub-ways span, .hub-cats span { color: var(--content-secondary); font-size: 13px; }
+  .hub-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 40px; }
+  .hub-lists li { border-bottom: .5px solid rgb(255 255 255 / .12); } .hub-lists li a { display: block; padding: 12px 0; font-size: 16px; line-height: 1.6; }
+  .hub-more { display: inline-block; margin-top: 14px; color: DarkOrange !important; font-size: 15px; }
+  @media (max-width: 480px) { .hub-ways, .hub-cats { grid-template-columns: 1fr 1fr; } }
+</style>

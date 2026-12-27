@@ -160,6 +160,28 @@
     .pagehead, main { padding-inline: 16px; }
   }
   @media (max-width: 640px) { .row { flex-wrap: wrap; } .row img { display: none; } .actions { width: 100%; justify-content: flex-start; } }
+
+  /* Studio */
+  .st-writers { display: flex; gap: 4px; margin-bottom: 14px; padding: 4px 2px 10px; overflow-x: auto; }
+  .st-writer { position: relative; flex: none; width: 84px; display: grid; justify-items: center; gap: 6px; padding: 8px 4px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+  .st-writer > span:not(.badge, .st-face) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-writer:hover { background: var(--hover); } .st-writer.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; } .st-writer.off { opacity: .45; }
+  .st-writer .badge { position: absolute; top: 4px; right: 12px; min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 11px; }
+  .st-face { border-radius: 50%; background: #14161a; object-fit: contain; flex: none; } .st-plus { display: grid; place-items: center; width: 44px; height: 44px; color: #fff; font-size: 22px; }
+  .st-head { display: flex; gap: 18px; align-items: center; border-inline-start: 4px solid var(--c); margin-bottom: 12px; } .st-head .body { flex: 1; min-width: 0; } .st-head .actions { flex-direction: column; } .st-head .actions a { text-align: center; text-decoration: none; }
+  .st-name { font-size: 18px; } .st-sub { color: var(--muted); }
+  .st-topics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } button.chip { color: inherit; font-family: inherit; } button.chip:hover { border-color: var(--accent); }
+  .st-busy { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .st-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0 4px; }
+  .st-kinds button { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; } .st-kinds .ic { font-size: 20px; }
+  .st-kinds button:hover { border-color: var(--accent); } .st-kinds .on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .st-topic { flex: 1; min-width: 220px; padding: 10px 12px; } .st-kind { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+  .st-quotes { max-height: 460px; overflow: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: var(--radius); }
+  .st-form { display: grid; gap: 10px; } .st-form :is(textarea, .st-field input) { width: 100%; line-height: 1.8; } .st-field { display: grid; gap: 4px; align-content: start; }
+  .st-designs { display: flex; flex-wrap: wrap; gap: 6px; } .st-designs button { padding: 3px; border: 2px solid transparent; border-radius: 50%; background: none; cursor: pointer; line-height: 0; } .st-designs .on { border-color: var(--accent); }
+  .st-draft { padding: 4px 16px 16px; } .st-preview { width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 8px; background: #111; } .st-cover { width: 100%; max-width: 640px; border-radius: 8px; margin: 8px 0; } .st-card { width: 300px; border-radius: 8px; margin: 8px 0; }
+  .card + h2, .list + h2, .list + .card { margin-top: 16px; } a.btn { display: inline-block; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 8px; padding: 6px 12px; text-decoration: none; }
+  @media (max-width: 700px) { .st-head { flex-wrap: wrap; } .st-head .actions { flex-direction: row; } }
 </style>
 </head>
 <body>
@@ -215,7 +237,7 @@ async function act(fn, ok) {
 }
 
 // ─── State ───
-const state = { tab: 'articles', q: '', category: '', author: '', sort: 'newest', page: 1, selected: new Set(), editing: null };
+const state = { tab: 'today', q: '', category: '', author: '', sort: 'newest', page: 1, selected: new Set(), editing: null };
 let stats = { categories: [] };
 
 async function refreshStats() {
@@ -226,31 +248,30 @@ async function refreshStats() {
 
 // Sidebar: tabs grouped by what you do with them.
 const TABS = [
-  ['Plan', [
-    ['roadmap', '◎', 'Roadmap', 'The plan to make elhellal the home of Arabic long-form writing — stage by stage. Saved to scripts/admin/roadmap.json (commit it with Publish).'],
-    ['trending', '📈', 'Trending', 'Trending keywords, saved every day: Google searches in Arab countries and keywords rising on Arabic Substack. Fetched when the admin starts and every 3 hours while it runs (or `bun run trends` from cron); kept in .trends/. Each keyword is categorized by Claude (Haiku) — change any with its dropdown.'],
+  ['Make', [
+    ['today', '☀', 'Today', 'What is waiting for you, and what to make next.'],
+    ['studio', '✎', 'Studio', 'Articles, book summaries, biographies, quotes and pictures, for your page and for the house writers.'],
+    ['trending', '📈', 'Trending', 'What Arab countries search for and what is rising on Arabic Substack, saved every 3 hours while the admin runs. Each keyword is sorted by Claude (Haiku); change any with its dropdown.'],
+    ['roadmap', '◎', 'Roadmap', 'The plan to make elhellal the home of Arabic long-form writing, stage by stage. Saved to scripts/admin/roadmap.json.'],
   ]],
-  ['Catalog', [
+  ['Readers', [
+    ['community', '☷', 'To review', 'Posts, pictures and profiles readers sent. Nobody else sees any of it until you approve it here.'],
+    ['submissions', '✍', 'Sent by form', 'Articles sent from the /write/ form, by people without an account. Approved ones go live with the next Publish.'],
+    ['push', '🔔', 'App & push', 'Who installed the site as an app, who gets notifications, and sending one.'],
+    ['stats', '▥', 'Numbers', 'Weekly volume, sources, top authors and most-read articles.'],
+  ]],
+  ['Collected articles', [
     ['articles', '▤', 'Articles', 'Search, edit, move or remove articles in the catalog.'],
-    ['authors', '◉', 'Authors', 'Every author by article count — view their articles or remove & block them.'],
-    ['review', '⚑', 'Review', 'Articles flagged by bun run moderate — keep or remove each one.'],
-    ['health', '✚', 'Health', 'Data problems found by check-data, fixable in place.'],
-    ['blocked', '⊘', 'Blocked', 'Blocked authors and removed articles — restore or unblock.'],
-  ]],
-  ['Add content', [
+    ['authors', '◉', 'Authors', 'Every author by article count: view their articles, or remove & block them.'],
     ['import', '⇣', 'Import', 'Find Substack authors and import their articles, or import external blogs.'],
-    ['submissions', '✍', 'Submissions', 'Articles readers wrote on /write/ — edit, approve into src/content/community/, or reject. Approved ones ship with the next Publish.'],
-    ['community', '☷', 'Community', 'Posts, pictures and profiles readers sent from the new version (/tumblr/). Nobody else sees any of it until you approve it here.'],
-    ['personas', '☺', 'Personas', 'AI house writers: create characters, generate drafts in their voice (headless Claude, researched and cited), review and approve them. Approved articles ship with the next Publish.'],
+    ['review', '⚑', 'Flagged', 'Articles flagged by bun run moderate: keep or remove each one.'],
+    ['health', '✚', 'Problems', 'Data problems found by check-data, fixable in place.'],
+    ['blocked', '⊘', 'Blocked', 'Blocked authors and removed articles: restore or unblock.'],
   ]],
-  ['Share', [
-    ['publish', '⇡', 'Publish', 'Commit & push to GitHub, then build and deploy the site.'],
+  ['Go live & share', [
+    ['publish', '⇡', 'Publish', 'Build the site and put it live, and save your changes to GitHub.'],
     ['social', '✦', 'Social', 'Schedule X / LinkedIn posts and generate TikTok slideshows.'],
     ['pins', '📌', 'Pins', 'Generate or remove Pinterest pin images on R2.'],
-    ['push', '🔔', 'App & push', 'Installed-app users (installs, active, platforms), notification subscribers, and sending notifications.'],
-  ]],
-  ['More', [
-    ['stats', '▥', 'Stats', 'Weekly volume, sources, top authors and most-read articles.'],
   ]],
   // Sibling repos: one entry each, so switching site is one click ([ and ] cycle through them).
   ['Sites', [
@@ -280,7 +301,8 @@ function renderNav() {
 
 /** Switches to a sidebar entry (e.g. 'articles' or 'sites/quiz') and records it in the URL hash. */
 function go(id, { fromHash = false } = {}) {
-  if (!TAB_INFO[id]) id = 'articles';
+  if (id === 'personas') id = 'studio';
+  if (!TAB_INFO[id]) id = 'today';
   const [tab, site] = id.split('/');
   if (tab === 'sites' && site !== sites.site) { sites.site = site; sites.q = ''; sites.author = ''; sites.book = ''; sites.cat = ''; sites.editing = null; sites.markdown = null; }
   state.tab = tab; state.page = 1; state.selected.clear(); state.editing = null;
@@ -302,7 +324,7 @@ function render() {
   document.getElementById('pagetitle').textContent = info.label;
   document.getElementById('pagedesc').textContent = info.desc;
   document.title = `${info.label} · elhellal admin`;
-  ({ articles: renderArticles, authors: renderAuthors, review: renderReview, blocked: renderBlocked, pins: renderPins, import: renderImport, health: renderHealth, publish: renderPublish, social: renderSocial, stats: renderStats, sites: renderSites, leads: renderLeads, push: renderPush, submissions: renderSubmissions, community: renderCommunity, personas: renderPersonas, roadmap: renderRoadmap, trending: renderTrending })[state.tab]();
+  ({ articles: renderArticles, authors: renderAuthors, review: renderReview, blocked: renderBlocked, pins: renderPins, import: renderImport, health: renderHealth, publish: renderPublish, social: renderSocial, stats: renderStats, sites: renderSites, leads: renderLeads, push: renderPush, submissions: renderSubmissions, community: renderCommunity, studio: renderStudio, today: renderToday, roadmap: renderRoadmap, trending: renderTrending })[state.tab]();
 }
 const view = () => document.getElementById('view');
 /** Fills the page for `tab` — unless the user has switched tabs while it was loading. */
@@ -471,6 +493,7 @@ async function renderTrending() {
           x.news.length ? h('div', { class: 'meta', dir: 'auto' }, x.news.map((n) => h('a', { href: n.url, target: '_blank', rel: 'noopener noreferrer' }, `${n.title}${n.source ? ' — ' + n.source : ''}`))) : null),
         h('div', { class: 'actions' },
           ...catControl(x.term, x),
+          h('button', { class: 'btn', title: 'Make something about it in the Studio', onclick: () => { go('studio'); use('article', x.term); } }, 'Use'),
           h('button', { class: 'btn', onclick: () => copy(x.term, `“${x.term}”`) }, 'Copy'),
           h('button', { class: 'btn', onclick: () => open('https://www.google.com/search?q=' + encodeURIComponent(x.term), '_blank', 'noopener') }, 'Google'),
           h('button', { class: 'btn', onclick: () => open('https://substack.com/search/' + encodeURIComponent(x.term), '_blank', 'noopener') }, 'Substack'))))
@@ -1187,28 +1210,8 @@ function defaultMessage(g) {
   return `data: ${parts.length ? parts.join(', ') : 'catalog updates'} (${new Date().toISOString().slice(0, 10)})`;
 }
 
-function newVersionLine(v) {
-  if (!v) return null;
-  return h('div', { class: 'meta', style: 'margin-bottom:12px' },
-    h('span', {}, 'New website: ', h('a', { href: 'https://elhellal.com/new/', target: '_blank', rel: 'noreferrer' }, 'elhellal.com/new ↗')),
-    v.builtAt ? h('span', {}, `last built ${new Date(v.builtAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`)
-      : h('span', { class: v.share ? 'bad' : '' }, 'not in the current build'));
-}
-
-function shareControl(v, running) {
-  if (!v) return null;
-  const n = h('input', { type: 'number', min: 0, max: 100, step: 1, value: v.share, disabled: running, style: 'width:5.5em', 'aria-label': 'Percent of visitors who get the new website' });
-  const save = (value) => (value !== 100 || v.share === 100 || confirm('Make the new website the main one?\n\n• Everyone gets it at elhellal.com, first visits and people who went back included.\n• Search engines get it too, without noindex and with real article links.\n• The test ends. /new/ leads to the home page.\n\nArticle, tag, author and category pages keep their addresses, so pins and posters go on working. A lower number brings the old home page back.\n\nNothing changes on the live site until you publish.')) && act(async () => {
-    const r = await api('/api/publish/share', { share: value });
-    publish.last.newVersion = r.newVersion; await loadGit(); renderPublish();
-  }, `Saved: ${value}%. Publish to put it live.`);
-  return h('div', { style: 'margin-bottom:12px' },
-    h('div', { class: 'toolbar' }, h('span', {}, 'Show the new website to'), n, h('span', {}, '% of visitors'),
-      h('button', { class: 'btn', disabled: running, onclick: () => save(n.value === '' ? null : Number(n.value)) }, 'Save'),
-      [10, 25, 50, 100].map((x) => h('button', { class: 'btn' + (x === v.share ? ' primary' : ''), disabled: running, onclick: () => save(x) }, `${x}%`))),
-    h('div', { class: 'meta' }, v.share === 100
-      ? 'The new website is the main one from the next publish: everyone and search engines get it at elhellal.com. Articles, tags, writers and categories keep their addresses. To go back, pick a lower number and publish.'
-      : 'Goes live with the next publish ("Deploy only" is enough). A first visit and search engines get the current home page; people get the new one from their second visit, unless they chose to go back. 100% makes it the main website for everyone.'));
+function builtLine(at) {
+  return h('div', { class: 'meta', style: 'margin-bottom:12px' }, at ? `Last built ${new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : h('span', { class: 'bad' }, 'The last build has no home page: build again'));
 }
 
 async function renderPublish() {
@@ -1281,18 +1284,17 @@ async function renderPublish() {
       h('div', { class: 'card' },
         h('h3', {}, h('span', { class: 'n' }, '2'), 'Put it live'),
         h('div', { class: 'meta', style: 'margin-bottom:12px' }, 'Builds the site and deploys it to Cloudflare. Catalog edits and imports wait while it runs. A broken upload is tried again, up to 5 times.'),
-        newVersionLine(publish.last?.newVersion),
-        shareControl(publish.last?.newVersion, running),
+        builtLine(publish.last?.builtAt),
         h('div', { class: 'toolbar' },
-          step('everything', 'Publish everything', 'primary big', 'Build, then put it all live: the current site, the new website (/new/) and its server (accounts, posts)?'),
-          step('build+deploy', 'Build & deploy pages only', '', 'Build, then deploy to Cloudflare if the build succeeds? Both versions of the site go live; the new website\'s server stays as it is.'),
+          step('everything', 'Publish everything', 'primary big', 'Build, then put it all live: the site and its posts server (accounts, posts)?'),
+          step('build+deploy', 'Build & deploy pages only', '', 'Build, then put the pages live if the build succeeds? The posts server stays as it is.'),
           h('button', { class: 'btn danger', disabled: !running, onclick: () => act(() => api('/api/publish/stop', {}), 'Stopping…') }, 'Stop')),
         h('details', {}, h('summary', { class: 'meta' }, 'Single steps'),
           h('div', { class: 'toolbar', style: 'margin-top:8px' },
             step('check', 'Check data'),
             step('build', 'Build only'),
             step('deploy', 'Deploy only', '', 'Deploy dist/ to Cloudflare with wrangler deploy? The live site changes right away.'),
-            step('community', 'Deploy new website\'s server', '', 'Apply new database migrations and deploy workers/community (accounts, posts, pictures)? The live site changes right away.')),
+            step('community', 'Update the posts server', '', 'Apply new database migrations and deploy workers/community (accounts, posts, pictures)? The live site changes right away.')),
           h('div', { class: 'meta' }, 'Check data exits non-zero while any Health issue remains — that does not block the build.')),
       ),
     ),
@@ -1727,7 +1729,7 @@ const tile = (label, value, sub) => h('div', { class: 'card', style: 'flex:1;min
 const viewAuthor = (name) => h('a', { class: 'link', onclick: () => { state.tab = 'articles'; state.author = name; state.q = ''; state.page = 1; syncTabs(); render(); } }, '@' + name);
 const SOURCE_LABELS = { substack: 'Substack (*.substack.com)', blogs: 'Registered external blogs', other: 'Other domains (custom-domain Substacks, etc.)' };
 
-const NATIVE_LABELS = { write: 'Readers (/write/)', persona: 'House personas', personal: 'Personal blogs' };
+const NATIVE_LABELS = { write: 'Readers (/write/)', persona: 'House writers', personal: 'The first four writers' };
 async function renderStats() {
   if (!dash) { paint('stats', h('div', { class: 'empty' }, 'Crunching the catalog…')); dash = await api('/api/dashboard'); if (state.tab !== 'stats') return; }
   const d = dash;
@@ -1782,7 +1784,7 @@ async function renderStats() {
 // ─── Push notifications (workers/push) ───
 const PUSH_FORM = { title: '', body: '', url: '/', image: '', category: '', audience: '', service: '' };
 const push = { stats: null, error: null, loading: false, days: 14, form: { ...PUSH_FORM }, reach: null };
-const EVENT_LABELS = { 'new-install': 'New installs', 'app-open': 'App opens', installed: 'Installed (Chrome)', 'install-accepted': 'Install accepted', 'install-dismissed': 'Install declined', 'banner-shown': 'Banner shown', 'banner-shown-ios': 'Banner shown (iOS)', 'banner-clicked': 'Banner tapped', 'banner-dismissed': 'Banner dismissed', 'cta-clicked': 'Install button', 'link-clicked': 'Install link', 'card-clicked': 'Install card', 'app-page': '/app/ views', 'quiz-answered': 'Quiz of the day answered', 'app-page-quotes': '/app/ from quotes', 'app-page-books': '/app/ from books', 'app-page-biographies': '/app/ from biographies', 'app-page-quiz': '/app/ from quiz', 'app-clicked': '/app/ button', 'guide-shown': 'Steps shown', 'inapp-shown': 'In-app browser', 'inapp-opened': 'Left in-app browser', 'new-sub': 'New subscribers', subscribed: 'Subscribed', unsubscribed: 'Unsubscribed', 'notify-dismissed': 'Notify banner dismissed', sent: 'Sent', click: 'Clicks', failed: 'Failed', gone: 'Expired', read: 'Articles read (subscribers)', suggested: 'Links suggested', submitted: 'Articles submitted (/write/)' };
+const EVENT_LABELS = { 'new-install': 'New installs', 'app-open': 'App opens', installed: 'Installed (Chrome)', 'install-accepted': 'Install accepted', 'install-dismissed': 'Install declined', 'banner-shown': 'Banner shown', 'banner-shown-ios': 'Banner shown (iOS)', 'banner-clicked': 'Banner tapped', 'banner-dismissed': 'Banner dismissed', 'cta-clicked': 'Install button', 'link-clicked': 'Install link', 'card-clicked': 'Install card', 'app-page': '/app/ views', 'quiz-answered': 'Quiz of the day answered', 'app-page-quotes': '/app/ from quotes', 'app-page-books': '/app/ from books', 'app-page-biographies': '/app/ from biographies', 'app-page-quiz': '/app/ from quiz', 'app-clicked': '/app/ button', 'quiz-app-clicked': 'Quiz app (App Store) button', 'guide-shown': 'Steps shown', 'inapp-shown': 'In-app browser', 'inapp-opened': 'Left in-app browser', 'new-sub': 'New subscribers', subscribed: 'Subscribed', unsubscribed: 'Unsubscribed', 'notify-dismissed': 'Notify banner dismissed', sent: 'Sent', click: 'Clicks', failed: 'Failed', gone: 'Expired', read: 'Articles read (subscribers)', suggested: 'Links suggested', submitted: 'Articles submitted (/write/)' };
 const PLATFORM_LABELS = { ios: 'iPhone / iPad', android: 'Android', desktop: 'Desktop', other: 'Other' };
 const SERVICE_LABELS = { apple: 'Apple (Safari / iOS)', fcm: 'Chrome / Edge / Android', mozilla: 'Firefox', windows: 'Windows', other: 'Other' };
 
@@ -2033,7 +2035,7 @@ async function renderCommunity() {
     const isArticle = x.kind === 'post' && c.type === 'article' && !c.reblog;
     const cats = h('select', { 'aria-label': 'Category on the main site', style: 'max-width:180px' }, h('option', { value: '' }, 'Category…'), stats.categories.map((k) => h('option', { value: k.category, selected: k.category === c.category }, k.title)));
     return h('div', { class: 'card', style: 'display:grid;gap:12px;margin-bottom:14px' },
-      h('div', { class: 'meta', style: 'flex-wrap:wrap', dir: 'auto' }, h('span', { class: 'pill' }, kind), x.live ? h('span', { class: 'pill' }, 'edit of something public') : null, a?.blocked ? h('span', { class: 'pill bad' }, 'blocked') : null, h('span', {}, who), x.hidden && a ? h('span', {}, 'name hidden from readers') : null, x.main ? h('a', { href: 'https://elhellal.com/articles/' + encodeURIComponent(x.main.slug) + '/', target: '_blank', rel: 'noreferrer' }, 'on the main site ↗') : null, h('span', {}, new Date(x.sent).toLocaleString())),
+      h('div', { class: 'meta', style: 'flex-wrap:wrap', dir: 'auto' }, h('span', { class: 'pill' }, kind), x.taken ? h('span', { class: 'pill bad' }, 'handle belongs to another writer') : null, x.live ? h('span', { class: 'pill' }, 'edit of something public') : null, a?.blocked ? h('span', { class: 'pill bad' }, 'blocked') : null, h('span', {}, who), x.hidden && a ? h('span', {}, 'name hidden from readers') : null, x.main ? h('a', { href: 'https://elhellal.com/articles/' + encodeURIComponent(x.main.slug) + '/', target: '_blank', rel: 'noreferrer' }, 'on the main site ↗') : null, h('span', {}, new Date(x.sent).toLocaleString())),
       x.reports ? h('div', { style: 'display:grid;gap:4px;padding:10px 12px;border-inline-start:3px solid #ef4444' }, h('b', {}, `${x.reports.length} report${x.reports.length === 1 ? '' : 's'}`),
         x.reports.map((r) => h('div', { class: 'meta' }, h('span', {}, COM_REASONS[r.reason] ?? r.reason), r.note ? h('bdi', { style: 'overflow-wrap:anywhere;color:inherit' }, r.note) : null, h('span', {}, new Date(r.created).toLocaleString())))) : null,
       communityContent(x, c),
@@ -2054,7 +2056,7 @@ async function renderCommunity() {
             run(() => api('/api/community/main', { id: x.id, category: cats.value }), 'Added to the main site: it goes live with the next publish');
           } }, 'Add to main site') : null,
           isArticle && !reported && x.state !== 'rejected' && !x.main ? cats : null,
-          x.main ? h('button', { class: 'btn', onclick: () => { if (confirm('Remove its page from the main site? Links and pins to it stop working with the next publish. The article stays in the new version.')) run(() => api('/api/community/main', { id: x.id, off: true }), 'Removed: gone with the next publish'); } }, 'Remove from main site') : null,
+          x.main ? h('button', { class: 'btn', onclick: () => { if (confirm('Remove its page from the main site? Links and pins to it stop working with the next publish. The article stays in the feed and on its writer\'s page.')) run(() => api('/api/community/main', { id: x.id, off: true }), 'Removed: gone with the next publish'); } }, 'Remove from main site') : null,
           x.state === 'pending' ? h('button', { class: 'btn', onclick: () => askNote('reject') }, 'Send back…') : null,
           isLive ? h('button', { class: 'btn', onclick: () => askNote('takedown') }, 'Take down…') : null,
           x.kind === 'post' ? h('button', { class: 'btn', onclick: () => { if (confirm('Delete this post for good? Its pictures go too.')) decide(x, 'remove', 'Deleted'); } }, 'Delete') : null,
@@ -2064,223 +2066,6 @@ async function renderCommunity() {
     com.state === 'pending' ? h('p', { class: 'meta' }, 'Oldest first. Look at the pictures and links as well as the text: ads run next to them. A name shows on posts only after its profile is approved.')
       : com.state === 'reported' ? h('p', { class: 'meta' }, 'Readers still see all of this. Keep it, or take it down with a note to the writer.') : '',
     com.data.items.length ? h('div', { style: 'max-width:820px' }, com.data.items.map(card)) : h('div', { class: 'empty' }, com.state === 'pending' ? 'Nothing is waiting' : com.state === 'reported' ? 'No reports' : 'Nothing here'));
-}
-
-// ─── Personas (AI house writers) ───
-const per = { data: null, editing: null, isNew: false, gen: {}, draft: null, draftText: '', force: false, model: '', trends: null, trendsLoading: false, pick: {}, more: {}, suggestCount: 3 };
-const personaJob = jobPoller('persona', '/api/personas/job', 'personas', async (r) => {
-  per.data = null;
-  if (r.job?.mode === 'persona:suggest' && per.trends) per.trends = await api('/api/personas/trends').catch(() => per.trends);
-  if (state.tab === 'personas') renderPersonas();
-});
-
-async function loadTrends(refresh) {
-  per.trendsLoading = true; renderPersonas();
-  try { per.trends = await api('/api/personas/trends' + (refresh ? '?refresh=1' : '')); }
-  catch (e) { toast(e.message, true); }
-  per.trendsLoading = false; renderPersonas();
-}
-
-/** The Trending panel: rising keywords → write as a persona; uncovered niches → suggested personas. */
-function trendsPanel(d, running) {
-  const t = per.trends;
-  const head = h('div', { class: 'toolbar' },
-    h('h2', { style: 'margin:0' }, 'Trending'),
-    h('button', { class: 'btn' + (t ? '' : ' primary'), disabled: per.trendsLoading, onclick: () => loadTrends(!!t) }, per.trendsLoading ? 'Loading…' : t ? 'Refresh' : 'Load trends'),
-    t ? h('span', { class: 'meta' }, `as of ${new Date(t.fetchedAt).toLocaleTimeString()}${t.errors.length ? ' · ' + t.errors.join('; ') : ''}`) : null);
-  if (!t) return h('div', { class: 'card' }, head, h('p', { class: 'meta' }, 'Keywords rising on Arabic Substack (from the catalog) and Google’s daily searches in SA, EG, AE, MA, DZ, IQ. Write an article on one with a persona, or let Claude suggest new personas for the niches nobody covers.'));
-  const name = (slug) => d.personas.find((p) => p.slug === slug)?.nameAr ?? slug;
-  const catTitle = (c) => d.categories.find((x) => x.category === c)?.title ?? c;
-  const active = d.personas.filter((p) => p.active !== false);
-
-  const writeRow = (key, defaultSlug, trend) => {
-    const slug = per.pick[key] ?? defaultSlug ?? '';
-    return [
-      h('select', { onchange: (e) => { per.pick[key] = e.target.value; renderPersonas(); } },
-        h('option', { value: '' }, 'persona…'), active.map((p) => h('option', { value: p.slug, selected: p.slug === slug }, p.nameAr + (p.slug === defaultSlug ? ' ★' : '')))),
-      h('button', { class: 'btn primary', disabled: !slug || running, title: 'Generate one draft on this keyword', onclick: () =>
-        personaJob.start('/api/personas/generate', { slug, topic: trend.keyword, count: 1, model: per.model, force: per.force, trend }, `${name(slug)} is writing on “${trend.keyword}”`) }, 'Write'),
-      h('button', { class: 'btn', disabled: !slug, title: 'Put it in the persona’s topic box below', onclick: () => { (per.gen[slug] ??= { topic: '', count: 1 }).topic = trend.keyword; renderPersonas(); toast(`Topic set on ${name(slug)}’s card`); } }, '→ topic'),
-    ];
-  };
-  const rows = (list, n, key) => (per.more[key] ? list : list.slice(0, n));
-  const moreBtn = (list, n, key) => list.length > n ? h('button', { class: 'btn', onclick: () => { per.more[key] = !per.more[key]; renderPersonas(); } }, per.more[key] ? 'Show fewer' : `Show all ${list.length}`) : null;
-
-  const catalog = h('div', { class: 'card', style: 'display:grid;gap:6px' },
-    h('strong', {}, `Rising on Arabic Substack (${t.catalog.length})`),
-    h('p', { class: 'meta' }, 'Writers using the keyword in the last 14 days vs the 90 before. ★ = best-fitting persona.'),
-    rows(t.catalog, 15, 'catalog').map((x) => h('div', { class: 'row' },
-      h('div', { class: 'body' },
-        h('div', { class: 'title', dir: 'auto' }, h('a', { href: `https://elhellal.com/tags/${encodeURIComponent(x.tagSlug)}/`, target: '_blank', rel: 'noopener' }, x.keyword)),
-        h('div', { class: 'meta', dir: 'auto' }, `${x.recent} writers now · ${x.before} before · ${x.categories.map((c) => catTitle(c.category)).join('، ')}${x.titles[0] ? ' · «' + x.titles[0] + '»' : ''}`)),
-      writeRow('c:' + x.keyword, x.persona, { keyword: x.keyword, source: 'catalog', context: x.titles }))),
-    moreBtn(t.catalog, 15, 'catalog'));
-
-  const google = h('div', { class: 'card', style: 'display:grid;gap:6px' },
-    h('strong', {}, `Google searches today (${t.google.length})`),
-    h('p', { class: 'meta' }, 'Mostly news. Claude skips anything not evergreen or AdSense-safe (war, politics, crime, celebrities, sports results).'),
-    rows(t.google, 10, 'google').map((x) => h('div', { class: 'row' },
-      h('div', { class: 'body' },
-        h('div', { class: 'title', dir: 'auto' }, x.term),
-        h('div', { class: 'meta', dir: 'auto' }, `${x.traffic.toLocaleString()}+ searches · ${x.geos.join(', ')}${x.news[0] ? ' · ' + x.news[0].title : ''}`)),
-      writeRow('g:' + x.term, x.persona, { keyword: x.term, source: 'google', geos: x.geos.join(', '), context: x.news.map((n) => n.title) }))),
-    moreBtn(t.google, 10, 'google'));
-
-  const suggest = (category) => personaJob.start('/api/personas/suggest', { count: per.suggestCount, model: per.model, category }, 'Claude is designing personas — follow the log below');
-  const gaps = h('div', { class: 'card', style: 'display:grid;gap:6px' },
-    h('div', { class: 'toolbar' },
-      h('strong', {}, 'Niches no persona covers'),
-      h('label', { class: 'meta' }, 'suggest ', h('input', { type: 'number', min: 1, max: 6, value: per.suggestCount, style: 'width:50px', oninput: (e) => { per.suggestCount = Number(e.target.value) || 3; } }), ' persona(s)'),
-      h('button', { class: 'btn primary', disabled: running, onclick: () => suggest('') }, running && personaJob.job?.mode === 'persona:suggest' ? 'Suggesting…' : 'Suggest from all trends')),
-    t.gaps.length ? t.gaps.slice(0, 8).map((g) => h('div', { class: 'row' },
-      h('div', { class: 'body' },
-        h('div', { class: 'title' }, `${g.title} · ${g.authors} writer-mentions`),
-        h('div', { class: 'meta', dir: 'auto' }, g.keywords.slice(0, 10).join('، '))),
-      h('button', { class: 'btn', disabled: running, onclick: () => suggest(g.category) }, 'Suggest for this'))) : h('p', { class: 'meta' }, 'Every rising keyword fits an existing persona.'));
-
-  const suggestions = t.suggestions.length ? h('div', { class: 'card', style: 'display:grid;gap:8px' },
-    h('strong', {}, `Suggested personas (${t.suggestions.length})`),
-    t.suggestions.map((s) => h('div', { class: 'row', style: `border-inline-start:4px solid ${s.accent || '#888'};padding-inline-start:8px` },
-      h('div', { class: 'body' },
-        h('div', { class: 'title', dir: 'auto' }, `${s.nameAr ?? ''} · ${s.nameLatin ?? ''} (${s.slug})`),
-        h('div', { class: 'meta', dir: 'auto' }, `${s.tagline ?? ''} · ${catTitle(s.category)}${s.why ? ' — ' + s.why : ''}`),
-        h('div', { class: 'meta', dir: 'auto' }, s.bio ?? ''),
-        Array.isArray(s.keywords) && s.keywords.length ? h('div', { class: 'meta', dir: 'auto' }, 'From: ' + s.keywords.join('، ')) : null),
-      h('button', { class: 'btn primary', onclick: () => {
-        per.editing = { ...PERSONA_BLANK, ...s, topics: Array.isArray(s.topics) ? s.topics : [], active: true };
-        delete per.editing.why; delete per.editing.keywords;
-        per.isNew = true; per.suggested = s.slug; renderPersonas(); scrollTo(0, 0);
-      } }, 'Review & create'),
-      h('button', { class: 'btn', onclick: () => act(async () => { await api('/api/personas/suggestions/remove', { slug: s.slug }); per.trends.suggestions = per.trends.suggestions.filter((x) => x.slug !== s.slug); }, 'Dismissed') }, 'Dismiss')))) : null;
-
-  return h('div', { style: 'display:grid;gap:10px' }, h('div', { class: 'card' }, head), suggestions, gaps, catalog, google);
-}
-const PERSONA_BLANK = { slug: '', nameAr: '', nameLatin: '', tagline: '', bio: '', accent: '#0d9488', category: '', voice: '', topics: [], active: true };
-
-async function renderPersonas() {
-  if (!personaJob.loaded) await personaJob.poll();
-  if (!per.data) {
-    try { per.data = await api('/api/personas'); }
-    catch (e) { return paint('personas', h('div', { class: 'card bad' }, e.message)); }
-    if (state.tab !== 'personas') return;
-  }
-  const d = per.data;
-  const running = !!personaJob.job?.running;
-  const reload = () => { per.data = null; renderPersonas(); };
-  const full = (style = '') => 'width:100%;box-sizing:border-box' + style;
-  const catTitle = (c) => d.categories.find((x) => x.category === c)?.title ?? c;
-
-  // Caps and global actions
-  const caps = { ...d.caps };
-  const top = h('div', { class: 'card' },
-    h('div', { class: 'toolbar' },
-      h('strong', {}, `This week: ${d.weekTotal}/${d.caps.total} approved · ${d.draftTotal} draft(s) waiting`),
-      h('label', { class: 'meta' }, 'per persona ', h('input', { type: 'number', min: 0, max: 100, value: caps.perPersona, style: 'width:60px', oninput: (e) => { caps.perPersona = e.target.value; } })),
-      h('label', { class: 'meta' }, 'total ', h('input', { type: 'number', min: 0, max: 100, value: caps.total, style: 'width:60px', oninput: (e) => { caps.total = e.target.value; } })),
-      h('button', { class: 'btn', onclick: () => act(async () => { await api('/api/personas/caps', caps); per.data = null; }, 'Caps saved') }, 'Save caps'),
-      h('label', { class: 'meta' }, h('input', { type: 'checkbox', checked: per.force, onchange: (e) => { per.force = e.target.checked; } }), ' ignore cap'),
-      h('label', { class: 'meta' }, 'model ', h('select', { onchange: (e) => { per.model = e.target.value; } }, d.models.map((m) => h('option', { value: m, selected: m === per.model }, m || 'default')))),
-      h('button', { class: 'btn primary', onclick: () => { per.editing = { ...PERSONA_BLANK, category: d.categories[0]?.category ?? '' }; per.isNew = true; renderPersonas(); } }, '+ New persona'),
-      h('button', { class: 'btn', onclick: reload }, 'Refresh')),
-    h('p', { class: 'meta' }, 'Caps count approved articles from the last 7 days; Generate also counts drafts still waiting. Every article shows the "AI-assisted, reviewed by an editor" note on the site.'));
-
-  // Persona editor
-  let editor = null;
-  if (per.editing) {
-    const e = per.editing;
-    const inp = (key, props = {}) => h(props.rows ? 'textarea' : 'input', {
-      ...props, value: props.rows ? null : e[key], dir: props.dir ?? 'auto', style: full(props.rows ? ';font-family:inherit;line-height:1.7' : ''),
-      oninput: (ev) => { e[key] = ev.target.value; },
-    }, props.rows ? e[key] : null);
-    const field = (label, el) => h('label', { style: 'display:grid;gap:4px' }, h('span', { class: 'meta' }, label), el);
-    editor = h('div', { class: 'card', style: 'display:grid;gap:10px' },
-      h('h2', {}, per.isNew ? 'New persona' : `Edit ${e.nameAr}`),
-      field('Slug (English, becomes /authors/<slug>/ — cannot change later)', inp('slug', { dir: 'ltr', placeholder: 'sara', disabled: !per.isNew })),
-      field('Arabic name', inp('nameAr', { placeholder: 'سارة العلي' })),
-      field('Latin name (byline)', inp('nameLatin', { dir: 'ltr', placeholder: 'SARA AL-ALI' })),
-      field('Tagline (2–4 words)', inp('tagline', { placeholder: 'علم النفس · الصحة النفسية' })),
-      field('Bio (shown on the author page)', inp('bio', { rows: 3 })),
-      field('Voice notes for the writer (English or Arabic — not shown on the site)', inp('voice', { rows: 3, placeholder: 'Opens with a research finding, then tests it against everyday life; calm, precise; closes on a practical implication.' })),
-      field('Topics (one per line or comma-separated)', h('textarea', { dir: 'auto', rows: 3, style: full(), oninput: (ev) => { e.topics = ev.target.value; } }, Array.isArray(e.topics) ? e.topics.join('\n') : e.topics)),
-      h('div', { class: 'toolbar' },
-        field('Feed category', h('select', { onchange: (ev) => { e.category = ev.target.value; } }, d.categories.map((c) => h('option', { value: c.category, selected: c.category === e.category }, c.title)))),
-        field('Accent', h('input', { type: 'color', value: e.accent, oninput: (ev) => { e.accent = ev.target.value; } })),
-        h('label', { class: 'meta' }, h('input', { type: 'checkbox', checked: e.active !== false, onchange: (ev) => { e.active = ev.target.checked; } }), ' active (gets new drafts)')),
-      h('div', { class: 'toolbar' },
-        h('button', { class: 'btn primary', onclick: () => act(async () => {
-          await api('/api/personas/save', { persona: e, isNew: per.isNew });
-          // A persona created from a suggestion leaves the suggestion list.
-          if (per.isNew && per.suggested) { await api('/api/personas/suggestions/remove', { slug: per.suggested }).catch(() => {}); if (per.trends) per.trends.suggestions = per.trends.suggestions.filter((x) => x.slug !== per.suggested); }
-          per.editing = null; per.suggested = null; per.data = null;
-        }, 'Persona saved — Publish to put its page live') }, 'Save'),
-        h('button', { class: 'btn', onclick: () => { per.editing = null; per.suggested = null; renderPersonas(); } }, 'Cancel'),
-        !per.isNew && e.collection === 'house' ? h('button', { class: 'btn', onclick: () => { if (confirm(`Delete persona ${e.slug}?`)) act(async () => { await api('/api/personas/remove', { slug: e.slug }); per.editing = null; per.data = null; }, 'Deleted'); } }, 'Delete') : null));
-  }
-
-  // Persona cards
-  const cards = h('div', { class: 'list' }, d.personas.map((p) => {
-    const g = per.gen[p.slug] ??= { topic: '', count: 1 };
-    const isRunning = running && personaJob.job?.mode === `persona:${p.slug}`;
-    const gen = (where) => {
-      const body = { slug: p.slug, topic: g.topic, count: g.count, model: per.model, force: per.force, where };
-      if (where === 'terminal') return act(() => api('/api/personas/generate', body), 'Opened in Terminal — drafts land in .drafts/house/');
-      personaJob.start('/api/personas/generate', body, 'Claude is writing — follow the log below');
-    };
-    return h('div', { class: 'card', style: `border-inline-start:4px solid ${p.accent};display:grid;gap:8px` },
-      h('div', { class: 'row' },
-        h('div', { class: 'body' },
-          h('div', { class: 'title', dir: 'auto' }, `${p.nameAr} · ${p.nameLatin}`, p.active === false ? h('span', { class: 'meta', style: 'display:inline' }, ' (inactive)') : null),
-          h('div', { class: 'meta', dir: 'auto' }, `${p.slug} · ${p.tagline} · ${catTitle(p.category)} · ${p.posts} published · ${p.week} this week · ${p.drafts} draft(s)`),
-          p.latest.length ? h('div', { class: 'meta', dir: 'auto' }, 'Latest: ', p.latest.slice(0, 3).map((x, i) => [i ? ' · ' : '', h('a', { href: `https://elhellal.com/articles/${encodeURIComponent(x.slug)}/`, target: '_blank', rel: 'noopener' }, x.title)])) : null),
-        h('a', { class: 'btn', href: `https://elhellal.com/authors/${p.slug}/`, target: '_blank', rel: 'noopener' }, 'Page'),
-        h('button', { class: 'btn', onclick: () => { per.editing = { ...p }; per.isNew = false; renderPersonas(); scrollTo(0, 0); } }, 'Edit')),
-      p.active === false ? null : h('div', { class: 'toolbar' },
-        h('input', { dir: 'auto', placeholder: 'Topic (empty = Claude picks from the persona’s topics)', value: g.topic, style: 'flex:1;min-width:220px', oninput: (e) => { g.topic = e.target.value; } }),
-        h('label', { class: 'meta' }, '× ', h('input', { type: 'number', min: 1, max: 5, value: g.count, style: 'width:50px', oninput: (e) => { g.count = Number(e.target.value) || 1; } })),
-        h('button', { class: 'btn primary', disabled: running, onclick: () => gen('panel') }, isRunning ? 'Writing…' : 'Generate'),
-        h('button', { class: 'btn', title: 'Interactive Claude Code session in Terminal', onclick: () => gen('terminal') }, 'In Terminal')));
-  }));
-
-  // Drafts
-  const drafts = d.drafts.length ? h('div', { class: 'list' }, d.drafts.map((x) => {
-    const p = d.personas.find((y) => y.slug === x.persona);
-    const isOpen = per.draft === x.file;
-    // Header image: drawn when the run ends, or on first request.
-    const headerSrc = '/api/personas/draft/header?file=' + encodeURIComponent(x.file) + '&v=' + (per.headerV ?? 0) + '-' + x.modified;
-    const head = h('div', { class: 'row' },
-      h('img', { src: headerSrc, loading: 'lazy', alt: '', style: 'width:120px;height:63px;object-fit:cover;border-radius:6px;flex:none;background:#222' }),
-      h('div', { class: 'body' },
-        h('div', { class: 'title', dir: 'auto' }, x.title || x.file),
-        h('div', { class: 'meta', dir: 'auto' }, `${p?.nameAr ?? x.persona}${x.topic ? ' · ' + x.topic : ''}${x.trend ? ' · 📈 ' + x.trend : ''} · ${x.words} words · ${x.citations} citations · ${new Date(x.modified).toLocaleString()}`),
-        x.warnings.length ? h('div', { class: 'meta bad' }, '⚠ ' + x.warnings.join(' · ')) : h('div', { class: 'meta ok' }, '✓ house style checks pass')),
-      h('button', { class: 'btn', onclick: async () => {
-        if (isOpen) { per.draft = null; return renderPersonas(); }
-        try { per.draftText = (await api('/api/personas/draft?file=' + encodeURIComponent(x.file))).content; per.draft = x.file; renderPersonas(); }
-        catch (e) { toast(e.message, true); }
-      } }, isOpen ? 'Close' : 'Review'));
-    if (!isOpen) return head;
-    const sentence = (per.draftText.replace(/^---[\s\S]*?---/, '').match(/[^.!؟\n(]{50,120}/)?.[0] ?? x.title).trim();
-    return h('div', {}, head, h('div', { class: 'card', style: 'display:grid;gap:8px' },
-      h('p', { class: 'meta' }, 'Check before approving: open 2–3 of the cited links and confirm the numbers; nothing presented as a personal experience; topic is AdSense-safe.'),
-      h('img', { src: headerSrc, alt: 'Header image', style: 'width:100%;max-width:800px;aspect-ratio:1600/840;border-radius:8px;background:#222' }),
-      h('div', { class: 'toolbar' },
-        h('span', { class: 'meta' }, 'Header image — becomes the post’s cover (public/thumbs/) on Approve, redrawn from the title.'),
-        h('button', { class: 'btn', onclick: () => act(async () => { await api('/api/personas/draft/header', { file: x.file, content: per.draftText }); per.headerV = (per.headerV ?? 0) + 1; per.data = null; }, 'Header redrawn') }, 'Redraw header')),
-      h('textarea', { dir: 'auto', rows: 28, style: full(';font-family:inherit;line-height:1.8'), oninput: (e) => { per.draftText = e.target.value; } }, per.draftText),
-      h('div', { class: 'toolbar' },
-        h('button', { class: 'btn primary', onclick: () => act(async () => { const r = await api('/api/personas/draft/approve', { file: x.file, content: per.draftText, force: per.force }); per.draft = null; per.data = null; return r; }, (r) => `Approved → ${r.file} — Publish to put it live`) }, 'Approve & publish file'),
-        h('button', { class: 'btn', onclick: () => act(async () => { await api('/api/personas/draft', { file: x.file, content: per.draftText }); per.data = null; }, 'Draft saved') }, 'Save draft'),
-        h('a', { class: 'btn', href: 'https://www.google.com/search?q=' + encodeURIComponent('"' + sentence + '"'), target: '_blank', rel: 'noopener' }, 'Google a sentence'),
-        h('button', { class: 'btn', onclick: () => { if (confirm('Delete this draft?')) act(async () => { await api('/api/personas/draft/remove', { file: x.file }); per.draft = null; per.data = null; }, 'Draft deleted'); } }, 'Delete'))));
-  })) : h('div', { class: 'empty' }, 'No drafts — Generate one from a persona above.');
-
-  paint('personas', top, editor,
-    trendsPanel(d, running),
-    h('h2', {}, `Drafts (${d.drafts.length})`), drafts,
-    h('h2', {}, `Personas (${d.personas.length})`), cards,
-    h('div', { class: 'toolbar' }, running ? h('button', { class: 'btn', onclick: () => act(() => api('/api/personas/stop', {}), 'Stopping…') }, 'Stop') : null),
-    personaJob.view());
-  personaJob.update(true);
 }
 
 // ─── Sites (quotes / books / biographies / quiz) ───
@@ -3961,8 +3746,11 @@ function removeArticle(x) {
   }, (r) => r.live ? 'Article deleted' : 'Article deleted (it was never deployed)');
 }
 
+</script>
+<script src="/studio.js"></script>
+<script>
 renderNav();
-refreshStats().then(() => go(location.hash.slice(1) || 'articles', { fromHash: true })).catch((e) => toast(e.message, true));
+refreshStats().then(() => go(location.hash.slice(1) || 'today', { fromHash: true })).catch((e) => toast(e.message, true));
 loadSites();
 </script>
 </body>

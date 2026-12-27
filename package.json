@@ -105,5 +105,8 @@
   "license": "MIT",
   "publishConfig": {
     "access": "public"
+  },
+  "patchedDependencies": {
+    "wrangler@4.67.0": "patches/wrangler@4.67.0.patch"
   }
 }

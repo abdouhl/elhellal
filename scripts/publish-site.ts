@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { syncMain } from './lib/community-main';
-import { missingNewVersion } from './lib/new-version';
+import { missingHome } from './lib/new-version';
 
 const ROOT = path.resolve(import.meta.dir, '..');
 const WRANGLER = path.join(ROOT, 'node_modules/.bin/wrangler');
@@ -85,7 +85,7 @@ if (steps.has('--build')) {
 }
 if (steps.has('--build') && (await run(process.execPath, ['run', 'build'])) !== 0) fail('The build failed. Nothing was deployed.');
 if (steps.has('--site')) {
-    const problem = missingNewVersion();
+    const problem = missingHome();
     if (problem) fail(`${problem} Nothing was deployed.`);
 }
 if (steps.has('--community')) {

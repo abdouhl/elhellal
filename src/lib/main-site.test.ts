@@ -47,6 +47,16 @@ describe('keeping pages in step', () => {
     });
     afterEach(() => fs.rmSync(root, { recursive: true }));
 
+    it('gives a house article one page, and takes it back to the drafts when it is taken down', async () => {
+        fs.mkdirSync(path.join(root, 'src/content/omar'), { recursive: true });
+        const own = path.join(root, 'src/content/omar/npm.md');
+        fs.writeFileSync(own, '---\ncommunityId: "n1798248086592281999"\ntitle: "حزم npm"\n---\nنص\n');
+        const omar = post({ id: 'n1798248086592281999', title: 'حزم npm', author: { handle: 'omar', name: 'عمر' } });
+        expect(await syncMain(root, API, serve([post(), omar]))).toEqual({ added: [], updated: [], removed: [] });
+        expect(await syncMain(root, API, serve([post()]))).toEqual({ added: [], updated: [], removed: ['npm'] });
+        expect(fs.existsSync(own)).toBe(false);
+        expect(fs.readFileSync(path.join(root, '.drafts/house/omar--npm.md'), 'utf8')).toBe('---\npersona: omar\ntitle: "حزم npm"\n---\nنص\n');
+    });
     it('leaves an unchanged article alone', async () => expect(await syncMain(root, API, serve([post()]))).toEqual({ added: [], updated: [], removed: [] }));
     it('takes over an edit, keeping address, date and category', async () => {
         expect(await syncMain(root, API, serve([post({ title: 'جديد', category: 'ai' })]))).toEqual({ added: [], updated: ['a'], removed: [] });
@@ -88,10 +98,10 @@ describe('keeping pages in step', () => {
 
 describe('the new version as the home page', () => {
     const old = '<html><head><title>الهلال</title><meta name="description" content="قديم"><meta property="og:title" content="o"><meta name="viewport" content="v"><link rel="sitemap" href="/s.xml"><script type="application/ld+json">{"@type":"WebSite"}</script></head><body><script type="application/ld+json">{"@type":"ItemList"}</script></body></html>';
-    const fresh = '<!DOCTYPE html><html lang="ar"><head><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>ت</title><meta name="description" content="جديد"><link rel="canonical" href="https://elhellal.com/"></head><body><p class="notice">نجرّبها <button data-leave>x</button></p><main></main></body></html>';
+    const fresh = '<!DOCTYPE html><html lang="ar"><head><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>ت</title><meta name="description" content="جديد"><link rel="canonical" href="https://elhellal.com/"></head><body><main></main></body></html>';
     it('is open to search engines and described like the site', () => {
         const html = mainHome(fresh, old);
-        expect(html).not.toMatch(/noindex|no-referrer|data-leave|ItemList|جديد/);
+        expect(html).not.toMatch(/noindex|no-referrer|ItemList|جديد/);
         expect(html).toContain('lang="ar">');
         for (const s of ['قديم', 'og:title', 'sitemap', 'WebSite', 'canonical']) expect(html.split(s).length).toBe(2);
     });

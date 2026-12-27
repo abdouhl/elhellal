@@ -32,7 +32,9 @@
 		"TURNSTILE_SITEKEY": "0x4AAAAAAHBJY95lvFw7KjoL",
 		"MAIL_FROM": "login@mail.elhellal.com",
 		// 95 a day can't pass the 3,000 included in a month. Raise it if sign-ins run out.
-		"MAILS_PER_DAY": "95"
+		"MAILS_PER_DAY": "95",
+		// The owner's own username(s): the admin's Studio may post there (src/studio.ts)
+		"OWN_HANDLES": "abderahmane"
 	},
 	// Daily cleanup of expired codes and sessions, and pictures nobody published.
 	"triggers": { "crons": ["20 3 * * *"] },

@@ -1,4 +1,4 @@
-// Trending keywords for the admin panel's Personas tab:
+// Trending keywords for the admin panel's Studio tab:
 //  - catalogTrends(): article keywords rising on Arabic Substack (the catalog itself), last
 //    `days` vs the `baseline` days before, counted once per author so one prolific writer
 //    can't make a trend on their own.

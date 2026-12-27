@@ -15,7 +15,7 @@ import path from 'node:path';
 import { articleSlug } from './article-slug.ts';
 import { hrefOf } from '../../src/lib/community-routes';
 import { cleanHtml, IMAGE_URL } from '../../src/lib/community-html.ts';
-import { frontmatter } from '../../src/lib/native-posts.ts';
+import { frontmatter, readNativePosts } from '../../src/lib/native-posts.ts';
 
 const SITE = 'https://elhellal.com';
 /** The Worker answers 40 posts at a time. */
@@ -30,6 +30,8 @@ export interface LivePost {
     category?: string;
     date?: string;
     reblog?: string;
+    /** Written with AI in the admin's Studio */
+    ai?: boolean;
     author?: { handle: string; name?: string };
 }
 export interface MainPage { id: string; slug: string; category: string; pubDate: string; file: string }
@@ -121,6 +123,7 @@ export function pageOf(p: LivePost, { category, pubDate, sisters }: { category: 
         `category: ${line(category)}`,
         ...(p.cover && IMAGE_URL.test(p.cover) ? [`large: ${line(SITE + p.cover)}`] : []),
         `communityId: ${line(p.id)}`,
+        ...(p.ai ? ['ai: true'] : []),
         '---',
         `<div>${html}</div>`,
         '',
@@ -152,7 +155,21 @@ export async function syncMain(root: string, base: string, get: Fetch = fetch): 
         fs.writeFileSync(page.file, text);
         out.updated.push(page.slug);
     }
-    const has = new Set(pages.map((p) => p.id));
+    // A house writer's article already has its file, in their own collection (the admin's Studio).
+    const house = readNativePosts(root).filter((p) => p.communityId && p.collection !== 'community');
+    const there = await livePosts(base, house.map((p) => p.communityId!), get);
+    for (const p of house.filter((x) => !there.has(x.communityId!))) {
+        // Taken down: back among the drafts, where it can be corrected or deleted.
+        const file = path.join(root, 'src/content', p.collection, `${p.slug}.md`);
+        const writer = p.persona ?? p.collection;
+        const text = fs.readFileSync(file, 'utf8').replace(/^(communityId|persona):.*\n/gm, '').replace(/^---\n/, `---\npersona: ${writer}\n`);
+        const drafts = path.join(root, '.drafts/house');
+        fs.mkdirSync(drafts, { recursive: true });
+        fs.writeFileSync(path.join(drafts, `${writer}--${p.slug}.md`), text);
+        fs.rmSync(file);
+        out.removed.push(p.slug);
+    }
+    const has = new Set([...pages.map((p) => p.id), ...house.map((p) => p.communityId!)]);
     for (const post of articles) {
         if (has.has(post.id) || off.includes(post.id) || post.type !== 'article' || post.reblog || !post.title) continue;
         const slug = articleSlug(root, post.title);

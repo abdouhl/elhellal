@@ -2,8 +2,22 @@
 import Layout from "../../layouts/Layout.astro";
 import BreadcrumbSchema from "../../components/schema/BreadcrumbSchema.astro";
 import { getAuthors } from "../../utils/authors";
+import { readNativePosts } from "../../lib/native-posts";
 
 const authors = await getAuthors();
+// Those who write here first: the house's writers, and readers whose articles have a page.
+const house = authors.filter((a) => a.isHouse && a.articles.length);
+const readers = new Map<string, { href: string; name: string; n: number }>();
+for (const p of readNativePosts()) {
+  const handle = p.communityId && p.authorUrl?.match(/^https:\/\/elhellal\.com\/(?:authors|u)\/([^/]+)/)?.[1];
+  if (!handle) continue;
+  const href = `/authors/${handle}/`;
+  readers.set(href, { href, name: p.author ?? "", n: (readers.get(href)?.n ?? 0) + 1 });
+}
+const others = authors.filter((a) => !a.isPersonal);
+const CARDS = 60;
+const top = others.slice(0, CARDS);
+const rest = others.slice(CARDS).map((a) => ({ slug: a.screen_name, label: a.displayName || `@${a.screen_name}` })).sort((a, b) => a.label.localeCompare(b.label, "ar"));
 
 const breadcrumbs = [
   { name: "الرئيسية", url: "https://elhellal.com" },
@@ -29,12 +43,24 @@ const breadcrumbs = [
     </nav>
 
     <header class="authors-header">
-      <h1>تصفح حسب الكاتب</h1>
-      <p>{authors.length} كاتباً ساهموا في مقالات الهلال</p>
+      <h1>الكتّاب</h1>
+      <p>{authors.length + readers.size} كاتباً على الهلال</p>
     </header>
 
+    <h2>يكتبون على الهلال</h2>
     <ul role="list" class="author-grid">
-      {authors.map((author) => {
+      {[...readers.values()].map((r) => (
+        <li><a href={r.href} class="author-card"><span class="author-card-initial" style="background:#7c4a03">{r.name.trim().charAt(0)}</span><span class="author-card-handle">{r.name}</span><span class="author-card-count">{r.n} مقالة</span></a></li>
+      ))}
+      {house.map((author) => (
+        <li><a href={`/authors/${encodeURIComponent(author.screen_name)}/`} class="author-card"><span class="author-card-initial" style={`background:${author.accent}`}>{author.displayName?.trim().charAt(0)}</span><span class="author-card-handle">{author.displayName}</span><span class="author-card-count">{author.articles.length} مقالة</span></a></li>
+      ))}
+    </ul>
+    <p class="authors-join"><a href="/#/new/article">اكتب مقالك الأول، وتصبح لك صفحة هنا</a></p>
+
+    <h2>الأكثر حضوراً من Substack والمدونات</h2>
+    <ul role="list" class="author-grid">
+      {top.map((author) => {
         const label = author.displayName || `@${author.screen_name}`;
         return (
           <li>
@@ -59,9 +85,19 @@ const breadcrumbs = [
         );
       })}
     </ul>
+
+    <details class="authors-all">
+      <summary>كل الكتّاب ({rest.length})</summary>
+      <ul role="list">{rest.map((a) => <li><a href={`/authors/${encodeURIComponent(a.slug)}/`} dir="auto">{a.label}</a></li>)}</ul>
+    </details>
   </main>
 
   <style>
+    .authors-page h1, .authors-page h2, .authors-all summary { color: var(--content-primary); }
+    .authors-page h2 { margin: 32px 0 14px; font-size: 20px; }
+    .authors-join a { display: inline-block; margin-top: 16px; color: DarkOrange; text-underline-offset: 5px; }
+    .authors-all { margin-top: 32px; } .authors-all summary { padding: 14px 0; cursor: pointer; font-size: 18px; font-weight: 700; }
+    .authors-all ul { columns: 220px; column-gap: 24px; margin: 0; padding: 0; list-style: none; } .authors-all a { display: block; overflow: hidden; padding: 6px 0; color: var(--content-secondary); font-size: 14px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; } .authors-all a:hover { color: DarkOrange; }
     .authors-page {
       max-width: 1100px;
       margin: 0 auto;

@@ -1,7 +1,7 @@
 /**
  * Writes what src/lib/community-catalog.ts reads (the formats are described
  * there). Returned as path → content: the build saves it under
- * dist/community-data/ (COMMUNITY_DATA=1, see build-worker-data.ts), the dev
+ * dist/community-data/ (see build-worker-data.ts), the dev
  * server serves it from memory.
  */
 import { bookCard, linkNames, MOST_QUOTES, personCard, quotedSlug, quotePage, voiceCard, type Linked, type Said, type Source } from '../../src/lib/community-pages';

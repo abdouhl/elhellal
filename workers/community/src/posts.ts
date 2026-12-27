@@ -98,7 +98,7 @@ export function clean(body: Body): string {
     return JSON.stringify({ ...base, html, slug, entry });
 }
 
-function arabicOnly(json: string) {
+export function arabicOnly(json: string) {
     if (foreignInPost(JSON.parse(json))) throw new HttpError(400, 'arabic only');
 }
 
@@ -224,7 +224,9 @@ async function ownPost(env: Env, v: Visitor, id: string): Promise<PostRow> {
 export async function editPost(env: Env, v: Visitor, id: string, body: Body) {
     const p = await ownPost(env, v, id);
     if (body.type !== p.type) throw new HttpError(400, 'bad post');
-    const draft = clean(body);
+    let draft = clean(body);
+    // Written with AI in the Studio: an edit doesn't take the label off.
+    if (JSON.parse((p.draft ?? p.live)!).ai) draft = JSON.stringify({ ...JSON.parse(draft), ai: true });
     if (!p.account) guestOnly(draft);
     else await checkFiles(env, p.account, draft);
     const hidden = p.account ? !!body.hidden : true;

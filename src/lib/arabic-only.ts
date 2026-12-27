@@ -21,6 +21,12 @@ export const htmlWords = (html: string): string =>
     });
 
 type Any = Record<string, any>;
+/** The house's own articles name things as their sources do (npm, MCP): Arabic with some Latin in it, as on /articles/. */
+export function houseArticle(p: Any): boolean {
+    const count = (s: string, script: RegExp) => s.match(script)?.length ?? 0;
+    const arabic = (s: string) => count(s, /\p{Script=Arabic}/gu) > 2 * count(s, /\p{Script=Latin}/gu);
+    return p.type === 'article' && /\p{Script=Arabic}{2}/u.test(p.title ?? '') && arabic(htmlWords(p.html ?? ''));
+}
 /** Everything in a post that readers see as its writer's words. Addresses and slugs are not. */
 export function foreignInPost(p: Any): string {
     const e = p.entry ?? {};

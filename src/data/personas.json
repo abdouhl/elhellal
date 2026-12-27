@@ -1,7 +1,7 @@
 {
   "caps": {
-    "perPersona": 2,
-    "total": 5
+    "perPersona": 100,
+    "total": 100
   },
   "personas": [
     {
@@ -21,7 +21,9 @@
         "الأمن السيبراني",
         "الشركات الناشئة التقنية"
       ],
-      "active": true
+      "active": true,
+      "style": "circuit",
+      "scene": "Isometric illustration: every object is a small solid block seen from above at 30 degrees, crisp faces in three tones each, thin glowing lines running between them. Deep indigo ground, electric blue and mint light, one coral object. Clean, technical, like a tiny machine city."
     },
     {
       "slug": "layla",
@@ -39,7 +41,9 @@
         "النظم البيئية الصحراوية",
         "التغير المناخي في العالم العربي"
       ],
-      "active": true
+      "active": true,
+      "style": "dunes",
+      "scene": "Paper-cut layers: hills, plants, water and sky as stacked sheets of cut paper, each with a soft drop shadow, wavy hand-cut edges. Daylight. Sage, forest green, sand, warm cream, a terracotta sun."
     },
     {
       "slug": "youssef",
@@ -57,7 +61,9 @@
         "ريادة الأعمال",
         "التاريخ الاقتصادي العربي"
       ],
-      "active": true
+      "active": true,
+      "style": "columns",
+      "scene": "Engraving on banknote paper: fine parallel hatching and guilloche curves model every form, two inks only, dark brown and burnt orange on cream. Objects drawn like an old bond certificate, large and centred, with wide empty margins."
     },
     {
       "slug": "yacine",
@@ -76,7 +82,9 @@
         "التمويل اللامركزي",
         "أمن Web3"
       ],
-      "active": true
+      "active": true,
+      "style": "blocks",
+      "scene": "Neon wireframe in the dark: objects made only of glowing violet and cyan outlines with a blurred halo, over a faint perspective grid. Black-purple ground, no filled shapes except one solid bright one."
     },
     {
       "slug": "salma",
@@ -97,7 +105,9 @@
         "الشعور بالضياع",
         "الانتماء"
       ],
-      "active": true
+      "active": true,
+      "style": "petals",
+      "scene": "Watercolour: soft blurred washes with uneven edges and pigment pooling, pale pink, dusty rose, grey-lilac on off-white paper, a few thin ink lines for the details. Much empty paper. Quiet, tender, one small lonely object."
     },
     {
       "slug": "karim",
@@ -117,7 +127,9 @@
         "علم النفس الإنساني",
         "بناء العادات النفسية اليومية"
       ],
-      "active": true
+      "active": true,
+      "style": "ripples",
+      "scene": "Calm minimal landscape in smooth gradients: horizontal bands of mist, water and distant hills in teal, pale blue and peach at dawn, a single small figure or object with its reflection. No outlines, a lot of air."
     },
     {
       "slug": "rania",
@@ -138,7 +150,9 @@
         "التوقعات الرومانسية والواقع",
         "اختيار الشريك"
       ],
-      "active": true
+      "active": true,
+      "style": "threads",
+      "scene": "One continuous line drawing: a single unbroken dark-red line of even weight draws the people and objects on warm ivory, with two or three loose flat blobs of coral and blush behind it that do not match the outline."
     },
     {
       "slug": "hadi",
@@ -159,7 +173,9 @@
         "متى تنتهي الصداقة",
         "الضيافة والتواصل الاجتماعي"
       ],
-      "active": true
+      "active": true,
+      "style": "circles",
+      "scene": "Mid-century poster with friendly geometric people: bodies from circles, half circles and rectangles, no facial features beyond a simple nose or smile, flat teal, mustard, brick and cream, slight misprint offset between colour and shape."
     },
     {
       "slug": "nadia",
@@ -180,7 +196,9 @@
         "الصمت العقابي والانسحاب",
         "الخلافات العائلية بين الإخوة"
       ],
-      "active": true
+      "active": true,
+      "style": "dialogue",
+      "scene": "Comic panel: bold black ink outlines, halftone dots for shade, flat indigo, yellow and white, tilted panel borders splitting the picture in two sides that face each other. Speech balloons stay empty."
     },
     {
       "slug": "ziad",
@@ -201,7 +219,9 @@
         "الاختيار والندم",
         "الفلسفة في الحياة اليومية"
       ],
-      "active": true
+      "active": true,
+      "style": "paths",
+      "scene": "Surreal and metaphysical, like a dream piazza: long hard evening shadows, empty arcades, a few out-of-scale objects, a tiny figure. Ochre ground, dusty green-blue sky, stone grey, brown."
     },
     {
       "slug": "sara",
@@ -222,7 +242,9 @@
         "القلق الليلي وكثرة التفكير",
         "عادات ما قبل النوم"
       ],
-      "active": true
+      "active": true,
+      "style": "night",
+      "scene": "Night gouache: velvety deep navy and slate blue, matte brush texture, silver moonlight with one small warm window or lamp. Rounded sleepy shapes, soft edges, stars as tiny dabs."
     },
     {
       "slug": "ilyas",
@@ -243,7 +265,9 @@
         "اللانهاية",
         "الاحتمالات والصدفة"
       ],
-      "active": true
+      "active": true,
+      "style": "geometry",
+      "scene": "Blueprint: white and pale-blue construction lines on deep blue graph paper, with compass arcs, tick marks and dashed projections, and one part of the figure filled in solid gold. Exact, symmetrical."
     },
     {
       "slug": "tariq",
@@ -264,7 +288,9 @@
         "المسامحة دون نسيان",
         "استعادة الثقة بالنفس"
       ],
-      "active": true
+      "active": true,
+      "style": "mend",
+      "scene": "Kintsugi ceramics: smooth matte shapes in plum, smoke and bone with visible cracks filled by shining gold lines, on a dark aubergine ground with one soft side light. Still life, few objects."
     },
     {
       "slug": "sami",
@@ -285,7 +311,9 @@
         "تجارة اللؤلؤ والتوابل",
         "صعود المدن التجارية وأفولها"
       ],
-      "active": true
+      "active": true,
+      "style": "compass",
+      "scene": "Old map and manuscript: aged parchment with stains, coastlines and ships and city walls drawn in sepia ink with flat olive, brick and faded blue tints, a compass rose, a decorated border, everything seen in flattened perspective."
     },
     {
       "slug": "mona",
@@ -307,7 +335,9 @@
         "أدب المهجر",
         "الانتماء المتعدد"
       ],
-      "active": true
+      "active": true,
+      "style": "doors",
+      "scene": "Collage: torn paper pieces, blocks of terracotta, black, cream and sky blue, a silhouette cut out to show another place inside it, strips of tape, rough edges and visible paper grain."
     },
     {
       "slug": "huda",
@@ -328,7 +358,9 @@
         "الجمعيات والادخار الجماعي في الثقافة العربية",
         "التخطيط المالي لما بعد التقاعد"
       ],
-      "active": true
+      "active": true,
+      "style": "coins",
+      "scene": "Glossy soft 3D look: rounded inflated objects with gradients, highlights and soft contact shadows, gold and honey on a pale butter ground with one emerald object. Playful, tidy, big."
     },
     {
       "slug": "rim",
@@ -349,7 +381,9 @@
         "الآلات التقليدية: العود والقانون والناي",
         "التسجيلات القديمة وأرشفة التراث الموسيقي"
       ],
-      "active": true
+      "active": true,
+      "style": "vinyl",
+      "scene": "Art deco concert poster: symmetrical sunbursts, stepped arches and long elegant curves, metallic gold lines on deep crimson and black, a stage light from above."
     },
     {
       "slug": "hamza",
@@ -370,7 +404,9 @@
         "كيف تعرف المسابير موقعها في الفضاء",
         "أسماء النجوم العربية في الخرائط الحديثة"
       ],
-      "active": true
+      "active": true,
+      "style": "orbits",
+      "scene": "Retro space travel poster: huge planets with grainy airbrushed shading, long curves, tiny travellers for scale, petrol blue, orange, cream and magenta dusk, visible grain."
     },
     {
       "slug": "anas",
@@ -391,7 +427,9 @@
         "ثقافة المشجّعين والمدرّجات",
         "علوم الأداء الرياضي"
       ],
-      "active": true
+      "active": true,
+      "style": "pitch",
+      "scene": "Screen-printed sports poster: diagonal motion, speed stripes, simplified bodies or balls in strong action, only three flat inks, lime green, black and white, rough halftone texture."
     },
     {
       "slug": "rasha",
@@ -412,7 +450,9 @@
         "الإيثار في التراث العربي",
         "كيف نساعد دون أن نحترق"
       ],
-      "active": true
+      "active": true,
+      "style": "leaves",
+      "scene": "Folk embroidery: motifs of plants, hands, birds and houses built of small cross stitches and running stitches in mint, coral, sun yellow and white on dark teal linen, mirrored left and right."
     },
     {
       "slug": "bilal",
@@ -433,7 +473,9 @@
         "المطارات بوصفها مدنًا",
         "وقود الطيران والانبعاثات"
       ],
-      "active": true
+      "active": true,
+      "style": "flight",
+      "scene": "Vintage technical cutaway: a clean side view of the machine with sections opened to show the inside, thin leader lines without labels, pale sky blue, cream, signal red and graphite, light clouds."
     },
     {
       "slug": "nour",
@@ -454,7 +496,9 @@
         "الرجاء والخوف",
         "السكينة في زمن القلق"
       ],
-      "active": true
+      "active": true,
+      "style": "lantern",
+      "scene": "Stained glass: pieces of jewel-coloured glass, emerald, amber, deep blue and ruby, separated by thick dark lead lines, a light source glowing through the centre and spilling colour on a dark floor."
     },
     {
       "slug": "adel",
@@ -475,7 +519,9 @@
         "موجات الحر وقياس الحرارة",
         "الغيوم وأنواعها"
       ],
-      "active": true
+      "active": true,
+      "style": "wind",
+      "scene": "Ukiyo-e weather print: bold curling waves, clouds and slanting rain in flat colour with dark contour lines, wood-grain texture, graded bokashi sky, Prussian blue, foam white, pale yellow."
     },
     {
       "slug": "amira",
@@ -496,7 +542,42 @@
         "رحلات القطار في المغرب العربي",
         "أدب الرحلة العربي"
       ],
-      "active": true
+      "active": true,
+      "style": "arches",
+      "scene": "Travel sketchbook: loose fountain-pen lines with quick watercolour spots, alleys, arches, laundry and cats in perspective, magenta bougainvillea, sun-bleached plaster and blue doors, unfinished edges fading into white paper."
     }
-  ]
+  ],
+  "me": {
+    "slug": "abderahmane",
+    "collection": "community",
+    "nameAr": "عبد الرحمن",
+    "nameLatin": "ABDERAHMANE",
+    "tagline": "الطب · الكتابة · التعلّم",
+    "bio": "طالب طب يكتب عن الطب والكتابة وطرق التعلّم.",
+    "accent": "#0d9488",
+    "style": "pulse",
+    "category": "health",
+    "also": [
+      "education",
+      "writing",
+      "productivity",
+      "mental-health",
+      "self-development",
+      "nutrition",
+      "biology"
+    ],
+    "voice": "A medical student explaining what they are studying to a curious reader who isn't in medicine. Clear, humble, precise; starts from a real study or a common question, explains the mechanism simply, separates what is well established from what is still debated, and ends with something the reader can use when learning or writing.",
+    "topics": [
+      "كيف يعمل الجسم",
+      "فهم الأمراض الشائعة",
+      "تاريخ الطب والأطباء",
+      "الذاكرة والمذاكرة الفعّالة",
+      "التكرار المتباعد والاسترجاع النشط",
+      "عادات الكتابة",
+      "تعلّم مهارة جديدة",
+      "كتب عن الطب والتعلّم والكتابة"
+    ],
+    "active": true,
+    "scene": "Flat vector night scene, like the reference picture: simple solid shapes without outlines, midnight navy room, a walnut-brown desk across the lower quarter, one warm lamp or other light whose soft cone falls on the main object, small accents in orange, mustard, brick red and teal. Everyday objects of a medical student (books, a skull or an anatomical model, a stethoscope, notebooks, a window with a crescent moon) are mixed with one quietly impossible thing that says what the article is about, such as Arabic letters flying out of an open book. The objects and the room change with the article; it is never the same desk twice."
+  }
 }

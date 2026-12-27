@@ -49,17 +49,25 @@ import { QUIZ_BLOGS } from './lib/quiz-tumblr-blogs.ts';
 import { frontmatter, readNativePosts, type NativePost } from '../src/lib/native-posts.ts';
 import type { PersonalBlogPerson } from '../src/data/personal-blogs.ts';
 import { slugifyTag } from '../src/utils/tag-slug.ts';
-import { catalogTrends, googleTrends, matchPersona, type CatalogTrend, type GoogleTrend } from './lib/trends.ts';
+import { catalogTrends, googleTrends, matchPersona, normalizeKeyword, type CatalogTrend, type GoogleTrend } from './lib/trends.ts';
 import { archivePages } from './lib/substack-archive.ts';
-import { annotatedDay, categorize, isStale, listDays, readDay, setCategory, snapshot, today as trendToday, uncategorized } from './lib/trend-history.ts';
-import { renderHeaders, type HeaderInput } from './lib/article-header.ts';
-import { newVersion, setShare } from './lib/new-version.ts';
+import { annotatedDay, categorize, isStale, listDays, readCategories as readTrendCategories, readDay, setCategory, snapshot, today as trendToday, uncategorized } from './lib/trend-history.ts';
+import { renderHeaders, renderPages, type HeaderInput } from './lib/article-header.ts';
+import { personalBlogs, personaArt } from '../src/data/personal-blogs.ts';
+import { bannerHtml, cardHtml, DESIGNS, faceHtml, motif } from './lib/persona-art.ts';
+import * as Studio from './lib/studio.ts';
+import { matchKey } from '../src/lib/sister-sites.ts';
+import { linesOf, readSpeakers } from './lib/sisters.ts';
+import { foreignInPost, houseArticle } from '../src/lib/arabic-only.ts';
+import { builtAt } from './lib/new-version.ts';
 import { keepOff, mainPages, setMainCategory, syncMain } from './lib/community-main.ts';
 import { articleSlug, freeSlug } from './lib/article-slug.ts';
 import { isAvatar } from '../src/lib/avatars.ts';
 
 const portArg = process.argv.indexOf('--port');
 const PORT = portArg > -1 ? Number(process.argv[portArg + 1]) : 4322;
+/** `--quiet`: nothing runs by itself (discovery, trends), for a second admin next to the real one. */
+const QUIET = process.argv.includes('--quiet');
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const PAGE = fileURLToPath(new URL('admin/index.html', import.meta.url));
 const SITE = 'https://elhellal.com';
@@ -796,15 +804,17 @@ function dailyDiscover() {
     console.log('🔎 Daily discovery: new Substack authors + their trending posts');
     startJob(discoverSlot, DISCOVER_SCRIPT, [], { mode: 'discover (daily)', scopes: [] });
 }
-setTimeout(dailyDiscover, 2 * 60_000);
-setInterval(dailyDiscover, 15 * 60_000);
+if (!QUIET) {
+    setTimeout(dailyDiscover, 2 * 60_000);
+    setInterval(dailyDiscover, 15 * 60_000);
+}
 
 // ─── Publish ──────────────────────────────────────────────────────────────────
 // check-data → build → wrangler deploy, one step at a time in one slot, plus a
 // git summary of the changes, a commit (data paths, or everything) and git push.
 
 /** What the admin and the importers change. Commits only ever include these. */
-const DATA_PATHS = ['src/content/community', 'src/content/house', 'src/content/omar', 'src/content/layla', 'src/content/youssef', 'src/content/yacine', 'public/thumbs', 'src/data/catalog', 'src/data/moderation', 'src/data/community-main.json', 'src/data/author-names.json', 'src/data/external-blogs.ts', 'public/llms.txt', 'scripts/admin/roadmap.json'];
+const DATA_PATHS = ['src/content/community', 'src/content/house', 'src/content/omar', 'src/content/layla', 'src/content/youssef', 'src/content/yacine', 'public/thumbs', 'public/personas', 'src/data/personas.json', 'src/data/catalog', 'src/data/moderation', 'src/data/community-main.json', 'src/data/author-names.json', 'src/data/external-blogs.ts', 'public/llms.txt', 'scripts/admin/roadmap.json'];
 const BUN = process.execPath;
 const publishSite = (...steps: string[]) => ({ cmd: [BUN, 'run', 'scripts/publish-site.ts', ...steps], display: `bun run scripts/publish-site.ts ${steps.join(' ')}` });
 const PUBLISH_STEPS: Record<string, { cmd: string[]; display: string }> = {
@@ -881,16 +891,7 @@ function catalogDelta(files: string[]) {
 }
 
 function publishState(params: URLSearchParams) {
-    return { job: publishSlot.job ? publicJob(publishSlot.job, Number(params.get('from')) || 0) : null, newVersion: newVersion() };
-}
-
-/** How many visitors get the new website as their home page. Live with the next deploy. */
-function publishShare(body: Body) {
-    if (publishSlot.proc) throw new HttpError(409, 'A publish step is running — change it when it has finished');
-    const share = Number(body.share);
-    if (typeof body.share !== 'number' || !Number.isInteger(share) || share < 0 || share > 100) throw new HttpError(400, 'Write a whole number from 0 to 100');
-    setShare(share);
-    return { ok: true, newVersion: newVersion() };
+    return { job: publishSlot.job ? publicJob(publishSlot.job, Number(params.get('from')) || 0) : null, builtAt: builtAt() };
 }
 
 function gitState() {
@@ -4293,13 +4294,13 @@ function communityKey(): string {
     return fs.existsSync(file) ? (fs.readFileSync(file, 'utf8').match(/^ADMIN_KEY=(.+)$/m)?.[1] ?? '') : '';
 }
 
-async function community(at: string, body?: Body): Promise<Response> {
+async function community(at: string, body?: Body | Uint8Array): Promise<Response> {
     let res: Response;
     try {
         res = await fetch(`${COMMUNITY_URL}/admin/${at}`, {
             method: body ? 'POST' : 'GET',
             headers: { authorization: `Bearer ${communityKey()}` },
-            ...(body ? { body: JSON.stringify(body) } : {}),
+            ...(body ? { body: body instanceof Uint8Array ? new Blob([new Uint8Array(body)]) : JSON.stringify(body) } : {}),
         });
     } catch {
         throw new HttpError(502, `Nothing answers at ${COMMUNITY_URL}. Start the site with \`bun run start\`, then refresh.`);
@@ -4309,14 +4310,18 @@ async function community(at: string, body?: Body): Promise<Response> {
     throw new HttpError(res.status, error || `Community Worker answered ${res.status}`);
 }
 
+/** Names under /authors/ that belong to writers of the catalog or the house: a reader can't have one. */
+const catalogNames = () => new Set([...readArticles().articles.flatMap((c) => c.content.map((x) => x.screen_name.toLowerCase())), ...Object.keys(personalBlogs)]);
 async function communityQueue(params: URLSearchParams) {
-    const queue = (await (await community(`queue?state=${encodeURIComponent(params.get('state') || 'pending')}`)).json()) as { items: Array<{ kind: string; id: string }> };
+    const queue = (await (await community(`queue?state=${encodeURIComponent(params.get('state') || 'pending')}`)).json()) as { items: Array<{ kind: string; id: string; content?: { handle?: string } }> };
+    const taken = queue.items.some((x) => x.kind === 'profile') ? catalogNames() : null;
     const pages = new Map(mainPages(COMMUNITY_DIR).map((p) => [p.id, { slug: p.slug, category: p.category }]));
-    return { ...queue, items: queue.items.map((x) => ({ ...x, main: (x.kind === 'post' && pages.get(x.id)) || null })) };
+    return { ...queue, items: queue.items.map((x) => ({ ...x, main: (x.kind === 'post' && pages.get(x.id)) || null, taken: x.kind === 'profile' && !!taken?.has((x.content?.handle ?? '').toLowerCase()) })) };
 }
 /** After a decision: the pages on the main site follow it. While something is being published they wait for the next build, which does the same. */
 async function followOnMain<T extends object>(done: T) {
-    if (publishSlot.proc) return done;
+    // Posts of a local copy never replace the real pages.
+    if (publishSlot.proc || !COMMUNITY_URL.startsWith('https://')) return done;
     try {
         return { ...done, main: await syncMain(ROOT, COMMUNITY_URL) };
     } catch (e) {
@@ -4328,6 +4333,10 @@ async function followOnMain<T extends object>(done: T) {
 async function communityDecide({ category, ...body }: Body) {
     const chosen = String(category ?? '');
     if (chosen && !readArticles().articles.some((c) => c.category === chosen)) throw new HttpError(400, 'Pick a category');
+    if (body.kind === 'profile' && body.action === 'approve') {
+        const { items } = await communityQueue(new URLSearchParams());
+        if (items.find((x) => x.kind === 'profile' && x.id === body.id)?.taken) throw new HttpError(409, 'Another writer on the site has this handle, and /authors/<handle>/ is their page. Send it back and ask for a different one');
+    }
     const done = (await (await community('decide', body)).json()) as object;
     if (body.kind === 'post' && body.action === 'approve' && chosen) setMainCategory(ROOT, String(body.id), chosen);
     return followOnMain(done);
@@ -4374,18 +4383,23 @@ const RESERVED_PERSONA_SLUGS = new Set([HOUSE, 'community', 'admin', 'write', 'w
 const personaSlot: Slot = {
     job: null,
     proc: null,
-    // Every generated draft gets its header image as soon as the run ends.
+    // Every generated draft gets a title card as soon as the run ends, then Claude draws its scene over it.
     onExit: () => {
-        if (personaSlot.job?.mode.startsWith('persona:') && personaSlot.job.mode !== 'persona:suggest') {
-            void drawDraftHeaders().catch((e) => console.error('draft headers:', e));
-        }
+        const { job } = personaSlot;
+        const writer = drawAfter;
+        drawAfter = '';
+        if (job?.mode.startsWith('persona:') && job.mode !== 'persona:suggest') void drawDraftHeaders().catch((e) => console.error('draft headers:', e));
+        if (writer && job?.exitCode === 0 && !job.stopped) startScenes(['--new', writer], writer);
     },
 };
 const THUMBS_DIR = path.join(ROOT, 'public/thumbs');
 
-interface PersonaFile { caps: { perPersona: number; total: number }; personas: PersonalBlogPerson[] }
+interface PersonaFile { caps: { perPersona: number; total: number }; personas: PersonalBlogPerson[]; me: PersonalBlogPerson }
 
 const readPersonas = () => readJson<PersonaFile>(PERSONAS_JSON);
+/** Everyone the Studio writes for: the owner of the site (on their own account), then the house writers. */
+const everyone = (f = readPersonas()) => [f.me, ...f.personas];
+const isMe = (slug: string, f = readPersonas()) => slug === f.me.slug;
 const isoDaysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 /** The persona a native post belongs to, or null for reader articles. */
 const postPersona = (p: NativePost) => (p.collection === HOUSE ? (p.persona ?? null) : p.origin === 'personal' ? p.collection : null);
@@ -4446,6 +4460,7 @@ function lintDraft(fm: Record<string, string>, body: string, personas: PersonalB
     const warnings: string[] = [];
     if (!fm.title) warnings.push('no title');
     if (!fm.description) warnings.push('no description');
+    if (Studio.machineTitle(fm.title ?? '')) warnings.push('the title sounds machine-made: say it plainly');
     if (!personas.some((p) => p.slug === fm.persona)) warnings.push(`unknown persona "${fm.persona ?? ''}"`);
     if (words < 450) warnings.push(`short (${words} words)`);
     if (words > 950) warnings.push(`long (${words} words)`);
@@ -4459,7 +4474,7 @@ function lintDraft(fm: Record<string, string>, body: string, personas: PersonalB
     return { words, citations, warnings };
 }
 
-function listDrafts(personas = readPersonas().personas): Draft[] {
+function listDrafts(personas = everyone()): Draft[] {
     if (!fs.existsSync(DRAFTS_DIR)) return [];
     return fs
         .readdirSync(DRAFTS_DIR)
@@ -4489,19 +4504,21 @@ function personasOverview() {
     const f = readPersonas();
     const by = personaPosts();
     const week = weekCounts(by);
-    const drafts = listDrafts(f.personas);
+    const drafts = listDrafts(everyone(f));
     return {
         caps: f.caps,
         weekTotal: week.total,
-        draftTotal: drafts.length,
+        draftTotal: drafts.filter((d) => !isMe(d.persona, f)).length,
         models: AI_MODELS,
         categories: data.articles.map((c) => ({ category: c.category, title: c.title })),
-        personas: f.personas.map((p) => ({
+        me: f.me.slug,
+        designs: Object.entries(DESIGNS).map(([id, d]) => ({ id, label: d.label })),
+        personas: everyone(f).map((p) => ({
             ...p,
             posts: by.get(p.slug)?.length ?? 0,
             week: week.per.get(p.slug) ?? 0,
             drafts: drafts.filter((d) => d.persona === p.slug).length,
-            latest: (by.get(p.slug) ?? []).slice(0, 5).map((x) => ({ slug: x.slug, title: x.title, pubDate: x.pubDate })),
+            latest: (by.get(p.slug) ?? []).slice(0, 5).map((x) => ({ slug: x.slug, title: x.title, pubDate: x.pubDate, communityId: x.communityId })),
         })),
         drafts,
     };
@@ -4513,7 +4530,8 @@ function savePersona(body: Body) {
     const isNew = body.isNew === true;
     const slug = str(i.slug).trim().toLowerCase();
     if (!PERSONA_SLUG_RE.test(slug)) throw new HttpError(400, 'Slug: lowercase English letters, digits and dashes (2–31), starting with a letter');
-    const existing = f.personas.find((p) => p.slug === slug);
+    const me = isMe(slug, f);
+    const existing = everyone(f).find((p) => p.slug === slug);
     if (isNew) {
         if (existing) throw new HttpError(409, `A persona "${slug}" already exists`);
         if (RESERVED_PERSONA_SLUGS.has(slug) || fs.existsSync(path.join(CONTENT_DIR, slug))) throw new HttpError(409, `"${slug}" is reserved`);
@@ -4538,13 +4556,18 @@ function savePersona(body: Body) {
             .map((t) => t.replace(/\s+/g, ' ').trim().slice(0, 80))
             .filter(Boolean)
             .slice(0, 20),
-        active: i.active !== false,
+        style: text('style', 30) || 'moon',
+        ...(text('scene', 1200) ? { scene: text('scene', 1200) } : {}),
+        ...(existing?.also ? { also: existing.also } : {}),
+        active: me || i.active !== false,
     };
+    if (!DESIGNS[p.style!]) throw new HttpError(400, 'Pick a header design');
     if (!p.nameAr || !p.nameLatin || !p.tagline || !p.bio) throw new HttpError(400, 'Arabic name, Latin name, tagline and bio are required');
     if (!/^#[0-9a-f]{6}$/.test(p.accent)) throw new HttpError(400, 'Accent must be a #rrggbb colour');
     if (!data.articles.some((c) => c.category === p.category)) throw new HttpError(400, `Unknown category: ${p.category}`);
     const personas = existing ? f.personas.map((x) => (x.slug === slug ? p : x)) : [...f.personas, p];
-    writeJson(PERSONAS_JSON, { ...f, personas });
+    writeJson(PERSONAS_JSON, me ? { ...f, me: p } : { ...f, personas });
+    if (!me && (existing?.style !== p.style || existing?.accent !== p.accent)) void drawWriterArt([p], true).catch((e) => console.error('writer art:', e));
     return { ok: true, persona: p };
 }
 
@@ -4573,10 +4596,12 @@ function saveCaps(body: Body) {
 
 /** How many more drafts the weekly caps allow for `p` (pending drafts count against them). */
 function capRoom(f: PersonaFile, p: PersonalBlogPerson) {
+    // The caps keep the house writers from flooding the site; the owner decides for themselves.
+    if (isMe(p.slug, f)) return Infinity;
     const week = weekCounts();
     const drafts = listDrafts(f.personas);
     const mine = (week.per.get(p.slug) ?? 0) + drafts.filter((d) => d.persona === p.slug).length;
-    return Math.max(0, Math.min(f.caps.perPersona - mine, f.caps.total - week.total - drafts.length));
+    return Math.max(0, Math.min(f.caps.perPersona - mine, f.caps.total - week.total - drafts.filter((d) => !isMe(d.persona, f)).length));
 }
 
 // ─── Trends: what to write about, and which personas are missing ───
@@ -4595,7 +4620,7 @@ async function loadTrends(refresh = false) {
 
 async function trendsOverview(params: URLSearchParams) {
     const t = await loadTrends(params.get('refresh') === '1');
-    const personas = readPersonas().personas;
+    const personas = everyone();
     const title = (c: string) => data.articles.find((x) => x.category === c)?.title ?? c;
     const catalog = t.catalog.map((x) => ({ ...x, tagSlug: slugifyTag(x.keyword), persona:matchPersona(x.keyword, x.categories.map((c) => c.category), personas)?.slug ?? null }));
     const google = t.google.map((x) => ({ ...x, persona: matchPersona(x.term, [], personas)?.slug ?? null }));
@@ -4668,7 +4693,7 @@ async function suggestPersonas(body: Body) {
         'Rules: niches must sustain evergreen, AdSense-safe essays (no politics/war, celebrity gossip, gambling, adult, or medical advice beyond general wellbeing). Personas are clearly editorial voices: plausible Arabic names from across the Arab world, no real people, no claimed credentials.',
         `Valid categories: ${cats}`,
         '',
-        `Write the result to .drafts/persona-suggestions.json (create the folder; keep any entries already there and append yours) as a JSON array of objects with exactly these keys: slug (lowercase English, a first name, not one of: ${f.personas.map((p) => p.slug).join(', ')}), nameAr, nameLatin (caps), tagline (2–4 Arabic words, "أ · ب" style), bio (2 Arabic sentences, third person, like the existing ones), accent (#rrggbb, distinct), category (one of the valid categories), voice (one English sentence on how they open, argue and close), topics (5–8 Arabic topics), keywords (the rising keywords that motivated it), why (one English sentence).`,
+        `Write the result to .drafts/persona-suggestions.json (create the folder; keep any entries already there and append yours) as a JSON array of objects with exactly these keys: slug (lowercase English, a first name, not one of: ${f.personas.map((p) => p.slug).join(', ')}), nameAr, nameLatin (caps), tagline (2–4 Arabic words, "أ · ب" style), bio (2 Arabic sentences, third person, like the existing ones), accent (#rrggbb, distinct), category (one of the valid categories), voice (one English sentence on how they open, argue and close), topics (5–8 Arabic topics), scene (2–3 English sentences: the art style of their article headers, a technique, palette and light unlike every "scene" in src/data/personas.json), keywords (the rising keywords that motivated it), why (one English sentence).`,
         'Read nothing but src/data/personas.json if you need more detail. Write no other files.',
     ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
     return startCommand(personaSlot, [BUN, path.join(ROOT, 'scripts/lib/claude-run.ts'), '--cwd', ROOT, ...(model ? ['--model', model] : []), '--', prompt], `claude -p <suggest ${count} persona(s)>`, { mode: 'persona:suggest', scopes: [] });
@@ -4676,17 +4701,13 @@ async function suggestPersonas(body: Body) {
 
 function personaPrompt(p: PersonalBlogPerson, count: number, topic: string, by: Map<string, NativePost[]>, trend?: Body) {
     const own = by.get(p.slug) ?? [];
-    const trending = topic ? [] : trendsFor(p, readPersonas().personas);
+    const trending = topic ? [] : trendsFor(p, everyone());
     const others = [...by.entries()].filter(([who]) => who !== p.slug).flatMap(([, l]) => l.slice(0, 8));
     const refs = (own.length ? own : others).slice(0, 2).map((x) => `src/content/${x.collection}/${x.slug}.md`);
     const lines = [
         `Draft ${count} new article${count > 1 ? 's' : ''} for elhellal.com's house writer ${p.nameAr} (${p.nameLatin}, slug "${p.slug}").`,
         '',
-        'Persona:',
-        `- Tagline: ${p.tagline}`,
-        `- Bio: ${p.bio}`,
-        p.voice ? `- Voice: ${p.voice}` : '',
-        p.topics?.length ? `- Topics: ${p.topics.join('، ')}` : '',
+        Studio.who(p, isMe(p.slug)),
         '',
         topic
             ? `Topic: ${topic}${count > 1 ? ' (one angle per article, no two alike)' : ''}`
@@ -4699,10 +4720,12 @@ function personaPrompt(p: PersonalBlogPerson, count: number, topic: string, by: 
         others.length ? `\nRecent titles by the other house writers (avoid overlap):\n${others.slice(0, 20).map((x) => `- ${x.title}`).join('\n')}` : '',
         '',
         'Steps:',
-        '1. Read .claude/skills/elhellal-author/SKILL.md, section "House style", and follow it exactly: length, structure, title pattern, two-sentence description, 4–6 inline citations, register.',
+        '1. Read .claude/skills/elhellal-author/SKILL.md, section "House style", and follow it exactly: length, structure, its rule for titles (plain and human, no number at the start, no colon + question, even if older titles have them), two-sentence description, 4–6 inline citations, register.',
         `2. Read ${refs.join(' and ')} as the reference for format${own.length ? ' and voice' : ' only (different writers)'}.`,
         '3. Research each topic with WebSearch/WebFetch. Cite only pages you actually opened; prefer named studies, primary sources and original reporting from 2024–2026. Every number must come from the source cited next to it. Never invent quotes, people, studies or URLs.',
-        '4. The persona is an editorial voice, not a real person: no first-person anecdotes presented as fact ("when I visited…", "in my lab…").',
+        isMe(p.slug)
+            ? '4. Arabic letters only, names and terms too (transliterate them): this goes through the readers\' server, which refuses any other script. Latin letters only inside link addresses.'
+            : '4. The persona is an editorial voice, not a real person: no first-person anecdotes presented as fact ("when I visited…", "in my lab…").',
         `5. Write each draft to .drafts/house/${p.slug}--<english-kebab-slug>.md (create the folder if needed), starting with exactly this frontmatter, then the markdown body (no H1, no images, no HTML):`,
         '---',
         'title: "<Arabic title>"',
@@ -4730,7 +4753,7 @@ function trendContext(trend: Body) {
 
 function generatePersona(body: Body) {
     const f = readPersonas();
-    const p = f.personas.find((x) => x.slug === str(body.slug));
+    const p = everyone(f).find((x) => x.slug === str(body.slug));
     if (!p) throw new HttpError(404, 'No such persona');
     if (p.active === false) throw new HttpError(400, `${p.slug} is inactive`);
     const count = Math.min(5, Math.max(1, Math.round(Number(body.count) || 1)));
@@ -4746,20 +4769,37 @@ function generatePersona(body: Body) {
     fs.mkdirSync(DRAFTS_DIR, { recursive: true });
     if (str(body.where) === 'terminal') return openClaude(prompt, model ? ['--model', model] : [], ROOT);
     if (personaSlot.proc) throw new HttpError(409, `${personaSlot.job?.mode} is already running`);
+    drawAfter = p.slug;
     const cmd = [BUN, path.join(ROOT, 'scripts/lib/claude-run.ts'), '--cwd', ROOT, ...(model ? ['--model', model] : []), '--', prompt];
     return startCommand(personaSlot, cmd, `claude -p <persona ${p.slug} ×${count}${topic ? `: ${topic}` : ''}>`, { mode: `persona:${p.slug}`, scopes: [p.slug] });
 }
 
 // ─── Header images ───────────────────────────────────────────────────────────
-// Each draft gets a cover (scripts/lib/article-header.ts) next to it as <draft>.webp;
+// Each draft gets a cover next to it as <draft>.webp: a title card (scripts/lib/article-header.ts)
+// until Claude has drawn its scene (scripts/draw-scenes.ts, <draft>.svg);
 // Approve moves it to public/thumbs/<slug>.webp and points the post's `thumb:` at it.
 
 const headerPath = (draft: string) => draft.replace(/\.md$/, '.webp');
+/** The drawn scene a header came from (scripts/draw-scenes.ts). It has no title on it, so editing the text never outdates it. */
+const scenePath = (draft: string) => draft.replace(/\.md$/, '.svg');
+/** The writer whose new drafts get their scenes when Claude has finished writing. */
+let drawAfter = '';
 
-function draftHeaderInput(full: string, personas = readPersonas().personas): HeaderInput {
+/** Claude draws scenes: one draft's, again, or those of a writer's new drafts. Takes a few minutes each. */
+function startScenes(args: string[], slug: string, model = '') {
+    return startCommand(personaSlot, [BUN, path.join(ROOT, 'scripts/draw-scenes.ts'), ...(model ? ['--model', model] : []), ...args], `draw the header (${slug})`, { mode: `studio:${slug}:scene`, scopes: [] });
+}
+function redrawScene(body: Body) {
+    const full = draftPath(body.file);
+    if (personaSlot.proc) throw new HttpError(409, 'Claude is still busy with the last thing you asked for. Wait for it, or stop it');
+    const note = str(body.note).replace(/\s+/g, ' ').trim().slice(0, 400);
+    return startScenes([...(note ? ['--note', note] : []), full], DRAFT_RE.exec(path.basename(full))![1]!);
+}
+
+function draftHeaderInput(full: string, personas = everyone()): HeaderInput {
     const fm = frontmatter(fs.readFileSync(full, 'utf-8'));
     const p = personas.find((x) => x.slug === fm.persona) ?? personas.find((x) => x.slug === DRAFT_RE.exec(path.basename(full))?.[1]);
-    return { title: (fm.title ?? '').trim() || path.basename(full, '.md'), author: p?.nameAr ?? fm.persona ?? '', kicker: p?.tagline || fm.topic, accent: p?.accent };
+    return { title: (fm.title ?? '').trim() || path.basename(full, '.md'), author: p?.nameAr ?? fm.persona ?? '', kicker: p?.tagline || fm.topic, accent: p?.accent, style: p?.style };
 }
 
 let headerQueue: Promise<unknown> = Promise.resolve();
@@ -4773,9 +4813,9 @@ function drawHeaders(jobs: { out: string; header: HeaderInput }[]) {
 /** Headers for the drafts that have none (or all of them, with `force`). */
 async function drawDraftHeaders(files?: string[], force = false) {
     if (!fs.existsSync(DRAFTS_DIR)) return [];
-    const personas = readPersonas().personas;
+    const personas = everyone();
     const drafts = (files ?? fs.readdirSync(DRAFTS_DIR).filter((f) => DRAFT_RE.test(f))).map((f) => path.join(DRAFTS_DIR, f));
-    const jobs = drafts.filter((d) => force || !fs.existsSync(headerPath(d))).map((d) => ({ out: headerPath(d), header: draftHeaderInput(d, personas) }));
+    const jobs = drafts.filter((d) => !fs.existsSync(scenePath(d)) && (force || !fs.existsSync(headerPath(d)))).map((d) => ({ out: headerPath(d), header: draftHeaderInput(d, personas) }));
     return drawHeaders(jobs);
 }
 
@@ -4816,6 +4856,7 @@ function removeDraft(body: Body) {
     const full = draftPath(body.file);
     fs.unlinkSync(full);
     fs.rmSync(headerPath(full), { force: true });
+    fs.rmSync(scenePath(full), { force: true });
     return { ok: true };
 }
 
@@ -4825,12 +4866,13 @@ async function approveDraft(body: Body) {
     const f = readPersonas();
     const text = fs.readFileSync(full, 'utf-8');
     const fm = frontmatter(text);
-    const p = f.personas.find((x) => x.slug === fm.persona);
+    const p = everyone(f).find((x) => x.slug === fm.persona);
     if (!p) throw new HttpError(400, `Unknown persona "${fm.persona ?? ''}" in the frontmatter`);
     const title = (fm.title ?? '').trim();
     const description = (fm.description ?? '').trim();
     const markdown = cleanMarkdown(draftBody(text));
     if (!title || !description || !markdown) throw new HttpError(400, 'Title, description and body are required');
+    if (isMe(p.slug, f)) return publishMyArticle(p, full, { title, markdown, tags: fm.tags || fm.topic || '', category: str(body.category) || p.category, ai: body.ai !== false });
     const week = weekCounts();
     if (body.force !== true && ((week.per.get(p.slug) ?? 0) >= f.caps.perPersona || week.total >= f.caps.total)) {
         throw new HttpError(409, `Weekly cap reached (${week.per.get(p.slug) ?? 0}/${f.caps.perPersona} for ${p.slug}, ${week.total}/${f.caps.total} in all) — tick "ignore cap" to publish anyway`);
@@ -4838,13 +4880,14 @@ async function approveDraft(body: Body) {
     const slug = freeSlug(ROOT, DRAFT_RE.exec(path.basename(full))![2]!);
     // The header image: redrawn if the title changed since it was drawn (or it has none).
     const header = headerPath(full);
-    if (!fs.existsSync(header) || fs.statSync(header).mtimeMs < fs.statSync(full).mtimeMs) await drawDraftHeaders([path.basename(full)], true);
+    if (!fs.existsSync(header) || (!fs.existsSync(scenePath(full)) && fs.statSync(header).mtimeMs < fs.statSync(full).mtimeMs)) await drawDraftHeaders([path.basename(full)], true);
     let thumb = '';
     if (fs.existsSync(header)) {
         let name = slug;
         for (let i = 2; fs.existsSync(path.join(THUMBS_DIR, `${name}.webp`)); i++) name = `${slug}-${i}`;
         fs.mkdirSync(THUMBS_DIR, { recursive: true });
         fs.renameSync(header, path.join(THUMBS_DIR, `${name}.webp`));
+        fs.rmSync(scenePath(full), { force: true });
         thumb = `/thumbs/${name}.webp`;
     }
     const front = [
@@ -4862,7 +4905,366 @@ async function approveDraft(body: Body) {
     const out = path.join(dir, `${slug}.md`);
     fs.writeFileSync(out, `${front.join('\n')}${markdown}\n`);
     fs.unlinkSync(full);
-    return { ok: true, slug, thumb: thumb || null, file: path.relative(ROOT, out), url: `https://elhellal.com/articles/${encodeURIComponent(slug)}/` };
+    // Live at once as a post, like the owner's. If the server can't, the article is safe in its file: "Publish now" tries again.
+    const done = { ok: true, slug, thumb: thumb || null, file: path.relative(ROOT, out) };
+    try {
+        return { ...done, ...(await goLive(p, out)) };
+    } catch (e) {
+        return { ...done, url: '', problem: (e as Error).message };
+    }
+}
+
+/** Posts a house article that is only a file so far, and ties the two together: once the site is built, the post's address leads to /articles/<slug>/. */
+async function goLive(p: PersonalBlogPerson, file: string): Promise<{ id: string; url: string }> {
+    const text = fs.readFileSync(file, 'utf-8');
+    const fm = frontmatter(text);
+    if (fm.communityId) throw new HttpError(409, 'It is already live');
+    const picture = fm.thumb?.startsWith('/thumbs/') ? path.join(PUBLIC_DIR, fm.thumb) : '';
+    const cover = picture && fs.existsSync(picture) ? await uploadFor(p, new Uint8Array(fs.readFileSync(picture))) : '';
+    // An older article keeps its date. The server pages by time, so two of one day need different ones.
+    const day = (fm.pubDate ?? '').slice(0, 10);
+    const date = day && day < new Date().toISOString().slice(0, 10) ? Date.parse(`${day}T08:00:00Z`) + Math.floor(Math.random() * 7_200_000) : undefined;
+    const done = await publishAs(p, { type: 'article', title: fm.title ?? '', html: await Studio.htmlOf(draftBody(text)), cover, category: fm.category || p.category, tags: [] }, true, date);
+    fs.writeFileSync(file, text.replace(/^---\r?\n/, `---\ncommunityId: ${yamlString(done.id)}\n`));
+    return done;
+}
+async function studioGoLive(body: Body) {
+    const p = writerOf(body.writer);
+    const post = (personaPosts().get(p.slug) ?? []).find((x) => x.slug === str(body.slug));
+    if (!post) throw new HttpError(404, 'No such article');
+    return { ok: true, ...(await goLive(p, path.join(CONTENT_DIR, post.collection, `${post.slug}.md`))) };
+}
+
+// ─── Studio: everything the writers publish besides house articles ───────────
+// Book summaries, biographies, picture cards and quotes, for the house writers and for the
+// owner's own page, published through workers/community/src/studio.ts: live at once, no build.
+// What a draft is, the prompts and the checks are in scripts/lib/studio.ts; the writers'
+// designs in scripts/lib/persona-art.ts.
+
+const STUDIO_DIR = path.join(ROOT, '.drafts/studio');
+const IDEAS_DIR = path.join(ROOT, '.drafts/ideas');
+const PUBLIC_DIR = path.join(ROOT, 'public');
+
+function writerOf(v: unknown): PersonalBlogPerson {
+    const p = everyone().find((x) => x.slug === str(v));
+    if (!p) throw new HttpError(404, 'No such writer');
+    return p;
+}
+
+let shelfCache: { at: number; shelf: Studio.Shelf } | null = null;
+/** The books and people the site has a page for. */
+function shelf(): Studio.Shelf {
+    const files = ['../elhellal-books/src/data/books.json', '../elhellal-biographies/src/data/authors.json'].map((f) => path.join(ROOT, f));
+    const at = Math.max(0, ...files.map((f) => (fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0)));
+    if (shelfCache?.at !== at) {
+        const [books, people] = files.map((f) => (fs.existsSync(f) ? readJson<any[]>(f) : [])) as [any[], any[]];
+        shelfCache = { at, shelf: { books: books.map(({ slug, title, author }) => ({ slug, title, author })), people: people.map(({ slug, name }) => ({ slug, name })) } };
+    }
+    return shelfCache.shelf;
+}
+
+function studioPath(v: unknown) {
+    const file = str(v);
+    const m = Studio.STUDIO_RE.exec(file);
+    if (!m) throw new HttpError(400, 'Invalid draft file');
+    const full = path.join(STUDIO_DIR, file);
+    if (!fs.existsSync(full)) throw new HttpError(404, 'Draft not found');
+    return { full, file, writer: m[1]!, kind: m[2] as Studio.Kind };
+}
+
+/** Everything waiting to be reviewed, articles included, newest first. */
+function studioDrafts() {
+    const files = fs.existsSync(STUDIO_DIR) ? fs.readdirSync(STUDIO_DIR).filter((f) => Studio.STUDIO_RE.test(f)) : [];
+    const others = files.map((file) => {
+        const { full, writer, kind } = studioPath(file);
+        const d = Studio.parseDraft(fs.readFileSync(full, 'utf-8'));
+        const { stop, warn, words, links } = Studio.lint(kind, d, shelf());
+        return { file, writer, kind: kind as string, title: d.fields.title || d.fields.name || file, sub: d.fields.author || d.fields.tagline || d.fields.caption || '', stop, warn, words, links, trend: '', modified: fs.statSync(full).mtimeMs };
+    });
+    const articles = listDrafts().map((d) => ({ file: d.file, writer: d.persona, kind: 'article', title: d.title || d.file, sub: d.description, stop: [] as string[], warn: d.warnings, words: d.words, links: d.citations, trend: d.trend, scene: fs.existsSync(scenePath(path.join(DRAFTS_DIR, d.file))), modified: Math.max(d.modified, fs.existsSync(headerPath(path.join(DRAFTS_DIR, d.file))) ? fs.statSync(headerPath(path.join(DRAFTS_DIR, d.file))).mtimeMs : 0) }));
+    return [...others, ...articles].sort((a, b) => b.modified - a.modified);
+}
+
+const ideasPath = (slug: string) => path.join(IDEAS_DIR, `${slug}.json`);
+const ideasOf = (slug: string) => (fs.existsSync(ideasPath(slug)) ? Studio.readIdeas(fs.readFileSync(ideasPath(slug), 'utf-8')) : []);
+
+/** Trends that fit a writer: rising on Arabic Substack, and today's Google searches. Medicine goes to those who write about health. */
+function trendsOf(p: PersonalBlogPerson, all = everyone()): Studio.Trend[] {
+    const health = p.category === 'health';
+    const day = annotatedDay(trendToday()) ?? annotatedDay(listDays()[0] ?? '');
+    const kinds = readTrendCategories();
+    const kindOf = (k: string) => kinds[normalizeKeyword(k)]?.category;
+    const fits = (k: string, cats: string[]) => (health && kindOf(k) === 'medicine') || (cats.some((c) => p.also?.includes(c)) && !cats.some((c) => ['religion', 'islamic-fiqh', 'quran'].includes(c))) || matchPersona(k, cats, all)?.slug === p.slug;
+    const google = (day?.google ?? []).filter((t) => !['news', 'sports', 'entertainment'].includes(kindOf(t.term) ?? '') && fits(t.term, [])).map((t) => ({ keyword: t.term, where: `Google ${t.geos.join(', ')}`, titles: t.news.map((n) => n.title) }));
+    const catalog = (trendCache?.catalog ?? day?.catalog ?? []).filter((t) => fits(t.keyword, t.categories.map((c) => c.category))).map((t) => ({ keyword: t.keyword.replace(/_/g, ' '), where: `${t.recent} writers on Substack`, titles: t.titles }));
+    // Few searches fit a writer; those that do are today's.
+    return [...google.slice(0, 8), ...catalog.slice(0, 12)];
+}
+
+function studioOverview() {
+    const all = everyone();
+    return {
+        ...personasOverview(),
+        allDrafts: studioDrafts(),
+        ideas: Object.fromEntries(all.map((p) => [p.slug, ideasOf(p.slug)])),
+        trending: Object.fromEntries(all.map((p) => [p.slug, trendsOf(p, all)])),
+        trendsAt: readDay(trendToday())?.updatedAt ?? null,
+        fields: Studio.FIELDS,
+        // Where the posts go: the live server, or the copy in `astro dev`.
+        live: COMMUNITY_URL.startsWith('https://'),
+    };
+}
+
+/** What a writer already has, so that nothing is made twice. */
+function doneBy(p: PersonalBlogPerson): string[] {
+    return [...(personaPosts().get(p.slug) ?? []).map((x) => x.title), ...(publishedCache.get(p.slug)?.titles ?? []), ...studioDrafts().filter((d) => d.writer === p.slug).map((d) => d.title)];
+}
+
+function startWriter(prompt: string, model: unknown, mode: string, label: string) {
+    if (!AI_MODELS.includes(str(model))) throw new HttpError(400, `model must be one of ${AI_MODELS.filter(Boolean).join(', ')}`);
+    if (personaSlot.proc) throw new HttpError(409, 'Claude is still busy with the last thing you asked for. Wait for it, or stop it');
+    return startCommand(personaSlot, [BUN, path.join(ROOT, 'scripts/lib/claude-run.ts'), '--cwd', ROOT, ...(str(model) ? ['--model', str(model)] : []), '--', prompt], label, { mode, scopes: [] });
+}
+
+function studioMake(body: Body) {
+    const p = writerOf(body.writer);
+    const kind = str(body.kind);
+    const topic = str(body.topic).replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (kind === 'article') return generatePersona({ ...body, slug: p.slug, topic });
+    if (!Studio.isKind(kind)) throw new HttpError(400, 'Pick what to make');
+    if (p.active === false) throw new HttpError(400, `${p.nameAr} is inactive`);
+    const count = Math.min(3, Math.max(1, Math.round(Number(body.count) || 1)));
+    fs.mkdirSync(STUDIO_DIR, { recursive: true });
+    const s = shelf();
+    const prompt = Studio.makePrompt(p, isMe(p.slug), kind, {
+        dir: '.drafts/studio', topic, count, trends: topic ? [] : trendsOf(p), done: doneBy(p), idea: str(body.idea).slice(0, 300),
+        have: kind === 'book' ? s.books.map((b) => b.title) : kind === 'person' ? s.people.map((x) => x.name) : [],
+    });
+    return startWriter(prompt, body.model, `studio:${p.slug}:${kind}`, `claude -p <${kind} for ${p.slug}${topic ? `: ${topic}` : ''}>`);
+}
+
+function studioIdeas(body: Body) {
+    const p = writerOf(body.writer);
+    fs.mkdirSync(IDEAS_DIR, { recursive: true });
+    const out = path.relative(ROOT, ideasPath(p.slug));
+    const prompt = Studio.ideasPrompt(p, isMe(p.slug), { out, trends: trendsOf(p), done: [...doneBy(p), ...ideasOf(p.slug).map((i) => i.title)], count: 8 });
+    return startWriter(prompt, body.model, `studio:${p.slug}:ideas`, `claude -p <ideas for ${p.slug}>`);
+}
+
+function removeIdea(body: Body) {
+    const p = writerOf(body.writer);
+    fs.writeFileSync(ideasPath(p.slug), JSON.stringify(ideasOf(p.slug).filter((i) => i.id !== str(body.id)), null, 2));
+    return { ok: true };
+}
+
+/** A draft's fields and text, and how the text will look. */
+async function studioDraft(params: URLSearchParams) {
+    const file = params.get('file') ?? '';
+    const full = Studio.STUDIO_RE.test(file) ? studioPath(file).full : draftPath(file);
+    const d = Studio.parseDraft(fs.readFileSync(full, 'utf-8'));
+    return { ...d, html: await Studio.htmlOf(d.body) };
+}
+
+function studioSave(body: Body) {
+    const file = str(body.file);
+    const full = Studio.STUDIO_RE.test(file) ? studioPath(file).full : draftPath(file);
+    const d = { fields: Object.fromEntries(Object.entries((body.fields ?? {}) as Body).map(([k, v]) => [k, str(v)])), body: str(body.body) };
+    if (!d.body.trim()) throw new HttpError(400, 'The text is empty');
+    // What isn't in a box stays: the writer and the trend of an article.
+    const text = Studio.writeDraft({ fields: { ...Studio.parseDraft(fs.readFileSync(full, 'utf-8')).fields, ...d.fields }, body: d.body });
+    if (text !== fs.readFileSync(full, 'utf-8')) fs.writeFileSync(full, text);
+    return { ok: true };
+}
+
+function studioRemove(body: Body) {
+    const file = str(body.file);
+    if (!Studio.STUDIO_RE.test(file)) return removeDraft(body);
+    fs.unlinkSync(studioPath(file).full);
+    return { ok: true };
+}
+
+/** One drawn picture, as bytes. */
+async function draw(html: string, width: number, height: number): Promise<Buffer> {
+    const out = path.join(os.tmpdir(), `elhellal-${crypto.randomUUID()}.webp`);
+    const run = headerQueue.then(() => renderPages([{ out, html, width, height }]));
+    headerQueue = run.catch(() => {});
+    try {
+        if ((await run).length) throw new HttpError(500, 'Could not draw the picture');
+        return fs.readFileSync(out);
+    } finally {
+        fs.rmSync(out, { force: true });
+    }
+}
+function drawCard(file: string) {
+    const { full, writer } = studioPath(file);
+    const p = writerOf(writer);
+    const { fields: f, body } = Studio.parseDraft(fs.readFileSync(full, 'utf-8'));
+    return draw(cardHtml({ title: f.title ?? '', points: Studio.pointsOf(body), author: p.nameAr, kicker: p.tagline, source: f.source, accent: p.accent, style: p.style }), 1080, 1350);
+}
+const studioCard = async (params: URLSearchParams) => new Response(new Uint8Array(await drawCard(params.get('file') ?? '')), { headers: { 'content-type': 'image/webp', 'cache-control': 'no-store' } });
+
+/** GET: a design in a colour, for the editor's picker and the writers' list. */
+function studioArt(params: URLSearchParams) {
+    return new Response(motif(params.get('style') ?? '', params.get('accent') ?? ''), { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'max-age=3600', 'content-security-policy': "default-src 'none'" } });
+}
+
+/** The banner and picture of the writers' pages (public/personas/): those missing, or all with `force`. */
+async function drawWriterArt(writers = readPersonas().personas, force = false) {
+    const jobs = writers.flatMap((p) => {
+        const at = personaArt(p.slug);
+        return [{ out: path.join(PUBLIC_DIR, at.cover), html: bannerHtml(p), width: 1500, height: 500 }, { out: path.join(PUBLIC_DIR, at.image), html: faceHtml(p), width: 256, height: 256 }];
+    }).filter((j) => force || !fs.existsSync(j.out));
+    const run = headerQueue.then(() => renderPages(jobs));
+    headerQueue = run.catch(() => {});
+    return run;
+}
+void drawWriterArt().catch((e) => console.error('writer art:', e));
+
+// ─── Publishing on the community server ───
+
+async function onServer<T>(at: string, body: Body | Uint8Array): Promise<T> {
+    try {
+        return (await (await community(at, body)).json()) as T;
+    } catch (e) {
+        if (!(e instanceof HttpError)) throw e;
+        const said: Record<string, string> = {
+            'not found': 'The posts server doesn\'t know the Studio yet. Update it once: Publish → Single steps → Update the posts server',
+            'arabic only': 'The server only takes Arabic letters: something here is in another script',
+            'a reader has this handle': 'A reader already uses this writer\'s name as their username, so the writer can\'t have a page there',
+            'no such writer': 'This account isn\'t on the server',
+            'not a writer of the house': 'The server doesn\'t have this account in OWN_HANDLES (workers/community/wrangler.jsonc)',
+        };
+        throw new HttpError(e.status, said[e.message] ?? e.message);
+    }
+}
+/** Posts as this writer. A house writer's page on the server is made or brought up to date first. */
+async function publishAs(p: PersonalBlogPerson, post: Record<string, unknown>, ai: boolean, date?: number): Promise<{ id: string; url: string }> {
+    const id = `n${Date.now()}${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`;
+    if (foreignInPost(post) && (isMe(p.slug) || !houseArticle(post))) throw new HttpError(400, `“${foreignInPost(post)}” is not in Arabic letters`);
+    await readyPage(p);
+    await onServer('publish', { handle: p.slug, ai, date, post: { ...post, id } });
+    publishedCache.delete(p.slug);
+    const at = post.type === 'book' || post.type === 'person' ? `/${post.type}/${encodeURIComponent(String(post.slug))}/` : `/post/${id}/`;
+    return { id, url: `${SITE_URL}${at}` };
+}
+async function readyPage(p: PersonalBlogPerson) {
+    if (!isMe(p.slug)) await onServer('page', { handle: p.slug, name: p.nameAr, bio: p.bio, ...personaArt(p.slug) });
+}
+const uploadFor = async (p: PersonalBlogPerson, bytes: Uint8Array) => {
+    await readyPage(p);
+    return (await onServer<{ url: string }>(`upload/${p.slug}`, bytes)).url;
+};
+const SITE_URL = COMMUNITY_URL.startsWith('https://') ? SITE : new URL(COMMUNITY_URL).origin;
+
+async function studioPublish(body: Body) {
+    if (body.fields) studioSave(body);
+    const { full, file, writer, kind } = studioPath(body.file);
+    const p = writerOf(writer);
+    const d = Studio.parseDraft(fs.readFileSync(full, 'utf-8'));
+    const { stop } = Studio.lint(kind, d, shelf());
+    if (stop.length) throw new HttpError(400, `Fix this first: ${stop.join(' · ')}`);
+    const photo = kind === 'photo' ? await uploadFor(p, new Uint8Array(await drawCard(file))) : '';
+    const done = await publishAs(p, await Studio.toPost(kind, d, shelf(), photo), body.ai !== false);
+    fs.unlinkSync(full);
+    return { ok: true, ...done };
+}
+
+/** The owner's article goes on their account like one they wrote in the site's own editor; its /articles/ page follows with the next publish. */
+async function publishMyArticle(p: PersonalBlogPerson, full: string, a: { title: string; markdown: string; tags: string; category: string; ai: boolean }) {
+    if (!data.articles.some((c) => c.category === a.category)) throw new HttpError(400, 'Pick a category');
+    const header = headerPath(full);
+    if (!fs.existsSync(header) || (!fs.existsSync(scenePath(full)) && fs.statSync(header).mtimeMs < fs.statSync(full).mtimeMs)) await drawDraftHeaders([path.basename(full)], true);
+    const cover = fs.existsSync(header) ? await uploadFor(p, new Uint8Array(fs.readFileSync(header))) : '';
+    const { id, url } = await publishAs(p, { type: 'article', title: a.title, html: await Studio.htmlOf(a.markdown), cover, category: a.category, tags: Studio.tagsOf(a.tags) }, a.ai);
+    fs.unlinkSync(full);
+    fs.rmSync(header, { force: true });
+    fs.rmSync(scenePath(full), { force: true });
+    return followOnMain({ ok: true, id, url, file: `${p.nameAr}'s page` });
+}
+
+let saidCache: { at: number; lines: Array<Studio.SaidLine & { key: string }> } | null = null;
+function said() {
+    const file = path.join(ROOT, '../elhellal-quotes/src/data/quotes.json');
+    const at = fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0;
+    if (saidCache?.at !== at) {
+        saidCache = { at, lines: readSpeakers().flatMap((w) => {
+            const from = new Map(w.books.flatMap((b) => b.quotes.map((q) => [q, b.title] as const)));
+            return linesOf(w).map((q) => ({ id: q.id, text: q.text, who: w.name, ...(from.has(q) ? { source: from.get(q)! } : {}), likes: q.likes ?? 0, key: matchKey(`${q.text} ${w.name}`) }));
+        }) };
+    }
+    return saidCache.lines;
+}
+const studioQuotes = (params: URLSearchParams) => ({ quotes: Studio.findQuotes(said(), params.get('q') ?? '') });
+
+/** One from the collection (by id, so its words and its author are the collection's), or typed in. */
+async function studioQuote(body: Body) {
+    const p = writerOf(body.writer);
+    const line = body.id ? said().find((l) => l.id === str(body.id)) : null;
+    if (body.id && !line) throw new HttpError(404, 'That quote is gone from the collection');
+    const q = line ? { text: line.text, author: line.who, source: line.source ?? '' } : { text: str(body.text).trim(), author: str(body.author).trim(), source: str(body.source).trim() };
+    if (!q.text || !q.author) throw new HttpError(400, 'A quote needs its words and who said them');
+    // Nobody wrote anything here with AI: these are somebody's own words.
+    return { ok: true, ...(await publishAs(p, { type: 'quote', q, tags: Studio.tagsOf(str(body.tags) || q.author) }, false)) };
+}
+
+/** Renames a post on the server; the page of an article follows. */
+async function studioRetitle(body: Body) {
+    const p = writerOf(body.writer);
+    const title = str(body.title).replace(/\s+/g, ' ').trim();
+    if (isMe(p.slug) && foreignInPost({ title })) throw new HttpError(400, `“${foreignInPost({ title })}” is not in Arabic letters`);
+    await onServer('retitle', { handle: p.slug, id: str(body.id), title });
+    const mine = (personaPosts().get(p.slug) ?? []).find((x) => x.communityId === str(body.id));
+    if (mine) {
+        const file = path.join(CONTENT_DIR, mine.collection, `${mine.slug}.md`);
+        fs.writeFileSync(file, fs.readFileSync(file, 'utf-8').replace(/^title:.*$/m, () => `title: ${yamlString(title)}`));
+    }
+    publishedCache.delete(p.slug);
+    return followOnMain({ ok: true });
+}
+
+/** A picture of the owner's choosing, for any writer. */
+async function studioPicture(body: Body) {
+    const p = writerOf(body.writer);
+    const bytes = Uint8Array.from(Buffer.from(str(body.data).replace(/^data:[^,]*,/, ''), 'base64'));
+    if (!bytes.length) throw new HttpError(400, 'Pick a picture');
+    if (bytes.length > 10_000_000) throw new HttpError(413, 'The picture is over 10 MB');
+    const post = { type: 'photo', text: str(body.caption).trim(), tags: Studio.tagsOf(str(body.tags)) };
+    if (foreignInPost(post)) throw new HttpError(400, `“${foreignInPost(post)}” is not in Arabic letters`);
+    return { ok: true, ...(await publishAs(p, { ...post, photos: [await uploadFor(p, bytes)] }, body.ai === true)) };
+}
+
+/** Puts the owner's header design (and bio) on their page. */
+async function studioBanner() {
+    const { me } = readPersonas();
+    const cover = await uploadFor(me, new Uint8Array(await draw(bannerHtml(me), 1500, 500)));
+    await onServer('page', { handle: me.slug, bio: me.bio, cover });
+    return { ok: true };
+}
+
+const publishedCache = new Map<string, { at: number; waiting: string[]; titles: string[]; total: number; posts: Body[]; page: Body | null }>();
+/** What readers see of a writer on the server. */
+async function studioPublished(params: URLSearchParams) {
+    const p = writerOf(params.get('writer'));
+    const kept = publishedCache.get(p.slug);
+    if (kept && Date.now() - kept.at < 60_000) return kept;
+    // `now`: the server keeps an answer to the same address for a minute.
+    const res = await fetch(`${COMMUNITY_URL}/writer/${p.slug}?now=${Date.now()}`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!res || (!res.ok && res.status !== 404)) throw new HttpError(502, `The posts server didn't answer (${COMMUNITY_URL})`);
+    const got = res.ok ? ((await res.json()) as any) : { posts: [], total: 0, author: null };
+    const slim = got.posts.filter((x: any) => !x.reblog).map((x: any) => ({
+        id: x.id, type: x.type, date: x.date, ai: !!x.ai,
+        title: x.title || x.entry?.title || x.entry?.name || x.q?.text || [...shelf().books.map((b) => ({ slug: b.slug, t: b.title })), ...shelf().people.map((y) => ({ slug: y.slug, t: y.name }))].find((y) => y.slug === x.slug)?.t || x.text || '',
+        url: `${SITE_URL}${(x.type === 'book' || x.type === 'person') && x.slug ? `/${x.type}/${encodeURIComponent(x.slug)}/` : `/post/${x.id}/`}`,
+    }));
+    // House articles come with a publish of the site: say which of the newest are still waiting for one.
+    const newest = (personaPosts().get(p.slug) ?? []).filter((a) => !a.communityId).sort((a, b) => b.pubDate.localeCompare(a.pubDate)).slice(0, 5);
+    const waiting = isMe(p.slug) ? [] : (await Promise.all(newest.map(async (a) => {
+        const r = await fetch(`${SITE}/articles/${encodeURIComponent(a.slug)}/`, { method: 'HEAD', signal: AbortSignal.timeout(10_000) }).catch(() => null);
+        return r?.status === 404 ? a.slug : '';
+    }))).filter(Boolean);
+    const out = { at: Date.now(), waiting, titles: slim.map((x: any) => String(x.title).slice(0, 120)), total: got.total, posts: slim, page: got.author && { cover: got.author.cover, bio: got.author.bio, name: got.author.name } };
+    publishedCache.set(p.slug, out);
+    return out;
 }
 
 // ─── Roadmap: the platform plan as a to-do list (scripts/admin/roadmap.json, committed) ───
@@ -4925,9 +5327,11 @@ async function categorizeTrends() {
     }
 }
 
-if (isStale(3)) snapshotTrends();
+if (QUIET) {
+    // Only what is asked for.
+} else if (isStale(3)) snapshotTrends();
 else if (uncategorized().length) trendRun ??= categorizeTrends().finally(() => (trendRun = null));
-setInterval(() => isStale(3) && snapshotTrends(), 15 * 60000);
+if (!QUIET) setInterval(() => isStale(3) && snapshotTrends(), 15 * 60000);
 
 function trendingDay(params: URLSearchParams) {
     const days = listDays();
@@ -4962,6 +5366,18 @@ async function refreshTrending() {
 
 const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/roadmap/item': saveRoadmapItem,
+    '/api/studio/make': studioMake,
+    '/api/studio/ideas': studioIdeas,
+    '/api/studio/idea/remove': removeIdea,
+    '/api/studio/scene': redrawScene,
+    '/api/studio/retitle': studioRetitle,
+    '/api/studio/golive': studioGoLive,
+    '/api/studio/save': studioSave,
+    '/api/studio/remove': studioRemove,
+    '/api/studio/publish': studioPublish,
+    '/api/studio/quote': studioQuote,
+    '/api/studio/picture': studioPicture,
+    '/api/studio/banner': studioBanner,
     '/api/personas/save': savePersona,
     '/api/personas/remove': removePersona,
     '/api/personas/caps': saveCaps,
@@ -4995,7 +5411,6 @@ const POST: Record<string, (body: Body) => unknown | Promise<unknown>> = {
     '/api/discover/stop': () => stopJob(discoverSlot),
     '/api/publish/run': runPublish,
     '/api/publish/stop': () => stopJob(publishSlot),
-    '/api/publish/share': publishShare,
     '/api/publish/commit': commitData,
     '/api/publish/commit-all': commitAllSites,
     '/api/health/rewrite': rewriteCatalog,
@@ -5108,6 +5523,12 @@ const GET: Record<string, (params: URLSearchParams) => unknown | Promise<unknown
     '/api/submissions': listSubmissions,
     '/api/community/queue': communityQueue,
     '/api/community/image': communityImage,
+    '/api/studio': studioOverview,
+    '/api/studio/draft': studioDraft,
+    '/api/studio/card': studioCard,
+    '/api/studio/quotes': studioQuotes,
+    '/api/studio/published': studioPublished,
+    '/api/studio/art': studioArt,
     '/api/personas': personasOverview,
     '/api/personas/draft/header': draftHeader,
     '/api/personas/job': (params) => ({ job: personaSlot.job ? publicJob(personaSlot.job, Number(params.get('from')) || 0) : null }),
@@ -5129,6 +5550,7 @@ const server = {
             if (req.method === 'GET' && url.pathname === '/') {
                 return new Response(Bun.file(PAGE), { headers: { 'content-type': 'text/html; charset=utf-8' } });
             }
+            if (req.method === 'GET' && url.pathname === '/studio.js') return new Response(Bun.file(path.join(path.dirname(PAGE), 'studio.js')), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
             if (req.method === 'GET' && GET[url.pathname]) {
                 const out = await GET[url.pathname]!(url.searchParams);
                 return out instanceof Response ? out : json(out);

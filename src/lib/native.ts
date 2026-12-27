@@ -27,6 +27,9 @@ export const NATIVE_BADGE = 'مكتوب على الهلال';
 export const HOUSE_LABEL = 'كاتب من فريق الهلال · بمساعدة الذكاء الاصطناعي';
 export const HOUSE_NOTE =
     'كُتب هذا المقال بمساعدة الذكاء الاصطناعي ضمن فريق تحرير الهلال، وراجعه محرّر قبل النشر.';
+/** On what the admin's Studio published for a writer (posts with `ai`), whoever they are. */
+export const AI_LABEL = 'بمساعدة الذكاء الاصطناعي';
+export const AI_NOTE = 'كُتب بمساعدة الذكاء الاصطناعي، ورُوجع قبل النشر.';
 export const HOUSE_AUTHOR_NOTE = 'قلم تحريري من فريق الهلال يكتب بمساعدة الذكاء الاصطناعي.';
 
 /** Native posts newer than this sort ahead of everything in "newest" feeds. */

@@ -1,7 +1,7 @@
 /**
- * Header (cover) images for house-persona articles — الهلال
+ * Header (cover) images for house-persona articles — الهلال, and the browser that draws them
  * ----------------------------------------------------------
- * The admin panel's Personas tab draws one for each generated draft
+ * The admin panel's Studio tab draws one for each generated draft
  * (.drafts/house/<draft>.webp) and, on Approve, moves it to
  * public/thumbs/<slug>.webp, which the post's `thumb:` frontmatter points at.
  *
@@ -11,6 +11,7 @@
 import puppeteer, { type Browser } from 'puppeteer';
 import fs from 'node:fs';
 import path from 'node:path';
+import { motif, shown } from './persona-art.ts';
 
 const W = 1600;
 const H = 840;
@@ -23,12 +24,12 @@ export interface HeaderInput {
     kicker?: string | undefined;
     /** #rrggbb */
     accent?: string | undefined;
+    /** The writer's design (persona-art.ts) */
+    style?: string | undefined;
 }
 
 const xe = (s: unknown) =>
     String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-const hex = (c: string | undefined) => (/^#[0-9a-f]{6}$/i.test(c ?? '') ? c! : '#c8703f');
 
 /** Title size by length, so short titles fill the image and long ones still fit in three lines. */
 function titleSize(t: string) {
@@ -37,7 +38,7 @@ function titleSize(t: string) {
 }
 
 export function headerHtml(h: HeaderInput): string {
-    const accent = hex(h.accent);
+    const accent = shown(h.accent);
     return `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -49,8 +50,7 @@ body{width:${W}px;height:${H}px;overflow:hidden;font-family:"Cairo",sans-serif;b
     radial-gradient(ellipse 50% 60% at 95% 0%, ${accent}26, transparent 70%),
     linear-gradient(135deg,#15171c 0%,#0d0e11 100%)}
 .grain{position:absolute;inset:0;opacity:.35;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:6px 6px}
-.moon{position:absolute;left:150px;top:50%;width:420px;height:420px;transform:translateY(-50%);border-radius:50%;
-  box-shadow:inset -58px 0 0 0 ${accent};opacity:.9;filter:drop-shadow(0 0 60px ${accent}88)}
+.art{position:absolute;left:130px;top:50%;width:470px;transform:translateY(-50%);filter:drop-shadow(0 0 60px ${accent}55)}
 .lines{position:absolute;left:0;top:0;bottom:0;width:46%;opacity:.12;
   background-image:repeating-linear-gradient(90deg,#fff 0 1px,transparent 1px 48px)}
 .pad{position:absolute;top:120px;bottom:120px;right:140px;width:880px;display:flex;flex-direction:column;justify-content:center}
@@ -60,10 +60,10 @@ body{width:${W}px;height:${H}px;overflow:hidden;font-family:"Cairo",sans-serif;b
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .bar{width:96px;height:7px;border-radius:4px;background:${accent};margin:34px 0 26px}
 .by{font-size:32px;font-weight:600;color:#d9d5ce}
-.brand{position:absolute;left:150px;bottom:128px;font-size:28px;font-weight:700;color:rgba(255,255,255,.75);direction:ltr;letter-spacing:.02em}
+.brand{position:absolute;left:150px;bottom:112px;font-size:28px;font-weight:700;color:rgba(255,255,255,.75);direction:ltr;letter-spacing:.02em}
 .brand span{color:${accent}}
 </style></head><body>
-<div class="bg"></div><div class="lines"></div><div class="grain"></div><div class="moon"></div>
+<div class="bg"></div><div class="lines"></div><div class="grain"></div>${motif(h.style, h.accent, 'class="art"')}
 <div class="pad">
   ${h.kicker ? `<div class="kicker"><span class="dot"></span>${xe(h.kicker)}</div>` : ''}
   <h1 class="title" style="font-size:${titleSize(h.title)}px">${xe(h.title)}</h1>
@@ -74,18 +74,20 @@ body{width:${W}px;height:${H}px;overflow:hidden;font-family:"Cairo",sans-serif;b
 </body></html>`;
 }
 
-/** Renders each header to its `out` path (.webp). Returns the paths that failed. */
-export async function renderHeaders(jobs: { out: string; header: HeaderInput }[]): Promise<string[]> {
+export const renderHeaders = (jobs: { out: string; header: HeaderInput }[]) => renderPages(jobs.map(({ out, header }) => ({ out, html: headerHtml(header), width: W, height: H })));
+
+/** Draws each page to its `out` path (.webp). Returns the paths that failed. */
+export async function renderPages(jobs: { out: string; html: string; width: number; height: number }[]): Promise<string[]> {
     const failed: string[] = [];
     if (!jobs.length) return failed;
     let browser: Browser | null = null;
     try {
         browser = await puppeteer.launch({ args: ['--no-sandbox', '--font-render-hinting=none'] });
         const page = await browser.newPage();
-        await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
-        for (const { out, header } of jobs) {
+        for (const { out, html, width, height } of jobs) {
             try {
-                await page.setContent(headerHtml(header), { waitUntil: 'load', timeout: 30_000 });
+                await page.setViewport({ width, height, deviceScaleFactor: 1 });
+                await page.setContent(html, { waitUntil: 'load', timeout: 30_000 });
                 await page.evaluate(() => document.fonts.ready);
                 fs.mkdirSync(path.dirname(out), { recursive: true });
                 await page.screenshot({ path: out as `${string}.webp`, type: 'webp', quality: 86 });

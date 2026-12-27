@@ -15,6 +15,7 @@ export interface NativePost {
     pubDate: string;
     category?: string | undefined;
     author?: string | undefined;
+    authorUrl?: string | undefined;
     persona?: string | undefined;
     /** The post of the community version this page comes from (scripts/lib/community-main.ts) */
     communityId?: string | undefined;
@@ -62,6 +63,7 @@ export function readNativePosts(root: string = process.cwd()): NativePost[] {
                 pubDate: (fm.pubDate ?? '').slice(0, 10),
                 category: fm.category,
                 author: fm.author,
+                authorUrl: fm.authorUrl,
                 persona: fm.persona,
                 communityId: fm.communityId,
             });

@@ -72,8 +72,16 @@ license: MIT
   schema has no fields for that metadata and the frontend isn't styled for
   tables/FAQ; if asked again, confirm before restructuring anything that
   drastically.
-- **Title**: hook clause + colon + question, e.g. "٤٦٪ من الشيفرة يكتبها
-  الذكاء الاصطناعي الآن: ماذا تغيّر فعليا في هندسة البرمجيات؟"
+- **Title**: what a person would say when telling a friend what the article is
+  about, and what a reader would type into a search box. 4-9 words, 60 characters
+  at most, with the main search words in the first half («كيف يُحسب سعر الذهب
+  عيار 21», «لماذا لم نعد نعرف جيراننا», «حزم npm الخبيثة وكيف تحمي جهازك منها»).
+  Never the machine pattern "hook: question?": no opening with a number or a
+  percentage, no colon joining two halves, no "قراءة في", no "ماذا يعلّمنا / ماذا
+  يعني هذا", no grand abstractions. The number belongs in the first paragraph.
+  Look at the writer's last titles and use another shape: a plain statement, a
+  noun phrase, a "كيف" or "لماذا"; a question mark on one in three at most. It
+  promises only what the article delivers.
 - **Frontmatter `description`**: exactly 2 sentences — the core stat/finding,
   then the article's angle on it.
 - **Citations**: 4-6 per article, inline and embedded in the Arabic sentence

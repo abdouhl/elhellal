@@ -6,7 +6,7 @@ import { getQualifyingTags } from "../../utils/tags";
 const tags = getQualifyingTags();
 
 const breadcrumbs = [
-  { name: "الرئيسية", url: "https://elhellal.com" },
+  { name: "الرئيسية", url: "https://elhellal.com" }, { name: "المقالات", url: "https://elhellal.com/articles/" },
   { name: "الوسوم" },
 ];
 ---
@@ -24,7 +24,7 @@ const breadcrumbs = [
   <main id="main-content" class="tags-page">
     <nav class="breadcrumb" aria-label="مسار التنقل">
       <a href="/">الرئيسية</a>
-      <span aria-hidden="true">›</span>
+      <span aria-hidden="true">›</span><a href="/articles/">المقالات</a><span aria-hidden="true">›</span>
       <span>الوسوم</span>
     </nav>
 

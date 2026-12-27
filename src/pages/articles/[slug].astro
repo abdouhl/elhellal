@@ -1,7 +1,7 @@
 ---
 import Layout from "../../layouts/Layout.astro";
 import ArticleSchema from "../../components/schema/ArticleSchema.astro";
-import { HOUSE_LABEL, HOUSE_NOTE } from "../../lib/native";
+import { AI_NOTE, HOUSE_LABEL, HOUSE_NOTE } from "../../lib/native";
 import BreadcrumbSchema from "../../components/schema/BreadcrumbSchema.astro";
 import BookmarkButton from "../../components/BookmarkButton";
 import AdUnit from "../../components/AdUnit.astro";
@@ -104,6 +104,7 @@ interface ArticleView {
 let isPersonalPost = false;
 /** A reader-written article (src/content/community/) */
 let isCommunity = false;
+let withAi = false;
 let person: PersonalBlogPerson | undefined;
 let PersonContent: any;
 let v: ArticleView;
@@ -229,6 +230,7 @@ if (isShell) {
       isPersonalPost = true;
       isCommunity = true;
       const d = found.data;
+      withAi = !!d.ai;
       person = {
         slug: "community",
         collection: "community",
@@ -269,7 +271,8 @@ if (isShell) {
         categoryHref,
         categoryTitle: catTitle,
         fallbackPath: categoryHref,
-        authorHref: d.authorUrl || "/write/",
+        // A reader with an account has a page here; an address typed on /write/ is somebody else's site.
+        authorHref: (d.authorUrl || "/write/").replace(/^https:\/\/elhellal\.com(?=\/)/, ""),
         authorDisplayName: d.author,
         authorUrl: d.authorUrl || "/write/",
         authorSubLabel: COMMUNITY_TAGLINE,
@@ -300,6 +303,7 @@ if (isShell) {
 
 const breadcrumbs = [
   { name: "الرئيسية", url: "https://elhellal.com" },
+  { name: "المقالات", url: "https://elhellal.com/articles/" },
   { name: v!.categoryTitle, url: `https://elhellal.com${v!.categoryHref}` },
   { name: v!.title },
 ];
@@ -354,7 +358,7 @@ import InstallCard from "../../components/InstallCard.astro";
         image={v.original_img_url}
         datePublished={v.created_at}
         authorName={v.authorDisplayName}
-        authorUrl={`https://elhellal.com${v.authorHref}`}
+        authorUrl={new URL(v.authorHref, "https://elhellal.com").href}
         authorIsOrganization={isPersonalPost && !isCommunity}
       />
       <BreadcrumbSchema items={breadcrumbs} />
@@ -366,6 +370,8 @@ import InstallCard from "../../components/InstallCard.astro";
     <!-- Breadcrumb -->
     <nav class="breadcrumb" aria-label="مسار التنقل">
       <a href="/">الرئيسية</a>
+      <span aria-hidden="true">›</span>
+      <a href="/articles/">المقالات</a>
       <span aria-hidden="true">›</span>
       <a href={v.categoryHref}>{v.categoryTitle}</a>
       <span aria-hidden="true">›</span>
@@ -519,7 +525,8 @@ import InstallCard from "../../components/InstallCard.astro";
           {isPersonalPost && !isCommunity && (
             <p class="community-note">{HOUSE_NOTE}</p>
           )}
-          {isCommunity && (
+          {withAi && <p class="community-note">{AI_NOTE}</p>}
+          {isCommunity && !withAi && (
             <p class="community-note">
               كتب هذا المقالَ أحدُ قرّاء الهلال، ونُشر بعد مراجعته. لديك ما تقوله؟
               <a href="/write/">اكتب مقالك</a>

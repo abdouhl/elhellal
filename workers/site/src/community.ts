@@ -17,10 +17,12 @@
 import shell from '../../../.worker-build/community-shell.html';
 import books from '../../../.worker-build/community-books.html';
 import people from '../../../.worker-build/community-people.html';
+import sayings from '../../../.worker-build/community-sayings.html';
 import meta from '../../../.worker-build/meta.json';
 import { Catalog } from '../../../src/lib/community-catalog';
-import { aroundQuote, bookBody, bookHero, countQuotes, fullPage, personBody, personHero, quoteLinks, quotePage, quoteSaid, saidOf, saidPage, SAID_STEP, sheet, TITLES, voiceOf } from '../../../src/lib/community-pages';
+import { aroundQuote, bookBody, bookHero, countQuotes, crumbs, fullPage, personBody, personHero, quoteLinks, quotePage, quoteSaid, saidOf, saidPage, SAID_STEP, sheet, TITLES, voiceOf } from '../../../src/lib/community-pages';
 import { COMMUNITY_PAGE, hrefOf, pathOf } from '../../../src/lib/community-routes';
+import { AI_NOTE } from '../../../src/lib/native';
 import { SHELL_HEAD, SHELL_VIEW } from '../../../src/lib/community-shell';
 import { escapeHtml as esc } from '../../../src/lib/shell-template';
 
@@ -38,7 +40,7 @@ interface Page {
     image?: string;
     index?: boolean;
     /** A site's own book or person, so the script needn't ask for it. */
-    seed?: { kind: 'book' | 'person'; entry: unknown; said?: [string, unknown] } | { kind: 'quote'; id: string; entry: unknown };
+    seed?: { kind: 'book' | 'person'; entry: unknown; said?: [string, unknown] } | { kind: 'quote'; id: string; entry: unknown } | { kind: 'writer'; handle: string };
     /** Seconds at the edge. */
     keep: number;
     status?: number;
@@ -57,6 +59,8 @@ const clip = (text: string, max = 160) => (text.length > max ? `${text.slice(0, 
 /** Readers' mentions of books and people are stored as "#/book/…". */
 const prose = (html: string) => `<div class="prose">${html.replace(/href="#\/((?:book|person)\/[^"]+)"/g, (_, path: string) => `href="${hrefOf(path)}"`)}</div>`;
 const paragraphs = (text: string) => `<p class="note">${esc(text)}</p>`;
+/** Says so when the admin's Studio wrote it with AI. */
+const aiNote = (p: Any) => (p.ai ? `<p class="community-note">${AI_NOTE}</p>` : '');
 const absolute = (src: string | undefined) => (src ? new URL(src, SITE).href : undefined);
 
 /** Nothing here for this visitor. The frame is still sent: a writer sees their own waiting post in it. */
@@ -101,7 +105,7 @@ function readerTopic(p: Any): Page {
     return {
         title: p.type === 'book' ? TITLES.book(x.title) : TITLES.person(x.name),
         description: text,
-        view: `<article class="page">${p.type === 'book' ? bookHero(x) : personHero(x)}${prose(p.html)}</article>`,
+        view: `<article class="page">${p.type === 'book' ? bookHero(x) : personHero(x)}${prose(p.html)}${aiNote(p)}</article>`,
         canonical: SITE + hrefOf(`${p.type}/${x.slug}`),
         image: absolute(x.cover ?? x.image),
         index: text.length >= ENOUGH,
@@ -159,7 +163,7 @@ function readerPost(p: Any): Page {
     return {
         title: TITLES.page(title),
         description: text,
-        view: `<article class="page">${p.type === 'quote' ? '' : `<h1>${esc(title)}</h1>`}${by}${p.cover ? `<img src="${esc(p.cover)}" alt="">` : ''}${body}</article>`,
+        view: `<article class="page">${p.type === 'quote' ? '' : `<h1>${esc(title)}</h1>`}${by}${p.cover ? `<img src="${esc(p.cover)}" alt="">` : ''}${body}${aiNote(p)}</article>`,
         image: absolute(p.cover || p.photos?.[0]),
         index: !p.reblog && text.length >= ENOUGH,
         keep: READERS,
@@ -173,9 +177,10 @@ async function profile(env: Env, handle: string): Promise<Page> {
     return {
         title: TITLES.page(author.name),
         description: author.bio || `ما نشره ${author.name} على الهلال`,
-        view: `<article class="page"><h1>${esc(author.name)}</h1>${author.bio ? `<p class="bio">${esc(author.bio)}</p>` : ''}<ul>${posts.filter((p: Any) => !p.reblog).map((p: Any) => `<li><a href="${hrefOf(`post/${p.id}`)}">${esc(p.title || p.entry?.title || p.entry?.name || clip(plain(p.html ?? p.text ?? ''), 80) || 'منشور')}</a></li>`).join('')}</ul></article>`,
+        view: `<article class="page">${crumbs('authors', 'الكتّاب', author.name)}<h1>${esc(author.name)}</h1>${author.bio ? `<p class="bio">${esc(author.bio)}</p>` : ''}<ul>${posts.filter((p: Any) => !p.reblog).map((p: Any) => `<li><a href="${hrefOf(`post/${p.id}`)}">${esc(p.title || p.entry?.title || p.entry?.name || clip(plain(p.html ?? p.text ?? ''), 80) || 'منشور')}</a></li>`).join('')}</ul></article>`,
         image: absolute(author.image),
-        index: total >= 3,
+        index: total >= 3 || posts.some((p: Any) => p.type === 'article' && !p.reblog),
+        seed: { kind: 'writer', handle: author.handle },
         keep: READERS,
     };
 }
@@ -185,7 +190,10 @@ async function pageFor(request: Request, env: Env, name: string, arg: string): P
     if (name === 'people') return { title: TITLES.people, description: 'سير كتّاب وأعلام: النشأة، والأعمال، وأهم المحطات.', view: people, canonical: 'https://biographies.elhellal.com/', keep: DAY };
     if (name === 'book' || name === 'person') return topic(request, env, name, arg);
     if (name === 'said') return everythingSaid(request, env, arg);
-    if (name === 'u') return profile(env, arg);
+    if (name === 'sayings') return { title: TITLES.sayings, description: 'ستون ألف اقتباس لكتّاب ومفكرين وأدباء، مرتّبة حسب القائل والكتاب.', view: sayings, canonical: 'https://quotes.elhellal.com/', keep: DAY };
+    if (name === 'u') return hrefOf(`u/${arg}`);
+    // Asked for only when the catalog has no writer of that name.
+    if (name === 'w') return profile(env, arg);
     // Posts. The rest of the site's own have pages elsewhere.
     const [, kind, key] = arg.match(/^([sbp]):(.+)$/) ?? [];
     if (kind) return hrefOf(kind === 's' ? arg.replace(/^/, 'post/') : `${kind === 'b' ? 'book' : 'person'}/${key}`);

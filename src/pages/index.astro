@@ -1,91 +1,33 @@
 ---
+// What the home page says about itself: title, meta tags and structured data.
+// The page is src/pages/tumblr.astro; scripts/build-worker-data.ts puts it at /
+// with this head (scripts/lib/main-home.ts). The home page before it is kept in
+// git: tag backup/old-home-2026-12-26.
 import Layout from "../layouts/Layout.astro";
-
-import MostRead from "../components/MostRead";
-import MasonryFeed from "../components/MasonryFeed";
-import ExploreTiles from "../components/ExploreTiles.astro";
-import FeedChrome from "../components/FeedChrome.astro";
-import InstallCard from "../components/InstallCard.astro";
-import NativeRail from "../components/NativeRail.astro";
-import "../components/MasonryFeed.css";
 import OrganizationSchema from "../components/schema/OrganizationSchema.astro";
-import ItemListSchema from "../components/schema/ItemListSchema.astro";
-import { loadArticles } from "../lib/articles-data";
-import { getFeeds, getCategoryTitles } from "../lib/feed-data";
-import { FEED_INITIAL } from "../lib/feed";
-import { categoryTiles } from "../utils/exploreTiles";
 
-const data = loadArticles();
-
-// Flatten all tools for the homepage ItemList
-const allTools = data.articles.flatMap((category: any) => category.content);
-const feeds = await getFeeds();
-const feed = feeds.get("all")!;
-const native = feeds.get("native")!;
-const categoryTitles = getCategoryTitles();
+const title = "الهلال — اكتشف أفضل المقالات العربية على الإنترنت";
+const description = "استكشف أفضل المقالات العربية في مكان واحد. الهلال يجمع محتوى عربياً عالي الجودة في مجالات التقنية والأعمال والاقتصاد والثقافة والعلوم من أبرز الكتّاب والمدونين العرب — على Substack وخارجه.";
+const image = "https://elhellal.com/og-image.jpg";
 ---
 
 <Layout
   site="الهلال"
   title="الهلال"
-  pageTitle="الهلال — اكتشف أفضل المقالات العربية على الإنترنت"
-  pageDescription="استكشف أفضل المقالات العربية في مكان واحد. الهلال يجمع محتوى عربياً عالي الجودة في مجالات التقنية والأعمال والاقتصاد والثقافة والعلوم من أبرز الكتّاب والمدونين العرب — على Substack وخارجه."
-  tagline="دليل منتقى لأفضل المقالات العربية على الإنترنت"
-  showSearch={true}
-  ogTitle="الهلال — اكتشف أفضل المقالات العربية على الإنترنت"
-  ogDescription="استكشف أفضل المقالات العربية في مكان واحد. الهلال يجمع محتوى عربياً عالي الجودة في مجالات التقنية والأعمال والاقتصاد والثقافة والعلوم من أبرز الكتّاب والمدونين العرب — على Substack وخارجه."
-  ogImage="https://elhellal.com/og-image.jpg"
+  tagline="اقرأ، واكتب، وشارك ما يستحق"
+  pageTitle={title}
+  pageDescription={description}
+  ogTitle={title}
+  ogDescription={description}
+  ogImage={image}
   ogUrl="https://elhellal.com/"
   ogType="website"
   ogSiteName="الهلال"
   twitterCard="summary_large_image"
-  twitterTitle="الهلال — اكتشف أفضل المقالات العربية على الإنترنت"
-  twitterDescription="استكشف أفضل المقالات العربية في مكان واحد. الهلال يجمع محتوى عربياً عالي الجودة في مجالات التقنية والأعمال والاقتصاد والثقافة والعلوم من أبرز الكتّاب والمدونين العرب — على Substack وخارجه."
-  twitterImage="https://elhellal.com/og-image.jpg"
+  twitterTitle={title}
+  twitterDescription={description}
+  twitterImage={image}
 >
   <meta slot="head" name="mitgo-verification" content="d071221b-b117-487a-8de3-5ad946adda1d" />
   <OrganizationSchema />
-  <ItemListSchema items={allTools} listName="Articles Directory - All Articles" />
-  <main id="main-content">
-    <FeedChrome />
-    <!-- Today's five, continue reading, recently read, from who you follow: src/scripts/reading.ts -->
-    <section class="habit-today" data-habit-today hidden>
-      <a href="/today/">
-        <span class="habit-today-body">
-          <span class="habit-today-head"><h2>ورد اليوم</h2><span data-streak hidden></span></span>
-          <p data-text></p>
-          <span class="habit-dots" data-dots></span>
-        </span>
-        <span data-cta>ابدأ</span>
-      </a>
-    </section>
-    <ExploreTiles
-      tiles={categoryTiles()}
-      heading="استكشف التصنيفات"
-      moreLabel="المزيد من التصنيفات"
-      lessLabel="تصنيفات أقل"
-    />
-    <section class="habit-row" data-habit-continue aria-labelledby="habit-continue-heading" hidden>
-      <h2 id="habit-continue-heading">أكمل القراءة</h2>
-      <ul></ul>
-    </section>
-    <section class="habit-row" data-habit-recent aria-labelledby="habit-recent-heading" hidden>
-      <h2 id="habit-recent-heading">قرأتها مؤخراً</h2>
-      <ul></ul>
-    </section>
-    <section class="habit-row" data-habit-following aria-labelledby="habit-following-heading" hidden>
-      <h2 id="habit-following-heading">جديد من تتابعهم</h2>
-      <ul></ul>
-    </section>
-    <NativeRail cards={native.newest.slice(0, 8)} total={native.newest.length} categoryTitles={categoryTitles} />
-    <MostRead client:idle categoryTitles={categoryTitles} />
-    <InstallCard place="home" />
-    <MasonryFeed
-      client:idle
-      scope="all"
-      total={feed.newest.length}
-      initialCards={feed.newest.slice(0, FEED_INITIAL)}
-      categoryTitles={categoryTitles}
-    />
-  </main>
 </Layout>

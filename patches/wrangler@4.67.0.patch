@@ -1,0 +1,33 @@
+diff --git a/wrangler-dist/cli.js b/wrangler-dist/cli.js
+index 6b95b7f..9b4e5a8 100644
+--- a/wrangler-dist/cli.js
++++ b/wrangler-dist/cli.js
+@@ -291442,6 +291442,19 @@ var init_assets5 = __esm({
+           assetLogCount = logAssetUpload(`+ ${manifestEntry[0]}`, assetLogCount);
+           return manifestEntry;
+         });
++      }).flatMap((bucket) => {
++        // elhellal: small requests, so a slow connection finishes them and a retry goes on from there.
++        const parts = [];
++        let size = Infinity;
++        for (const entry of bucket) {
++          if (size + entry[1].size > 15e5 || parts[parts.length - 1].length >= 500) {
++            parts.push([]);
++            size = 0;
++          }
++          parts[parts.length - 1].push(entry);
++          size += entry[1].size;
++        }
++        return parts;
+       });
+       const queue = new PQueue({ concurrency: BULK_UPLOAD_CONCURRENCY2 });
+       const queuePromises = [];
+@@ -291450,7 +291463,7 @@ var init_assets5 = __esm({
+       let completionJwt = "";
+       let uploadedAssetsCount = 0;
+       for (const [bucketIndex, bucket] of assetBuckets.entries()) {
+-        attempts = 0;
++        let attempts = 0;
+         let gatewayErrors = 0;
+         const doUpload = /* @__PURE__ */ __name(async () => {
+           const payload = new import_undici25.FormData();

@@ -15,6 +15,7 @@
  *   POST   report                a reader reports a post or a profile
  *   GET    admin/queue?state=    pending | reported | live | rejected | blocked      (ADMIN_KEY)
  *   POST   admin/decide, admin/block; GET admin/image/<file>              (ADMIN_KEY)
+ *   POST   admin/page, admin/publish, admin/retitle, admin/upload/<handle>   the Studio: house writers, and the owner's own account (ADMIN_KEY)
  *
  * Nothing a reader sends is shown to others before it is approved (review.ts).
  */
@@ -24,6 +25,7 @@ import { HttpError, visitor, type Env } from './core';
 import { dropUnused, importImage, MAX_IMAGE, readUpTo, saveImage, serveImage } from './images';
 import { claim, createPost, deletePost, editPost, listPosts, manage, writer, type Find } from './posts';
 import { block, decide, isAdmin, queue, report } from './review';
+import { publish, retitle, savePage, upload } from './studio';
 
 const MAX_BODY = 1_000_000;
 
@@ -50,6 +52,10 @@ async function admin(request: Request, env: Env, at: string, arg: string, url: U
     if (at === 'GET image') return serveImage(env, arg, 'admin');
     if (at === 'POST decide') return decide(env, await json(request));
     if (at === 'POST block') return block(env, await json(request));
+    if (at === 'POST page') return savePage(env, await json(request));
+    if (at === 'POST retitle') return retitle(env, await json(request));
+    if (at === 'POST publish') return publish(env, await json(request));
+    if (at === 'POST upload') return upload(env, arg, await readUpTo(request, MAX_IMAGE));
     throw new HttpError(404, 'not found');
 }
 
